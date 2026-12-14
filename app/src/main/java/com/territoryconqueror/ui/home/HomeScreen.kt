@@ -43,6 +43,7 @@ fun HomeScreen(
     onPlay: () -> Unit,
     onSettings: () -> Unit,
     onInstructions: () -> Unit,
+    onPlayOnline: () -> Unit = {},
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -81,11 +82,14 @@ fun HomeScreen(
                 PrimaryButton("Play", onPlay, Modifier.fillMaxWidth(), glyph = Glyph.PLAY)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Classic Conquest  ·  ${difficultyLabel(settings.difficulty)}  ·  ${settings.matchDurationSeconds / 60} min",
+                    "Classic Conquest  ·  ${difficultyLabel(settings.difficulty)}  ·  ${settings.matchDurationSeconds / 60} min" +
+                        if (settings.captureEnemyTerritory) "  ·  Enemy capture" else "",
                     style = TcType.Small,
                     color = TcColors.TextMuted,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
+                Spacer(Modifier.height(14.dp))
+                SecondaryButton("Play online with friends", onPlayOnline, Modifier.fillMaxWidth(), glyph = Glyph.PEOPLE)
                 Spacer(Modifier.height(24.dp))
                 SectionLabel("Your record")
                 Spacer(Modifier.height(10.dp))

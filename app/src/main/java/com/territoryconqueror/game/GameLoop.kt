@@ -5,7 +5,6 @@ import android.os.HandlerThread
 import android.os.Process
 import android.view.Choreographer
 import android.view.Surface
-import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.model.GameEvent
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.game.render.GameRenderer
@@ -14,9 +13,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The game loop: a dedicated thread driven by vsync ([Choreographer]) that
- * 1. advances the [World] in fixed 1/60 s steps (accumulator pattern, so speed is identical on
- *    60/90/120 Hz screens and under load),
- * 2. renders once per frame with interpolation between the last two steps,
+ * 1. advances the match through its [WorldDriver] (local simulation in fixed 1/60 s steps, or
+ *    the server's snapshots for online play),
+ * 2. renders once per frame with interpolation,
  * 3. forwards events and a throttled HUD signal to the [Listener].
  *
  * Simulation and rendering share this one thread, so the renderer always sees a consistent world
@@ -29,10 +28,10 @@ class GameLoop(
 
     interface Listener {
         /** Called on the game thread about 10 times per second and on state changes. */
-        fun onHudUpdate(world: World)
+        fun onHudUpdate(driver: WorldDriver)
 
         /** Called on the game thread with this frame's events. Do not keep the list. */
-        fun onGameEvents(events: List<GameEvent>)
+        fun onGameEvents(events: List<GameEvent>, driver: WorldDriver)
     }
 
     private val thread = HandlerThread("TerritoryGameLoop", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
@@ -40,13 +39,11 @@ class GameLoop(
     private var choreographer: Choreographer? = null
 
     // --- State confined to the loop thread ---------------------------------------------------
-    private var world: World? = null
+    private var driver: WorldDriver? = null
     private var surface: Surface? = null
     private var paused = false
     private var frameScheduled = false
     private var lastFrameNanos = 0L
-    private var accumulator = 0.0
-    private var alpha = 0f
     private var framesSinceHud = 0
     private var lastPhase: MatchPhase? = null
     private val eventBuffer = ArrayList<GameEvent>()
@@ -58,14 +55,12 @@ class GameLoop(
         handler.post { choreographer = Choreographer.getInstance() }
     }
 
-    /** Starts simulating and drawing a new match. */
-    fun setWorld(newWorld: World) = post {
-        world = newWorld
-        accumulator = 0.0
-        alpha = 0f
+    /** Starts showing a new match. */
+    fun setDriver(newDriver: WorldDriver) = post {
+        driver = newDriver
         lastFrameNanos = 0L
         lastPhase = null
-        listener.onHudUpdate(newWorld)
+        listener.onHudUpdate(newDriver)
         requestFrame()
     }
 
@@ -92,6 +87,7 @@ class GameLoop(
         }
     }
 
+    /** Stops time for solo matches. Online matches ignore it: the room plays on. */
     fun setPaused(value: Boolean) = post {
         if (paused == value) return@post
         paused = value
@@ -108,7 +104,7 @@ class GameLoop(
             choreographer?.removeFrameCallback(this)
             frameScheduled = false
             surface = null
-            world = null
+            driver = null
         }
         thread.quitSafely()
     }
@@ -127,7 +123,7 @@ class GameLoop(
 
     private fun requestFrame() {
         val c = choreographer ?: return
-        if (frameScheduled || surface == null || world == null) return
+        if (frameScheduled || surface == null || driver == null) return
         frameScheduled = true
         c.postFrameCallback(this)
     }
@@ -135,45 +131,34 @@ class GameLoop(
     override fun doFrame(frameTimeNanos: Long) {
         frameScheduled = false
         val target = surface ?: return
-        val w = world ?: return
+        val d = driver ?: return
 
-        if (!paused) {
-            val stepSeconds = 1.0 / w.config.ticksPerSecond
-            if (lastFrameNanos != 0L) {
-                val dt = ((frameTimeNanos - lastFrameNanos) / 1_000_000_000.0).coerceIn(0.0, MAX_FRAME_SECONDS)
-                accumulator += dt
-            }
+        val stopped = paused && d.canPause
+        if (!stopped) {
+            val dt = if (lastFrameNanos == 0L) 0.0 else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000.0).coerceIn(0.0, MAX_FRAME_SECONDS)
             lastFrameNanos = frameTimeNanos
-            var steps = 0
-            while (accumulator >= stepSeconds && steps < MAX_STEPS_PER_FRAME) {
-                w.step()
-                accumulator -= stepSeconds
-                steps++
-            }
-            if (steps == MAX_STEPS_PER_FRAME) accumulator = 0.0 // far behind: drop time instead of spiralling
-            alpha = (accumulator / stepSeconds).toFloat()
+            d.advance(dt, eventBuffer)
         }
 
-        draw(target, w)
+        draw(target, d)
 
-        w.drainEventsTo(eventBuffer)
+        val world = d.world
         if (eventBuffer.isNotEmpty()) {
-            listener.onGameEvents(eventBuffer)
+            listener.onGameEvents(eventBuffer, d)
             eventBuffer.clear()
         }
-        if (++framesSinceHud >= HUD_INTERVAL_FRAMES || w.phase != lastPhase) {
+        if (++framesSinceHud >= HUD_INTERVAL_FRAMES || world.phase != lastPhase) {
             framesSinceHud = 0
-            lastPhase = w.phase
-            listener.onHudUpdate(w)
+            lastPhase = world.phase
+            listener.onHudUpdate(d)
         }
 
         // Keep the loop running while playing. After a match ends, let the final animations play
         // out, then go idle to save battery.
-        val settled = w.phase == MatchPhase.FINISHED && w.tick - w.finishedAtTick > IDLE_AFTER_FINISH_TICKS
-        if (!paused && !settled) requestFrame()
+        if (!stopped && !d.settled) requestFrame()
     }
 
-    private fun draw(target: Surface, w: World) {
+    private fun draw(target: Surface, d: WorldDriver) {
         val canvas = try {
             target.lockHardwareCanvas()
         } catch (e: IllegalArgumentException) {
@@ -182,7 +167,7 @@ class GameLoop(
             return
         }
         try {
-            renderer.render(canvas, w, alpha)
+            renderer.render(canvas, d.world, d.alpha, d.now, d.localPlayerId)
         } finally {
             target.unlockCanvasAndPost(canvas)
         }
@@ -190,8 +175,6 @@ class GameLoop(
 
     private companion object {
         const val MAX_FRAME_SECONDS = 0.25
-        const val MAX_STEPS_PER_FRAME = 8
         const val HUD_INTERVAL_FRAMES = 6
-        const val IDLE_AFTER_FINISH_TICKS = 150
     }
 }

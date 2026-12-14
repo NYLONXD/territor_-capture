@@ -40,6 +40,8 @@ internal fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 @Composable
 fun PauseOverlay(
     settings: GameSettings,
+    /** Online the match keeps running: no restart, and "main menu" means leaving the room. */
+    online: Boolean,
     onResume: () -> Unit,
     onRestart: () -> Unit,
     onMainMenu: () -> Unit,
@@ -64,15 +66,17 @@ fun PauseOverlay(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Column(Modifier.weight(1f)) {
-                    SectionLabel("Paused")
+                    SectionLabel(if (online) "Menu" else "Paused")
                     Spacer(Modifier.height(6.dp))
-                    Text("Catch your breath.", style = TcType.Title, color = TcColors.TextPrimary)
+                    Text(if (online) "The match plays on." else "Catch your breath.", style = TcType.Title, color = TcColors.TextPrimary)
                     Spacer(Modifier.height(22.dp))
-                    PrimaryButton("Resume", onResume, Modifier.fillMaxWidth(), glyph = Glyph.PLAY)
+                    PrimaryButton(if (online) "Back to the game" else "Resume", onResume, Modifier.fillMaxWidth(), glyph = Glyph.PLAY)
                     Spacer(Modifier.height(10.dp))
-                    SecondaryButton("Restart", onRestart, Modifier.fillMaxWidth(), glyph = Glyph.RESTART)
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton("Main menu", onMainMenu, Modifier.fillMaxWidth(), glyph = Glyph.HOME)
+                    if (!online) {
+                        SecondaryButton("Restart", onRestart, Modifier.fillMaxWidth(), glyph = Glyph.RESTART)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    SecondaryButton(if (online) "Leave room" else "Main menu", onMainMenu, Modifier.fillMaxWidth(), glyph = Glyph.HOME)
                 }
                 Column(Modifier.weight(1f)) {
                     SectionLabel("Sound")

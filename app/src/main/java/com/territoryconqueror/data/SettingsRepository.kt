@@ -36,6 +36,9 @@ class SettingsRepository(
     suspend fun setMusicVolume(volume: Float) = dataStore.edit { it[MUSIC_VOLUME] = volume.coerceIn(0f, 1f) }
     suspend fun setEffectsVolume(volume: Float) = dataStore.edit { it[EFFECTS_VOLUME] = volume.coerceIn(0f, 1f) }
     suspend fun setMatchDuration(seconds: Int) = dataStore.edit { it[MATCH_SECONDS] = seconds }
+    suspend fun setCaptureEnemyTerritory(enabled: Boolean) = dataStore.edit { it[CAPTURE_ENEMY] = enabled }
+    suspend fun setPlayerName(name: String) = dataStore.edit { it[PLAYER_NAME] = name }
+    suspend fun setServerUrl(url: String) = dataStore.edit { it[SERVER_URL] = url }
 
     private fun Preferences.toSettings(): GameSettings {
         val defaults = GameSettings()
@@ -48,6 +51,9 @@ class SettingsRepository(
             effectsVolume = this[EFFECTS_VOLUME] ?: defaults.effectsVolume,
             matchDurationSeconds = this[MATCH_SECONDS]?.takeIf { it in GameSettings.MATCH_DURATIONS }
                 ?: defaults.matchDurationSeconds,
+            captureEnemyTerritory = this[CAPTURE_ENEMY] ?: defaults.captureEnemyTerritory,
+            playerName = this[PLAYER_NAME] ?: defaults.playerName,
+            serverUrl = this[SERVER_URL] ?: defaults.serverUrl,
         )
     }
 
@@ -58,5 +64,8 @@ class SettingsRepository(
         val MUSIC_VOLUME = floatPreferencesKey("music_volume")
         val EFFECTS_VOLUME = floatPreferencesKey("effects_volume")
         val MATCH_SECONDS = intPreferencesKey("match_seconds")
+        val CAPTURE_ENEMY = booleanPreferencesKey("capture_enemy_territory")
+        val PLAYER_NAME = stringPreferencesKey("player_name")
+        val SERVER_URL = stringPreferencesKey("server_url")
     }
 }

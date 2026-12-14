@@ -12,7 +12,6 @@ import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.layout.BoardLayout
 import com.territoryconqueror.core.model.Grid
 import com.territoryconqueror.core.model.MatchPhase
-import com.territoryconqueror.core.model.PlayerIds
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
@@ -70,14 +69,18 @@ class GameRenderer(private val density: Float) {
         layout = null
     }
 
-    fun render(canvas: Canvas, world: World, alpha: Float) {
+    /**
+     * @param alpha interpolation between the previous and current player positions (0..1).
+     * @param now fractional tick for animations.
+     * @param localPlayerId the player this phone controls (head ring, trail danger pulse).
+     */
+    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         canvas.drawColor(PlayerPalette.SCREEN)
         val l = ensureLayout(world) ?: return
-        val now = world.tick + alpha // fractional tick: smooth animation between steps
         drawBoard(canvas, world, l, now)
-        drawTrails(canvas, world, l, alpha, now)
+        drawTrails(canvas, world, l, alpha, now, localPlayerId)
         drawEffects(canvas, world, l, alpha, now)
-        drawHeads(canvas, world, l, alpha, now)
+        drawHeads(canvas, world, l, alpha, now, localPlayerId)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -197,10 +200,10 @@ class GameRenderer(private val density: Float) {
     // Trails
     // ---------------------------------------------------------------------------------------------
 
-    private fun drawTrails(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float) {
+    private fun drawTrails(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float, localPlayerId: Int) {
         val grid = world.grid
         val cs = l.cellSize.toFloat()
-        val danger = humanTrailDanger(world)
+        val danger = trailDanger(world, localPlayerId)
         for (p in world.players) {
             if (!p.alive || p.trailLength == 0) continue
 
@@ -224,7 +227,7 @@ class GameRenderer(private val density: Float) {
             trailPath.lineTo(l.centerX(lerp(p.prevRenderX, p.renderX, alpha)), l.centerY(lerp(p.prevRenderY, p.renderY, alpha)))
 
             var glowAlpha = 64
-            if (p.isHuman && danger > 0f) {
+            if (p.id == localPlayerId && danger > 0f) {
                 // Exposed and threatened: the glow pulses as a warning.
                 glowAlpha = (64 + danger * (90 + 60 * sin(now * 0.45f))).toInt()
             }
@@ -238,14 +241,14 @@ class GameRenderer(private val density: Float) {
         }
     }
 
-    /** 0 = safe, 1 = an enemy is touching distance from the human's trail. */
-    private fun humanTrailDanger(world: World): Float {
-        val me = world.players[PlayerIds.HUMAN]
+    /** 0 = safe, 1 = an enemy is touching distance from the local player's trail. */
+    private fun trailDanger(world: World, localPlayerId: Int): Float {
+        val me = world.players.getOrNull(localPlayerId) ?: return 0f
         if (!me.alive || me.trailLength == 0) return 0f
         val grid = world.grid
         var best = Int.MAX_VALUE
         for (e in world.players) {
-            if (e.id == PlayerIds.HUMAN || !e.alive) continue
+            if (e.id == localPlayerId || !e.alive) continue
             for (k in 0 until me.trailLength) {
                 val c = me.trail[k]
                 val d = abs(e.x - grid.xOf(c)) + abs(e.y - grid.yOf(c))
@@ -259,7 +262,7 @@ class GameRenderer(private val density: Float) {
     // Heads & effects
     // ---------------------------------------------------------------------------------------------
 
-    private fun drawHeads(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float) {
+    private fun drawHeads(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float, localPlayerId: Int) {
         val cs = l.cellSize.toFloat()
         for (p in world.players) {
             if (!p.alive) continue
@@ -275,7 +278,7 @@ class GameRenderer(private val density: Float) {
             fillPaint.color = PlayerPalette.WHITE
             canvas.drawCircle(hx + p.direction.dx * cs * 0.16f, hy + p.direction.dy * cs * 0.16f, cs * 0.2f, fillPaint)
 
-            if (p.isHuman) {
+            if (p.id == localPlayerId) {
                 ringPaint.strokeWidth = max(1f, cs * 0.09f)
                 if (world.phase == MatchPhase.COUNTDOWN) {
                     // "This is you": a beacon pulse while the countdown runs.

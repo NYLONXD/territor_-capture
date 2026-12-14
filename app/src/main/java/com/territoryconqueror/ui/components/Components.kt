@@ -68,6 +68,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     color: Color = TcColors.Human,
     glyph: Glyph? = null,
+    enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction)
@@ -75,10 +76,11 @@ fun PrimaryButton(
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .alpha(if (enabled) 1f else 0.35f)
             .heightIn(min = 52.dp)
             .clip(ButtonShape)
             .background(color)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
             }

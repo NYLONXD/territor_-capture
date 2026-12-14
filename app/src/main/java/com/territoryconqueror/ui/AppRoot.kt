@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,25 +19,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.territoryconqueror.AppContainer
 import com.territoryconqueror.audio.SoundEffect
+import com.territoryconqueror.core.net.RoomState
+import com.territoryconqueror.online.OnlineRepository
 import com.territoryconqueror.ui.components.LocalClickSound
 import com.territoryconqueror.ui.game.GameScreen
 import com.territoryconqueror.ui.game.GameViewModel
 import com.territoryconqueror.ui.home.HomeScreen
 import com.territoryconqueror.ui.home.HomeViewModel
 import com.territoryconqueror.ui.instructions.InstructionsScreen
+import com.territoryconqueror.ui.online.LobbyScreen
+import com.territoryconqueror.ui.online.OnlineScreen
+import com.territoryconqueror.ui.online.OnlineViewModel
 import com.territoryconqueror.ui.settings.SettingsScreen
 import com.territoryconqueror.ui.settings.SettingsViewModel
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TerritoryTheme
 
-enum class Screen { HOME, GAME, SETTINGS, INSTRUCTIONS }
+enum class Screen { HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
 
 /**
- * Top-level navigation. With four screens and no deep links a saveable enum is simpler than a
+ * Top-level navigation. With six screens and no deep links a saveable enum is simpler than a
  * navigation library, and it survives configuration changes and process death.
+ *
+ * Online, the server drives part of the navigation: joining a room opens its lobby, a match
+ * starting opens the game, and losing the room goes back to "Play online".
  */
 @Composable
 fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
@@ -44,8 +54,14 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
+        val onlineViewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.factory(container))
         val density = LocalDensity.current.density
         val clickSound = remember(container) { { container.soundEngine.play(SoundEffect.CLICK, volume = 0.7f) } }
+
+        val online by container.online.state.collectAsStateWithLifecycle()
+        val onlineMatch by container.online.match.collectAsStateWithLifecycle()
+        val onlineGame by gameViewModel.isOnline.collectAsStateWithLifecycle()
+        val inOnlineGame = screen == Screen.GAME && onlineGame
 
         fun startGame() {
             gameViewModel.startMatch(density)
@@ -55,6 +71,43 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         fun exitGame() {
             gameViewModel.endSession()
             screen = Screen.HOME
+        }
+
+        fun backToRoom() {
+            gameViewModel.endSession()
+            screen = if (container.online.state.value.room != null) Screen.LOBBY else Screen.ONLINE
+        }
+
+        fun leaveRoom() {
+            gameViewModel.endSession()
+            screen = Screen.HOME
+            container.online.leaveRoom()
+        }
+
+        // In a room now: show its lobby.
+        LaunchedEffect(online.status) {
+            if (online.status == OnlineRepository.Status.IN_ROOM && screen == Screen.ONLINE) screen = Screen.LOBBY
+        }
+
+        // Out of the room (left, closed, or the connection could not be restored).
+        val inRoomScreens = screen == Screen.LOBBY || inOnlineGame
+        LaunchedEffect(online.status, inRoomScreens) {
+            if (online.status == OnlineRepository.Status.IDLE && inRoomScreens) {
+                gameViewModel.endSession()
+                screen = Screen.ONLINE
+            }
+        }
+
+        // A match is running in the room that we are not showing yet (it just started, we came
+        // back to the lobby while it runs, or we reconnected): play it.
+        val roomPlaying = online.room?.state == RoomState.PLAYING
+        LaunchedEffect(onlineMatch, screen, roomPlaying) {
+            val match = onlineMatch ?: return@LaunchedEffect
+            val watching = screen == Screen.LOBBY || (screen == Screen.GAME && gameViewModel.isOnline.value)
+            if (watching && roomPlaying && match !== gameViewModel.currentOnlineMatch) {
+                gameViewModel.startOnline(density, match)
+                screen = Screen.GAME
+            }
         }
 
         CompositionLocalProvider(LocalClickSound provides clickSound) {
@@ -72,16 +125,28 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onPlay = ::startGame,
                             onSettings = { screen = Screen.SETTINGS },
                             onInstructions = { screen = Screen.INSTRUCTIONS },
+                            onPlayOnline = {
+                                onlineViewModel.dismissErrors()
+                                screen = if (online.room != null) Screen.LOBBY else Screen.ONLINE
+                            },
                         )
 
                         Screen.GAME -> GameScreen(
                             viewModel = gameViewModel,
                             settingsViewModel = settingsViewModel,
                             onExitToMenu = ::exitGame,
+                            onBackToRoom = ::backToRoom,
+                            onLeaveRoom = ::leaveRoom,
+                            roomInLobby = online.room?.state == RoomState.LOBBY,
                         )
 
                         Screen.SETTINGS -> SettingsScreen(settingsViewModel, onBack = { screen = Screen.HOME })
                         Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = ::startGame)
+                        Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = Screen.HOME })
+                        Screen.LOBBY -> LobbyScreen(onlineViewModel, onLeave = {
+                            onlineViewModel.leaveRoom()
+                            screen = Screen.ONLINE
+                        })
                     }
                 }
             }

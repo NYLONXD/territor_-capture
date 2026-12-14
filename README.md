@@ -1,17 +1,20 @@
 # Territory Conqueror
 
-A minimalist, fully offline territory-capture game for Android, written in Kotlin. Leave your
-territory, draw a trail, close the loop, and everything you enclosed becomes yours. Watch out:
-while you are outside, your trail is your weak spot.
+A minimalist territory-capture game for Android, written in Kotlin. Leave your territory, draw a
+trail, close the loop, and everything you enclosed becomes yours. Watch out: while you are
+outside, your trail is your weak spot.
 
-- **Mode:** Classic Conquest. You play against two rule-based AI rivals on a 60 × 60 board for
-  2, 3 (default) or 5 minutes.
+- **Solo:** Classic Conquest against two rule-based AI rivals on a 60 × 60 board for 2, 3 (default)
+  or 5 minutes. Works fully offline.
+- **Online rooms:** up to four players on one board. One player creates a room and shares its
+  5-character code; friends join with the code. The host can fill empty seats with bots.
+- **Capture enemy territory** (optional, solo and online): your loops can take rival land, not
+  just open ground.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
-  MVVM with `StateFlow`, Preferences DataStore, and JUnit.
-- **No engines and no network:** no Unity, Godot, Flutter or WebView, and no INTERNET permission.
-  Every sound is synthesised in code.
+  MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, and JUnit.
+- **No game engines:** no Unity, Godot, Flutter or WebView. Every sound is synthesised in code.
 
-See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the design, the algorithms and the milestones.
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the design, the algorithms and the online protocol.
 
 ---
 
@@ -28,13 +31,76 @@ Run these from the project root in PowerShell:
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
-.\gradlew.bat assembleDebug          # -> app\build\outputs\apk\debug\app-debug.apk
-.\gradlew.bat installDebug           # install on a connected device or running emulator
-.\gradlew.bat testDebugUnitTest      # run the unit tests (68 tests, about 15 s)
+.\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat installDebug                       # install on a connected device or running emulator
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (102)
+.\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
 You can also open the folder in Android Studio and press **Run**. The game needs Android 8.0
 (API 26) or newer and runs in landscape.
+
+## Playing online
+
+1. Someone runs the server (see below). Debug builds of the app connect to
+   `ws://10.0.2.2:8080/ws` by default, which is your computer as seen from the Android emulator.
+2. In the app: **Play online with friends** → enter a name → **Create room**.
+3. Tap **Invite** to share the code (or read it out). Friends open **Play online**, type the code
+   and tap **Join room**.
+4. The host chooses the settings: bots on or off (and how strong), match length, and whether
+   loops capture enemy territory. Then the host taps **Start match**.
+5. After the match everyone returns to the room, and the host can start the next one.
+
+If a phone loses its connection mid-match, a bot steers for that player while the app reconnects
+by itself. The seat is kept for 90 seconds, and a host keeps the host role for 15 seconds, so a
+short network drop does not hand the room to someone else.
+
+### Pointing the app at your server
+
+Players can type any server address under **Play online → Server → Change**. To build the app with
+your server as the default, add this line to `local.properties` (or `gradle.properties`):
+
+```properties
+tc.serverUrl=wss://your-server.example.com/ws
+```
+
+The address the player types is cleaned up: `game.example.com` becomes `wss://game.example.com/ws`,
+and `192.168.1.20:8080` becomes `ws://192.168.1.20:8080/ws`.
+
+**Release builds only connect over TLS (`wss://`).** Debug builds also allow plain `ws://`.
+To allow a plain server in release builds (a home server by IP address, for example), edit
+`app/src/main/res/xml/network_security_config.xml`.
+
+## Hosting the server
+
+The server is a small Kotlin program (`server/`). It runs the same game engine as the app,
+authoritatively, and talks to phones over WebSockets. It needs about 100 MB of memory and very
+little CPU: a room steps 60 times a second and sends about 30 small snapshots a second to each
+player.
+
+| Setting | Meaning |
+|---|---|
+| `PORT` environment variable | Port to listen on (default 8080). Most hosting platforms set it for you. |
+| `MAX_ROOMS` environment variable | Rooms allowed at once (default 500). |
+| `GET /health` | Returns `ok`, for uptime checks. |
+| `/ws` | The game WebSocket. |
+
+**With Docker** (from the project root; the Android module is skipped, so no Android SDK is needed):
+
+```bash
+docker build -f server/Dockerfile -t territory-server .
+docker run -p 8080:8080 territory-server
+```
+
+Any host that runs a Docker image works, for example Fly.io, Render, Railway or a VPS. Put it
+behind HTTPS (most platforms do this for you) and give the app the `wss://…/ws` address.
+
+**Without Docker:**
+
+```bash
+./gradlew -PserverOnly=true :server:installDist
+PORT=8080 server/build/install/server/bin/server
+```
 
 ## Controls
 
@@ -42,77 +108,100 @@ You can also open the folder in Android Studio and press **Run**. The game needs
 |---|---|
 | Drag anywhere in the **left panel** | Floating joystick. Up, down, left and right only; your heading persists when you let go. |
 | Arrow keys / WASD / D-pad | Steer (hardware keyboards, gamepads, emulator) |
-| Pause button, **Back**, Esc, P, gamepad Start | Pause / resume |
+| Pause button, **Back**, Esc, P, gamepad Start | Solo: pause / resume. Online: open the menu (the match keeps running). |
 
-## Rules (Classic Conquest)
+## Rules
 
 - Each player starts with a small home territory. Outside your territory you leave a trail.
 - **Capture:** re-enter your own territory to convert your trail and every region it encloses.
-  Regions that contain a rival's territory are not taken. The board edge counts as a wall.
+  The board edge counts as a wall.
+  - *Classic:* a region that contains a rival's territory is not taken.
+  - *Capture enemy territory:* every enclosed region is taken, rival land included. Only the
+    largest open area of the board is left alone. A rival left with no land is eliminated.
 - **Trail cut:** touching a rival's trail eliminates that rival. Their land returns to neutral.
 - **Head-on:** two heads entering the same cell. Whoever is standing on their own territory
   survives; otherwise both are out.
 - **Own trail:** touching your own trail wipes it with no capture and no elimination. This is
   configurable through `SelfTrailRule`.
 - **Enclosure:** a rival whose trail or head you enclose is eliminated.
-- **End of match:** the highest share when time runs out wins. Eliminating both rivals is an early
-  victory; being eliminated is a defeat.
+- **End of a solo match:** the highest share when time runs out wins. Eliminating both rivals is an
+  early victory; being eliminated is a defeat.
+- **End of a room match:** the last player standing wins; otherwise the largest territory when time
+  runs out wins. If every human is out, the bots win and the match ends.
 
 ## Project layout
 
 ```
-app/src/main/java/com/territoryconqueror/
-  core/        pure Kotlin, no Android imports, fully unit-tested
-    model/       Grid, Player, Direction, GameConfig, GameEvent, MatchResult
-    engine/      World (tick pipeline, collisions, match rules), CaptureEngine (flood fill),
-                 HumanSteering, MatchFactory, Reveal
-    ai/          AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, DistanceField
-    input/       JoystickMath, DirectionInput
-    layout/      BoardLayout (shared by the renderer and the HUD)
-  game/        GameLoop (fixed-step loop on its own thread), GameSurfaceView, GameSession,
-               InputState, HudState, FeedbackDispatcher
-    render/      GameRenderer, PlayerPalette, ColorMath
-  audio/       SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
-               MusicPlayer (AudioTrack), WavWriter
-  feedback/    Haptics
-  data/        SettingsRepository, StatsRepository (DataStore), GameSettings, PlayerStats
-  ui/          Compose: theme, components, home, game (HUD, joystick, overlays), settings,
-               instructions, AppRoot
-app/src/test/  68 JVM unit tests (capture, movement, trails, collisions, match rules, input,
-               AI, layout, stats, audio)
+core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-tested
+  model/     Grid, Player, Direction, GameConfig, GameEvent, MatchResult, PlayerIds
+  engine/    World (tick pipeline, collisions, match rules), CaptureEngine (flood fill),
+             HumanSteering, MatchFactory, Reveal
+  ai/        AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, DistanceField
+  input/     JoystickMath, DirectionInput
+  layout/    BoardLayout (shared by the renderer and the HUD)
+  net/       Protocol (binary messages), Wire (byte codec), Snapshot (encoder/applier),
+             RemoteInput, SeatSteering
+server/    Ktor server: RoomManager, Room (one actor coroutine per room), ClientConnection
+app/       the Android game
+  game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
+             GameSurfaceView, GameSession, InputState, HudState, FeedbackDispatcher
+    render/    GameRenderer, PlayerPalette, ColorMath
+  online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress
+  audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
+             MusicPlayer (AudioTrack), WavWriter
+  feedback/  Haptics
+  data/      SettingsRepository, StatsRepository (DataStore), GameSettings, PlayerStats
+  ui/        Compose: theme, components, home, game (HUD, joystick, overlays), online
+             (Play online + lobby), settings, instructions, AppRoot
 ```
 
 ## Tuning knobs
 
 | What | Where |
 |---|---|
-| Board size, speeds, match length, countdown, turn window, self-trail rule, early victory | `core/model/GameConfig.kt` |
-| AI behaviour per difficulty: loop sizes, caution, aggression | `core/ai/AiProfile.kt` |
-| Colours and rival names | `game/render/PlayerPalette.kt` (UI colours follow automatically) |
-| Animation timings: capture ripple, bursts, danger pulse | constants in `game/render/GameRenderer.kt` and `core/engine/Reveal.kt` |
-| Sounds and music | `audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing them) |
-| Joystick dead zone and hysteresis | `core/input/JoystickMath.kt` |
+| Board size, speeds, match length, countdown, turn window, self-trail rule, early victory | `core/.../model/GameConfig.kt` |
+| AI behaviour per difficulty: loop sizes, caution, aggression, appetite for rival land | `core/.../ai/AiProfile.kt` |
+| Colours and solo rival names | `app/.../game/render/PlayerPalette.kt` (UI colours follow automatically) |
+| Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
+| Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
+| Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
+| Animation timings: capture ripple, bursts, danger pulse | constants in `app/.../game/render/GameRenderer.kt` and `core/.../engine/Reveal.kt` |
+| Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing them) |
+| Joystick dead zone and hysteresis | `core/.../input/JoystickMath.kt` |
 
 ## Testing
 
-- **Unit tests** cover the game engine end to end: capture correctness (enclosures,
-  preserved regions, board edges), movement and turning, trails, every collision case, match
-  end conditions, input mapping, and AI behaviour. The AI tests include 10 full simulated AI-only
-  matches that check invariants, stalls and self-collisions, plus checks that AI play is
-  deterministic, that the AI escapes threats and that it attacks exposed trails. There are also
-  tests for board layout, statistics, sound synthesis and the WAV cache.
-- **Manual checklist on a device:** play a match on each difficulty; pause and resume via the
-  button, Back and the home button; let the timer run out; get eliminated; eliminate both AIs;
-  change every setting and check that it persists after restarting the app.
+- **core (81 tests):** capture correctness (enclosures, preserved regions, board edges, the capture
+  enemy territory rule), movement and turning, trails, every collision case, solo and room end
+  conditions, 2- and 4-player spawns, input mapping and AI behaviour. This includes full simulated
+  AI-only matches that check invariants, and 4-bot matches with enemy capture. The protocol tests
+  fuzz the decoder with 20,000 malformed messages and mirror complete matches through encoded
+  snapshots, including a player who joins late.
+- **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
+  actions, a complete two-player match played at high speed, rejoining a running match, and the
+  host keeping the room through a short connection drop.
+- **app (15 tests):** the online display driver (smoothing, catching up after the app was in the
+  background), server address parsing, statistics, sound synthesis and the WAV cache.
+- **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
+  button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
+  join it from another; play with and without bots; leave and rejoin; switch the network off and on
+  during a match.
 
 ## Known limitations
 
 These are reported honestly:
 
+- **Online latency is visible.** The server decides everything and the phone shows it about
+  0.1 s behind, so your own turns appear roughly one round trip plus 0.1 s after you steer. This is
+  fine on good connections and noticeable above about 150 ms ping. Local prediction would hide it
+  but is not built.
+- **No accounts, matchmaking or room list.** You play with people who have your room code. Names
+  are not unique or verified.
+- **Online matches don't count towards your record.** Only solo matches update the stats on the
+  home screen.
 - **No audio focus handling.** Music pauses when the app is in the background but does not duck
   for other apps, such as a navigation prompt, while the game is open.
 - **UI strings are literals in Compose** rather than `strings.xml`, so the app is not localised yet.
-- **One game mode** (Classic Conquest) and one visual theme. Skins and more modes are not built.
 - **Release signing is not configured.** `assembleRelease` produces an unsigned, minified APK.
 - **No instrumented (on-device) UI tests.** Only the JVM unit tests are automated.
 - **Process death mid-match** returns you to the home screen rather than restoring the match.

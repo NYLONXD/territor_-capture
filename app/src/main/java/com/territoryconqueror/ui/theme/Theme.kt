@@ -25,6 +25,7 @@ object TcColors {
     val Human = Color(PlayerPalette.PLAYER[0])
     val Ember = Color(PlayerPalette.PLAYER[1])
     val Saffron = Color(PlayerPalette.PLAYER[2])
+    val Iris = Color(PlayerPalette.PLAYER[3])
     val OnAccent = Color(0xFF041318)
     val Scrim = Color(0xCC05070D)
 }

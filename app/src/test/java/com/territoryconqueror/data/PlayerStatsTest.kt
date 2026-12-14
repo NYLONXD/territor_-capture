@@ -19,10 +19,15 @@ class PlayerStatsTest {
         finalPercent: Float = peak,
     ): MatchResult {
         val human = PlayerStanding(PlayerIds.HUMAN, cells = 100, percent = finalPercent, alive = true,
-            capturedCells = captured, eliminations = eliminations, eliminatedBy = PlayerIds.NONE)
-        val ai = PlayerStanding(PlayerIds.AI_ONE, 50, 1.4f, true, 10, 0, PlayerIds.NONE)
-        val ai2 = PlayerStanding(PlayerIds.AI_TWO, 50, 1.4f, true, 10, 0, PlayerIds.NONE)
-        return MatchResult(outcome, EndReason.TIME_UP, listOf(human, ai, ai2), 3600, 180, Difficulty.MEDIUM, peak)
+            capturedCells = captured, eliminations = eliminations, eliminatedBy = PlayerIds.NONE, peakPercent = peak)
+        val ai = PlayerStanding(PlayerIds.AI_ONE, 50, 1.4f, true, 10, 0, PlayerIds.NONE, 1.4f)
+        val ai2 = PlayerStanding(PlayerIds.AI_TWO, 50, 1.4f, true, 10, 0, PlayerIds.NONE, 1.4f)
+        val winners = when (outcome) {
+            MatchOutcome.VICTORY -> listOf(PlayerIds.HUMAN)
+            MatchOutcome.DEFEAT -> listOf(PlayerIds.AI_ONE)
+            MatchOutcome.DRAW -> listOf(PlayerIds.HUMAN, PlayerIds.AI_ONE)
+        }
+        return MatchResult(EndReason.TIME_UP, listOf(human, ai, ai2), winners, 3600, 180, Difficulty.MEDIUM)
     }
 
     @Test

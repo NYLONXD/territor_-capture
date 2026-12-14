@@ -22,4 +22,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "TerritoryConqueror"
 
-include(":app")
+// :core   - pure Kotlin game engine + network protocol, shared by the app and the server
+// :server - online room server (Ktor), runs the authoritative simulation
+// :app    - the Android game
+include(":core")
+include(":server")
+
+// `-PserverOnly=true` builds the server without the Android module, so no Android SDK is needed
+// (used by server/Dockerfile).
+if (providers.gradleProperty("serverOnly").orNull != "true") {
+    include(":app")
+}

@@ -63,8 +63,9 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
                 SectionLabel("Winning")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Hold the largest territory when the clock runs out, or eliminate both rivals for an " +
-                        "early victory. Touching your own trail wipes it (nothing captured), so plan your loops.",
+                    "Hold the largest territory when the clock runs out, or eliminate every rival for an " +
+                        "early victory. Touching your own trail wipes it (nothing captured), so plan your loops. " +
+                        "Turn on Capture enemy territory in Settings to steal rival land, or play friends in an online room.",
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )

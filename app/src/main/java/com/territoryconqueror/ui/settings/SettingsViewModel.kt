@@ -26,6 +26,7 @@ class SettingsViewModel(
     fun setHapticsEnabled(enabled: Boolean) = save { repository.setHapticsEnabled(enabled) }
     fun setDifficulty(difficulty: Difficulty) = save { repository.setDifficulty(difficulty) }
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
+    fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
 
     /** Live preview while a slider is dragged. Persisted on [commitMusicVolume]. */
     fun previewMusicVolume(volume: Float) = sound.applySettings(settings.value.copy(musicVolume = volume))

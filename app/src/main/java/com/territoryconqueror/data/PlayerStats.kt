@@ -13,13 +13,13 @@ data class PlayerStats(
     /** Best territory share (percent) ever reached in a match. */
     val bestPercent: Float = 0f,
 ) {
-    /** Pure function: the stats after one more finished match. */
+    /** Pure function: the stats after one more finished solo match. */
     fun withMatch(result: MatchResult): PlayerStats = copy(
         gamesPlayed = gamesPlayed + 1,
         victories = victories + if (result.outcome == MatchOutcome.VICTORY) 1 else 0,
         totalEliminations = totalEliminations + result.human.eliminations,
         totalCapturedCells = totalCapturedCells + result.human.capturedCells,
-        bestPercent = max(bestPercent, result.humanPeakPercent),
+        bestPercent = max(bestPercent, result.human.peakPercent),
     )
 }
 

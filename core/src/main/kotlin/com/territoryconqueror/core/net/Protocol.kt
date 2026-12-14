@@ -1,0 +1,487 @@
+package com.territoryconqueror.core.net
+
+import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.EliminationReason
+import com.territoryconqueror.core.model.EndReason
+import com.territoryconqueror.core.model.GameConfig
+import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.MatchResult
+import com.territoryconqueror.core.model.MatchRules
+import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.core.model.PlayerStanding
+import com.territoryconqueror.core.model.SelfTrailRule
+
+/**
+ * Online rooms protocol: binary messages, one per WebSocket frame. The first byte is the message type.
+ *
+ * Flow:
+ * 1. The client sends [ClientMessage.CreateRoom] or [ClientMessage.JoinRoom].
+ * 2. The server answers with [ServerMessage.RoomUpdate] (and again whenever the room changes) or
+ *    [ServerMessage.Error].
+ * 3. The host sends [ClientMessage.StartMatch]. Every member gets [ServerMessage.MatchStart], then a
+ *    stream of [ServerMessage.Snapshot]s from the server's authoritative simulation. Clients send
+ *    [ClientMessage.Input] whenever their joystick direction changes.
+ * 4. After the match the room returns to the lobby (a RoomUpdate) and the host can start again.
+ */
+object Protocol {
+    /** Bump on any incompatible change. Client and server must match. */
+    const val VERSION = 1
+
+    const val MAX_NAME_LENGTH = 16
+    const val ROOM_CODE_LENGTH = 5
+
+    /** Room codes avoid look-alike characters (0/O, 1/I/L). */
+    const val ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+    /** Largest frame a client may send. Client messages are tiny. */
+    const val MAX_CLIENT_FRAME = 512
+
+    private const val MAX_STRING_BYTES = 256
+    private const val TOKEN_BYTES = 64
+
+    // Client -> server
+    private const val C_CREATE = 1
+    private const val C_JOIN = 2
+    private const val C_LEAVE = 3
+    private const val C_SETTINGS = 4
+    private const val C_START = 5
+    private const val C_INPUT = 6
+    private const val C_PING = 7
+
+    // Server -> client
+    private const val S_ERROR = 64
+    private const val S_ROOM = 65
+    private const val S_MATCH_START = 66
+    internal const val S_SNAPSHOT = 67
+    private const val S_PONG = 68
+
+    /** Bots in rooms are named after their colour (player ids 0-3: glacier, ember, saffron, iris). */
+    val BOT_NAMES = listOf("Glacier bot", "Ember bot", "Saffron bot", "Iris bot")
+
+    /** Trims and validates a player name. Returns null if nothing usable is left. */
+    fun cleanName(raw: String): String? {
+        val cleaned = raw.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
+        if (cleaned.isEmpty()) return null
+        return cleaned.take(MAX_NAME_LENGTH)
+    }
+
+    /** Normalises user-typed room codes ("ab cd3" -> "ABCD3"). Returns null if it cannot be a code. */
+    fun cleanRoomCode(raw: String): String? {
+        val code = raw.uppercase().filter { !it.isWhitespace() && it != '-' }
+        return code.takeIf { it.length == ROOM_CODE_LENGTH && it.all { c -> c in ROOM_CODE_ALPHABET } }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Client messages
+    // ---------------------------------------------------------------------------------------------
+
+    fun encode(message: ClientMessage): ByteArray {
+        val w = ByteWriter(64)
+        when (message) {
+            is ClientMessage.CreateRoom -> {
+                w.byte(C_CREATE)
+                w.varInt(message.protocolVersion)
+                w.string(message.name, MAX_STRING_BYTES)
+                writeSettings(w, message.settings)
+            }
+
+            is ClientMessage.JoinRoom -> {
+                w.byte(C_JOIN)
+                w.varInt(message.protocolVersion)
+                w.string(message.name, MAX_STRING_BYTES)
+                w.string(message.code, MAX_STRING_BYTES)
+                w.string(message.rejoinToken ?: "", TOKEN_BYTES)
+            }
+
+            ClientMessage.LeaveRoom -> w.byte(C_LEAVE)
+            is ClientMessage.UpdateSettings -> {
+                w.byte(C_SETTINGS)
+                writeSettings(w, message.settings)
+            }
+
+            ClientMessage.StartMatch -> w.byte(C_START)
+            is ClientMessage.Input -> {
+                w.byte(C_INPUT)
+                w.byte(message.direction?.ordinal ?: NO_DIRECTION)
+            }
+
+            is ClientMessage.Ping -> {
+                w.byte(C_PING)
+                w.int(message.nonce)
+            }
+        }
+        return w.toByteArray()
+    }
+
+    fun decodeClient(bytes: ByteArray): ClientMessage {
+        if (bytes.size > MAX_CLIENT_FRAME) throw ProtocolException("Frame too large")
+        val r = ByteReader(bytes)
+        val message = when (val type = r.uByte()) {
+            C_CREATE -> ClientMessage.CreateRoom(r.varInt(), r.string(MAX_STRING_BYTES), readSettings(r))
+            C_JOIN -> ClientMessage.JoinRoom(
+                protocolVersion = r.varInt(),
+                name = r.string(MAX_STRING_BYTES),
+                code = r.string(MAX_STRING_BYTES),
+                rejoinToken = r.string(TOKEN_BYTES).ifEmpty { null },
+            )
+
+            C_LEAVE -> ClientMessage.LeaveRoom
+            C_SETTINGS -> ClientMessage.UpdateSettings(readSettings(r))
+            C_START -> ClientMessage.StartMatch
+            C_INPUT -> {
+                val d = r.uByte()
+                ClientMessage.Input(
+                    if (d == NO_DIRECTION) null else Direction.entries.getOrNull(d) ?: throw ProtocolException("Bad direction"),
+                )
+            }
+
+            C_PING -> ClientMessage.Ping(r.int())
+            else -> throw ProtocolException("Unknown client message $type")
+        }
+        r.requireEnd()
+        return message
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Server messages
+    // ---------------------------------------------------------------------------------------------
+
+    fun encode(message: ServerMessage): ByteArray {
+        if (message is ServerMessage.Snapshot) return message.encoded
+        val w = ByteWriter(128)
+        when (message) {
+            is ServerMessage.Error -> {
+                w.byte(S_ERROR)
+                w.enum(message.code)
+                w.string(message.message.take(200), MAX_STRING_BYTES * 4)
+            }
+
+            is ServerMessage.RoomUpdate -> {
+                w.byte(S_ROOM)
+                writeRoom(w, message.room)
+                w.byte(message.yourSeat)
+                w.string(message.rejoinToken, TOKEN_BYTES)
+            }
+
+            is ServerMessage.MatchStart -> {
+                w.byte(S_MATCH_START)
+                writeConfig(w, message.config)
+                w.byte(message.names.size)
+                for (name in message.names) w.string(name, MAX_STRING_BYTES)
+                w.byte(message.yourPlayerId)
+            }
+
+            is ServerMessage.Pong -> {
+                w.byte(S_PONG)
+                w.int(message.nonce)
+            }
+
+            is ServerMessage.Snapshot -> error("unreachable")
+        }
+        return w.toByteArray()
+    }
+
+    fun decodeServer(bytes: ByteArray): ServerMessage {
+        val r = ByteReader(bytes)
+        val message = when (val type = r.uByte()) {
+            S_ERROR -> ServerMessage.Error(r.enum(ErrorCode.entries.toTypedArray()), r.string(MAX_STRING_BYTES * 4))
+            S_ROOM -> ServerMessage.RoomUpdate(readRoom(r), r.uByte(), r.string(TOKEN_BYTES))
+            S_MATCH_START -> {
+                val config = readConfig(r)
+                val count = r.uByte()
+                if (count != config.playerCount) throw ProtocolException("Name count does not match players")
+                val names = List(count) { r.string(MAX_STRING_BYTES) }
+                val you = r.uByte()
+                if (you >= config.playerCount) throw ProtocolException("Bad player id")
+                ServerMessage.MatchStart(config, names, you)
+            }
+
+            S_SNAPSHOT -> return ServerMessage.Snapshot(SnapshotCodec.decode(r), bytes)
+            S_PONG -> ServerMessage.Pong(r.int())
+            else -> throw ProtocolException("Unknown server message $type")
+        }
+        r.requireEnd()
+        return message
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Shared structures
+    // ---------------------------------------------------------------------------------------------
+
+    private const val NO_DIRECTION = 255
+
+    private fun writeSettings(w: ByteWriter, s: RoomSettings) {
+        w.bool(s.fillWithBots)
+        w.enum(s.difficulty)
+        w.varInt(s.matchDurationSeconds)
+        w.bool(s.captureEnemyTerritory)
+    }
+
+    private fun readSettings(r: ByteReader): RoomSettings {
+        val fill = r.bool()
+        val difficulty = r.enum(Difficulty.entries.toTypedArray())
+        val duration = r.varInt()
+        val capture = r.bool()
+        if (duration !in RoomSettings.MATCH_DURATIONS) throw ProtocolException("Unsupported match duration")
+        return RoomSettings(fill, difficulty, duration, capture)
+    }
+
+    private fun writeRoom(w: ByteWriter, room: RoomInfo) {
+        w.string(room.code, MAX_STRING_BYTES)
+        w.enum(room.state)
+        w.byte(room.hostSeat)
+        writeSettings(w, room.settings)
+        w.byte(room.members.size)
+        for (m in room.members) {
+            w.byte(m.seat)
+            w.string(m.name, MAX_STRING_BYTES)
+            w.bool(m.connected)
+        }
+    }
+
+    private fun readRoom(r: ByteReader): RoomInfo {
+        val code = r.string(MAX_STRING_BYTES)
+        val state = r.enum(RoomState.entries.toTypedArray())
+        val host = r.uByte()
+        val settings = readSettings(r)
+        val count = r.uByte()
+        if (count > RoomInfo.SEATS) throw ProtocolException("Too many members")
+        val members = List(count) {
+            val seat = r.uByte()
+            if (seat >= RoomInfo.SEATS) throw ProtocolException("Bad seat")
+            Member(seat, r.string(MAX_STRING_BYTES), r.bool())
+        }
+        return RoomInfo(code, state, host, settings, members)
+    }
+
+    private fun writeConfig(w: ByteWriter, c: GameConfig) {
+        w.byte(c.boardWidth)
+        w.byte(c.boardHeight)
+        w.varInt(c.ticksPerSecond)
+        w.varInt(c.matchDurationSeconds)
+        w.varInt(c.countdownSeconds)
+        w.enum(c.difficulty)
+        w.float(c.humanSpeed)
+        w.float(c.aiSpeed)
+        w.varInt(c.startTerritoryRadius)
+        w.float(c.turnWindow)
+        w.enum(c.selfTrailRule)
+        w.bool(c.releaseTerritoryOnElimination)
+        w.bool(c.earlyVictory)
+        w.int((c.seed ushr 32).toInt())
+        w.int(c.seed.toInt())
+        w.byte(c.playerCount)
+        w.byte(c.humanCount)
+        w.enum(c.rules)
+        w.bool(c.captureEnemyTerritory)
+    }
+
+    private fun readConfig(r: ByteReader): GameConfig {
+        val width = r.uByte()
+        val height = r.uByte()
+        val tps = r.varInt()
+        val duration = r.varInt()
+        val countdown = r.varInt()
+        val difficulty = r.enum(Difficulty.entries.toTypedArray())
+        val humanSpeed = r.float()
+        val aiSpeed = r.float()
+        val radius = r.varInt()
+        val turnWindow = r.float()
+        val selfTrail = r.enum(SelfTrailRule.entries.toTypedArray())
+        val release = r.bool()
+        val early = r.bool()
+        val seed = (r.int().toLong() shl 32) or (r.int().toLong() and 0xFFFFFFFFL)
+        val players = r.uByte()
+        val humans = r.uByte()
+        val rules = r.enum(MatchRules.entries.toTypedArray())
+        val capture = r.bool()
+        if (tps > 240 || duration > 3600 || countdown > 10 || radius > 10) throw ProtocolException("Config out of range")
+        return try {
+            GameConfig(
+                boardWidth = width, boardHeight = height, ticksPerSecond = tps,
+                matchDurationSeconds = duration, countdownSeconds = countdown, difficulty = difficulty,
+                humanSpeed = humanSpeed, aiSpeed = aiSpeed, startTerritoryRadius = radius,
+                turnWindow = turnWindow, selfTrailRule = selfTrail, releaseTerritoryOnElimination = release,
+                earlyVictory = early, seed = seed, playerCount = players, humanCount = humans,
+                rules = rules, captureEnemyTerritory = capture,
+            )
+        } catch (e: IllegalArgumentException) {
+            throw ProtocolException("Invalid config: ${e.message}")
+        }
+    }
+
+    internal fun writeEvent(w: ByteWriter, e: GameEvent) {
+        when (e) {
+            is GameEvent.CountdownTick -> { w.byte(0); w.varInt(e.secondsLeft) }
+            GameEvent.MatchStarted -> w.byte(1)
+            is GameEvent.TurnTaken -> { w.byte(2); w.byte(e.playerId) }
+            is GameEvent.TrailStarted -> { w.byte(3); w.byte(e.playerId) }
+            is GameEvent.TrailCompleted -> { w.byte(4); w.byte(e.playerId); w.varInt(e.trailCells) }
+            is GameEvent.TerritoryCaptured -> {
+                w.byte(5); w.byte(e.playerId); w.varInt(e.cellsGained); w.varInt(e.enclosedCells)
+            }
+
+            is GameEvent.TrailBroken -> { w.byte(6); w.byte(e.playerId) }
+            is GameEvent.PlayerEliminated -> {
+                w.byte(7); w.byte(e.playerId); w.byte(e.byPlayerId); w.enum(e.reason)
+            }
+
+            is GameEvent.MatchFinished -> { w.byte(8); writeResult(w, e.result) }
+        }
+    }
+
+    internal fun readEvent(r: ByteReader, players: Int): GameEvent {
+        fun id(): Int = r.uByte().also { if (it >= players) throw ProtocolException("Bad player id") }
+        fun idOrNone(): Int = r.byte().also { if (it < PlayerIds.NONE || it >= players) throw ProtocolException("Bad player id") }
+        return when (val type = r.uByte()) {
+            0 -> GameEvent.CountdownTick(r.varInt())
+            1 -> GameEvent.MatchStarted
+            2 -> GameEvent.TurnTaken(id())
+            3 -> GameEvent.TrailStarted(id())
+            4 -> GameEvent.TrailCompleted(id(), r.varInt())
+            5 -> GameEvent.TerritoryCaptured(id(), r.varInt(), r.varInt())
+            6 -> GameEvent.TrailBroken(id())
+            7 -> GameEvent.PlayerEliminated(id(), idOrNone(), r.enum(EliminationReason.entries.toTypedArray()))
+            8 -> GameEvent.MatchFinished(readResult(r, players))
+            else -> throw ProtocolException("Unknown event $type")
+        }
+    }
+
+    internal fun writeResult(w: ByteWriter, result: MatchResult) {
+        w.enum(result.reason)
+        w.varInt(result.totalCells)
+        w.varInt(result.elapsedSeconds)
+        w.enum(result.difficulty)
+        w.byte(result.winners.size)
+        for (id in result.winners) w.byte(id)
+        w.byte(result.standings.size)
+        for (s in result.standings) {
+            w.byte(s.playerId)
+            w.varInt(s.cells)
+            w.float(s.percent)
+            w.bool(s.alive)
+            w.varInt(s.capturedCells)
+            w.varInt(s.eliminations)
+            w.byte(s.eliminatedBy)
+            w.float(s.peakPercent)
+        }
+    }
+
+    internal fun readResult(r: ByteReader, players: Int): MatchResult {
+        val reason = r.enum(EndReason.entries.toTypedArray())
+        val total = r.varInt()
+        val elapsed = r.varInt()
+        val difficulty = r.enum(Difficulty.entries.toTypedArray())
+        val winnerCount = r.uByte()
+        if (winnerCount > players) throw ProtocolException("Too many winners")
+        val winners = List(winnerCount) { r.uByte().also { if (it >= players) throw ProtocolException("Bad winner") } }
+        val standingCount = r.uByte()
+        if (standingCount != players) throw ProtocolException("Standings do not match players")
+        val standings = List(standingCount) { index ->
+            val id = r.uByte()
+            if (id != index) throw ProtocolException("Standings out of order")
+            PlayerStanding(
+                playerId = id,
+                cells = r.varInt(),
+                percent = r.float(),
+                alive = r.bool(),
+                capturedCells = r.varInt(),
+                eliminations = r.varInt(),
+                eliminatedBy = r.byte(),
+                peakPercent = r.float(),
+            )
+        }
+        return MatchResult(reason, standings, winners, total, elapsed, difficulty)
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Messages
+// -------------------------------------------------------------------------------------------------
+
+sealed interface ClientMessage {
+    data class CreateRoom(val protocolVersion: Int, val name: String, val settings: RoomSettings) : ClientMessage
+
+    /** [rejoinToken] reclaims a seat after a dropped connection (from an earlier RoomUpdate). */
+    data class JoinRoom(
+        val protocolVersion: Int,
+        val name: String,
+        val code: String,
+        val rejoinToken: String? = null,
+    ) : ClientMessage
+
+    data object LeaveRoom : ClientMessage
+
+    /** Host only. */
+    data class UpdateSettings(val settings: RoomSettings) : ClientMessage
+
+    /** Host only. */
+    data object StartMatch : ClientMessage
+
+    /** The direction held right now (null = released). Sent only when it changes. */
+    data class Input(val direction: Direction?) : ClientMessage
+
+    data class Ping(val nonce: Int) : ClientMessage
+}
+
+sealed interface ServerMessage {
+    data class Error(val code: ErrorCode, val message: String) : ServerMessage
+
+    /** The room as it is now. [rejoinToken] lets this client reclaim [yourSeat] after a disconnect. */
+    data class RoomUpdate(val room: RoomInfo, val yourSeat: Int, val rejoinToken: String) : ServerMessage
+
+    /** A match begins (or is in progress, for someone rejoining). [names] is indexed by player id. */
+    data class MatchStart(val config: GameConfig, val names: List<String>, val yourPlayerId: Int) : ServerMessage
+
+    /** World state from the server. [encoded] is the wire form (the server encodes once per room). */
+    class Snapshot(val frame: SnapshotFrame, val encoded: ByteArray) : ServerMessage
+
+    data class Pong(val nonce: Int) : ServerMessage
+}
+
+enum class ErrorCode {
+    VERSION_MISMATCH,
+    ROOM_NOT_FOUND,
+    ROOM_FULL,
+    MATCH_IN_PROGRESS,
+    NOT_HOST,
+    NOT_ENOUGH_PLAYERS,
+    BAD_NAME,
+    SERVER_FULL,
+    BAD_REQUEST,
+}
+
+enum class RoomState { LOBBY, PLAYING }
+
+/** What the host can change in the lobby. */
+data class RoomSettings(
+    /** Fill empty seats with bots (always 4 players). Off: humans only, at least 2. */
+    val fillWithBots: Boolean = true,
+    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val matchDurationSeconds: Int = 180,
+    val captureEnemyTerritory: Boolean = false,
+) {
+    init {
+        require(matchDurationSeconds in MATCH_DURATIONS) { "Unsupported match duration" }
+    }
+
+    companion object {
+        val MATCH_DURATIONS = listOf(120, 180, 300)
+    }
+}
+
+data class Member(val seat: Int, val name: String, val connected: Boolean)
+
+data class RoomInfo(
+    val code: String,
+    val state: RoomState,
+    val hostSeat: Int,
+    val settings: RoomSettings,
+    /** Ordered by seat. */
+    val members: List<Member>,
+) {
+    companion object {
+        const val SEATS = PlayerIds.MAX
+    }
+}

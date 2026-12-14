@@ -1,10 +1,11 @@
 # Territory Conqueror: Architecture
 
-A landscape, offline, single-player territory-capture arcade game for Android.
-You play against two rule-based AI opponents on a fixed 60×60 grid.
+A landscape territory-capture arcade game for Android on a fixed 60×60 grid. Solo, you play
+against two rule-based AI opponents, fully offline. Online, up to four players share a room on a
+small authoritative server that runs the same engine.
 
 This document covers the architecture, the directory layout, the game-state design,
-the core algorithms and the implementation milestones.
+the core algorithms, online rooms (section 6) and the implementation milestones.
 
 ---
 
@@ -40,7 +41,7 @@ Key decisions:
 
 | Decision | Why |
 | --- | --- |
-| **`core` package is pure Kotlin** with no `android.*` imports | All game rules, the capture algorithm and the AI run in plain JUnit tests on the JVM, which keeps them fast and deterministic. |
+| **`:core` module is pure Kotlin/JVM** with no `android.*` imports | All game rules, the capture algorithm and the AI run in plain JUnit tests on the JVM, which keeps them fast and deterministic. The online server runs the very same engine. |
 | **One game thread** runs both simulation and rendering | The renderer always reads a consistent snapshot without locks: it draws between simulation steps on the same thread. Compose never touches the simulation. |
 | **Fixed timestep (1/60 s)** with an accumulator, plus render interpolation | The same rules and speed on every device; it stays smooth on 90/120 Hz screens. |
 | **SurfaceView + `lockHardwareCanvas`** | GPU-accelerated drawing that is isolated from Compose recomposition jank. |
@@ -53,42 +54,55 @@ Key decisions:
 ## 2. Project directory structure
 
 ```
+core/src/main/kotlin/com/territoryconqueror/core/   PURE KOTLIN: engine + protocol (unit-tested)
+├── model/                       Grid, Player, Direction, GameConfig, GameEvent, MatchResult, PlayerIds
+├── engine/                      World (tick pipeline), CaptureEngine (BFS), Steering,
+│                                HumanSteering, MatchFactory, Reveal (animation timing)
+├── ai/                          AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK),
+│                                AiProfile (Easy/Medium), DistanceField (BFS maps)
+├── input/                       DirectionInput, JoystickMath (normalise, dead zone, hysteresis)
+├── layout/                      BoardLayout (shared by renderer + HUD)
+└── net/                         Protocol, Wire (ByteWriter/ByteReader), Snapshot (encoder,
+                                 frame, applier), RemoteInput, SeatSteering
+
+server/src/main/kotlin/com/territoryconqueror/server/   Ktor online server
+├── Main.kt                      Netty + WebSockets, /ws and /health
+├── RoomManager.kt               Rooms by code, codes and tokens from SecureRandom
+├── Room.kt                      One actor coroutine per room: seats, host, 60 Hz match loop
+└── ClientConnection.kt          One WebSocket: validation, rate limit, ordered send queue
+
 app/src/main/java/com/territoryconqueror/
 ├── TerritoryApplication.kt      Application: creates AppContainer
-├── AppContainer.kt              Manual dependency injection (repositories, audio, haptics)
+├── AppContainer.kt              Manual dependency injection (repositories, audio, haptics, online)
 ├── MainActivity.kt              Single activity: immersive landscape, key input, Compose host
 │
-├── core/                        PURE KOTLIN: the game engine (unit-tested)
-│   ├── model/                   Grid, Player, Direction, GameConfig, GameEvent, MatchResult, PlayerIds
-│   ├── engine/                  World (tick pipeline), CaptureEngine (BFS), Steering,
-│   │                            HumanSteering, MatchFactory, Reveal (animation timing)
-│   ├── ai/                      AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK),
-│   │                            AiProfile (Easy/Medium), DistanceField (BFS maps)
-│   ├── input/                   DirectionInput, JoystickMath (normalise, dead zone, hysteresis)
-│   └── layout/                  BoardLayout (shared by renderer + HUD)
-│
 ├── game/                        Android runtime glue for a match
-│   ├── GameLoop.kt              Fixed-timestep loop on a HandlerThread + Choreographer
-│   ├── GameSession.kt           Owns loop + renderer; starts and restarts matches
+│   ├── GameLoop.kt              Vsync loop on a HandlerThread + Choreographer
+│   ├── WorldDriver.kt           LocalDriver: fixed-timestep simulation (solo)
+│   ├── NetworkDriver.kt         Shows the server's world from snapshots (online)
+│   ├── GameSession.kt           Owns loop + renderer; starts solo or online matches
 │   ├── GameSurfaceView.kt       SurfaceView that hands its Surface to the loop
 │   ├── InputState.kt            Thread-safe joystick/keyboard direction
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
-│   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics
+│   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   └── render/                  GameRenderer, PlayerPalette, ColorMath
 │
+├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
+│                                NetworkMatch, ServerAddress
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository
 └── ui/                          Compose
-    ├── AppRoot.kt               Screen state + animated transitions
+    ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
     ├── theme/                   Colours, typography, theme
-    ├── components/              Buttons, logo mark, icons, backdrop, panels
+    ├── components/              Buttons, text input, logo mark, icons, backdrop, panels
     ├── home/                    HomeScreen + HomeViewModel
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays
+    ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel
     └── instructions/            InstructionsScreen
 
-app/src/test/java/com/territoryconqueror/   JVM unit tests (engine, AI, stats, layout, audio)
+core/src/test, server/src/test, app/src/test   JVM unit and integration tests
 ```
 
 ---
@@ -167,11 +181,17 @@ step():
 2. Barrier := all cells owned by the player (now including the old trail).
 3. Flood-fill (BFS, 4-connected, pre-allocated IntArray queue) every connected
    component of non-barrier cells. The board edge also bounds components.
-4. A component that contains a cell owned by an opponent is preserved.
+4. Classic rule: a component that contains a cell owned by an opponent is preserved.
    A component without opponent territory is enclosed: all of its cells are captured.
+   Capture-enemy rule (GameConfig.captureEnemyTerritory): measure every component first;
+   the largest one (the open board; ties all kept) is preserved and every other component
+   is captured, rival cells included.
 5. An opponent whose exposed trail lies inside a captured region is eliminated
    ("enclosed"), and so is an opponent left with zero territory.
 ```
+"Largest component" is what makes the capture-enemy rule well-defined: a loop always splits the
+board into an outside (big) and inside (small) part, and the outside is never yours to take.
+Components are separated by the player's own cells, so capturing one never changes another.
 Visited flags use a *stamp* counter, so there is no clearing between runs and no allocation.
 Every captured cell gets a `changeTick` delayed by its Manhattan distance from the
 closing point. The renderer turns this into a ripple that spreads out from where you closed the loop.
@@ -212,6 +232,52 @@ while it has a trail, never enters a pocket from which home is unreachable, and 
 | 2 | AI (Easy/Medium), game loop, renderer, joystick, HUD, pause and game over, playable match | ✅ |
 | 3 | Home, settings and instructions screens, DataStore stats and settings, audio, haptics | ✅ |
 | 4 | Visual polish: capture ripple, glow trails, logo and app icon, transitions | ✅ (first pass) |
-| 5 | Future: unlockable skins, more modes, tuning from play-testing, localisation | ⏳ |
+| 5 | Capture-enemy-territory rule; 2–4 players; online rooms (protocol, Ktor server, lobby UI) | ✅ |
+| 6 | Future: client-side prediction, unlockable skins, more modes, localisation | ⏳ |
+
+---
+
+## 6. Online rooms
+
+```
+ phone A ──┐                  ┌───────────── server (Ktor) ─────────────┐
+ phone B ──┼── WebSocket ────►│ ClientConnection ──► Room (actor)        │
+ phone C ──┘  binary frames   │   validate, rate     │ seats, host        │
+                              │   limit, ordered     │ World.step() 60 Hz │
+              ◄── snapshots ──│   send queue    ◄────┘ SnapshotEncoder    │
+                              └─────────────────────────────────────────┘
+```
+
+**Authoritative server, same engine.** The server runs `World` exactly as the phone does in solo
+play. Human seats are steered by `HumanSteering(RemoteInput)`, bots by `AiController`. A phone only
+sends its held direction when it changes (`Input`). `RemoteInput` latches a press, so a quick
+flick that starts and ends between two ticks still turns the player. When a phone disconnects,
+`SeatSteering` hands its player to a fresh bot until the phone rejoins with its token.
+
+**Snapshots.** Every 2 ticks (30 Hz) the room encodes one delta that every in-sync member
+receives byte for byte:
+- the match clock and phase;
+- every player's position, flags and stats, plus its trail as "keep the first *k* cells, append
+  these";
+- the cells whose owner changed, with their `changeTick`, so capture ripples animate identically;
+- the events since the last snapshot (sounds, eliminations, the result).
+
+A typical delta is well under 600 bytes. A member who joins mid-match, or whose send queue backs up
+(more than ~2 s of snapshots waiting), gets one full snapshot instead and then follows the
+deltas again. Control messages (room updates, match start, the final snapshot) are never dropped,
+and one ordered queue per connection keeps them in order with the snapshots.
+
+**On the phone.** `NetworkDriver` applies snapshots to a mirror `World` through `SnapshotApplier`,
+so the regular renderer and HUD draw it unchanged. It shows the world about 5 ticks (≈80 ms)
+behind the newest snapshot and interpolates positions between the last two snapshots. The delay
+grows when snapshots arrive late and shrinks on a steady connection. After a long gap (the app
+was in the background) it jumps to the present and drops the stale sounds. Nothing is predicted
+locally, which keeps the client simple and always correct, at the cost of visible input latency.
+
+**Protocol hygiene.** Every message has a type byte and is decoded with bounds checks. Anything
+malformed is a `ProtocolException`, and the server closes that connection; the codec is fuzzed in
+tests. Client frames are capped at 512 bytes and at 120 messages a second. Names are cleaned and
+made unique within a room. Room codes use 31 unambiguous characters (no 0/O, 1/I/L), and codes
+and rejoin tokens come from `SecureRandom`.
 
 See `README.md` for how to build, run and test.

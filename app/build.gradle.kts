@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -13,11 +15,26 @@ android {
         applicationId = "com.territoryconqueror"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        // Default online server. Override without code changes by adding to local.properties or
+        // gradle.properties:  tc.serverUrl=wss://your-server.example.com/ws
+        // Players can also change it in the app (Play online > Server).
+        val serverUrl = providers.gradleProperty("tc.serverUrl").orNull
+            ?: localProperty("tc.serverUrl")
+            ?: ""
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"$serverUrl\"")
     }
 
     buildTypes {
+        debug {
+            // Debug builds talk to a server on the development machine by default
+            // (10.0.2.2 is the host machine as seen from the Android emulator).
+            if ((providers.gradleProperty("tc.serverUrl").orNull ?: localProperty("tc.serverUrl")) == null) {
+                buildConfigField("String", "DEFAULT_SERVER_URL", "\"ws://10.0.2.2:8080/ws\"")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -35,10 +52,26 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
+/** Reads a key from local.properties (machine-specific, not committed). */
+fun localProperty(key: String): String? {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return null
+    val props = Properties()
+    file.inputStream().use(props::load)
+    return props.getProperty(key)?.takeIf { it.isNotBlank() }
+}
+
 dependencies {
+    // Game engine + network protocol (pure Kotlin, shared with the server)
+    implementation(project(":core"))
+
+    // Online rooms: WebSocket client
+    implementation(libs.okhttp)
+
     // AndroidX core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

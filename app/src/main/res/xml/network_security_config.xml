@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Release builds only connect to game servers over TLS (wss://).
+    To allow a plain ws:// server (e.g. a home server by IP address), set
+    cleartextTrafficPermitted="true" here, or add a <domain-config> for just that host.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

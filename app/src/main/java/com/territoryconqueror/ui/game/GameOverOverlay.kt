@@ -24,11 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.territoryconqueror.core.model.EndReason
 import com.territoryconqueror.core.model.MatchOutcome
 import com.territoryconqueror.core.model.MatchResult
-import com.territoryconqueror.core.model.PlayerIds
 import com.territoryconqueror.core.model.PlayerStanding
 import com.territoryconqueror.game.render.PlayerPalette
 import com.territoryconqueror.ui.components.Glyph
@@ -40,18 +40,25 @@ import com.territoryconqueror.ui.components.StatTile
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 
+/**
+ * End of a match. Solo: play again or go home, with lifetime best. Online: back to the room (the
+ * host starts the next match) or leave, with your place in the room.
+ */
 @Composable
 fun GameOverOverlay(
     state: GameOverlay.GameOver,
-    onPlayAgain: () -> Unit,
-    onMainMenu: () -> Unit,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
 ) {
     val result = state.result
-    val (title, accent) = when (result.outcome) {
+    val me = state.localPlayerId
+    val (title, accent) = when (result.outcomeFor(me)) {
         MatchOutcome.VICTORY -> "Victory" to TcColors.Human
         MatchOutcome.DEFEAT -> "Defeat" to TcColors.Ember
         MatchOutcome.DRAW -> "Draw" to TcColors.Saffron
     }
+    val ranked = result.ranked()
+    val mine = result.standing(me)
 
     Box(
         Modifier
@@ -72,29 +79,42 @@ fun GameOverOverlay(
                     SectionLabel("Match over")
                     Text(title, style = TcType.Hero, color = accent)
                     Spacer(Modifier.height(6.dp))
-                    Text(subtitleFor(result), style = TcType.Body, color = TcColors.TextSecondary)
+                    Text(subtitleFor(result, me, state.names), style = TcType.Body, color = TcColors.TextSecondary)
                     Spacer(Modifier.height(24.dp))
-                    PrimaryButton("Play again", onPlayAgain, Modifier.fillMaxWidth(), color = accent, glyph = Glyph.RESTART)
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton("Main menu", onMainMenu, Modifier.fillMaxWidth(), glyph = Glyph.HOME)
+                    if (state.online) {
+                        PrimaryButton("Back to room", onPrimary, Modifier.fillMaxWidth(), color = accent, glyph = Glyph.PLAY)
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton("Leave room", onSecondary, Modifier.fillMaxWidth(), glyph = Glyph.HOME)
+                    } else {
+                        PrimaryButton("Play again", onPrimary, Modifier.fillMaxWidth(), color = accent, glyph = Glyph.RESTART)
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton("Main menu", onSecondary, Modifier.fillMaxWidth(), glyph = Glyph.HOME)
+                    }
                 }
                 Column(Modifier.weight(1.15f)) {
                     SectionLabel("Final territory")
                     Spacer(Modifier.height(12.dp))
-                    val ranked = result.standings.sortedByDescending { it.cells }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ranked.forEachIndexed { rank, standing -> StandingRow(rank + 1, standing) }
+                        ranked.forEachIndexed { rank, standing ->
+                            StandingRow(rank + 1, standing, state.names, isLocal = standing.playerId == me, tagYou = state.online)
+                        }
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(result.human.capturedCells.toString(), "Captured", Modifier.weight(1f))
-                        StatTile(result.human.eliminations.toString(), "Takedowns", Modifier.weight(1f))
-                        StatTile(
-                            formatPercent(state.stats.bestPercent),
-                            if (state.isNewBest) "New best!" else "Best",
-                            Modifier.weight(1f),
-                            accent = if (state.isNewBest) TcColors.Saffron else TcColors.TextPrimary,
-                        )
+                        StatTile(mine.capturedCells.toString(), "Captured", Modifier.weight(1f))
+                        StatTile(mine.eliminations.toString(), "Takedowns", Modifier.weight(1f))
+                        val stats = state.stats
+                        if (stats != null) {
+                            StatTile(
+                                formatPercent(stats.bestPercent),
+                                if (state.isNewBest) "New best!" else "Best",
+                                Modifier.weight(1f),
+                                accent = if (state.isNewBest) TcColors.Saffron else TcColors.TextPrimary,
+                            )
+                        } else {
+                            val place = ranked.indexOfFirst { it.playerId == me } + 1
+                            StatTile(ordinal(place), "Place", Modifier.weight(1f), accent = if (place == 1) accent else TcColors.TextPrimary)
+                        }
                     }
                 }
             }
@@ -103,15 +123,14 @@ fun GameOverOverlay(
 }
 
 @Composable
-private fun StandingRow(rank: Int, standing: PlayerStanding) {
+private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>, isLocal: Boolean, tagYou: Boolean) {
     val color = Color(PlayerPalette.PLAYER[standing.playerId])
-    val isHuman = standing.playerId == PlayerIds.HUMAN
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isHuman) color.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.03f))
+            .background(if (isLocal) color.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.03f))
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .alpha(if (standing.alive) 1f else 0.6f),
         verticalAlignment = Alignment.CenterVertically,
@@ -119,28 +138,61 @@ private fun StandingRow(rank: Int, standing: PlayerStanding) {
         Text("$rank", style = TcType.Number, color = TcColors.TextMuted, modifier = Modifier.width(20.dp))
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
-        Text(PlayerPalette.NAMES[standing.playerId], style = TcType.BodyStrong, color = TcColors.TextPrimary, modifier = Modifier.weight(1f))
-        if (!standing.alive) {
-            Text("OUT  ", style = TcType.Label, color = TcColors.TextMuted)
-        }
+        Text(
+            nameOf(standing.playerId, names),
+            style = TcType.BodyStrong,
+            color = TcColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (isLocal && tagYou) Text("YOU  ", style = TcType.Label, color = color)
+        if (!standing.alive) Text("OUT  ", style = TcType.Label, color = TcColors.TextMuted)
         Text(formatPercent(standing.percent), style = TcType.Number, color = TcColors.TextPrimary)
     }
 }
 
-private fun subtitleFor(result: MatchResult): String = when (result.reason) {
-    EndReason.ALL_OPPONENTS_ELIMINATED -> "Both rivals eliminated. The board is yours."
-    EndReason.HUMAN_ELIMINATED -> {
-        val by = result.human.eliminatedBy
-        when {
-            by == PlayerIds.HUMAN -> "You ran into your own trail."
-            by >= 0 -> "${PlayerPalette.NAMES[by]} caught you away from home."
-            else -> "You were eliminated."
-        }
-    }
+private fun nameOf(id: Int, names: List<String>): String = names.getOrElse(id) { "Player ${id + 1}" }
 
-    EndReason.TIME_UP -> when (result.outcome) {
-        MatchOutcome.VICTORY -> "Time's up. You held the most ground."
-        MatchOutcome.DEFEAT -> "Time's up. A rival held more ground."
-        MatchOutcome.DRAW -> "Time's up. Dead even at the top."
+private fun ordinal(n: Int): String = when (n) {
+    1 -> "1st"
+    2 -> "2nd"
+    3 -> "3rd"
+    else -> "${n}th"
+}
+
+/** How the local player went out, if they did. */
+private fun howYouFell(result: MatchResult, me: Int, names: List<String>): String? {
+    val mine = result.standing(me)
+    if (mine.alive) return null
+    val by = mine.eliminatedBy
+    return when {
+        by == me -> "You ran into your own trail."
+        by >= 0 -> "${nameOf(by, names)} caught you away from home."
+        else -> "You were eliminated."
+    }
+}
+
+private fun subtitleFor(result: MatchResult, me: Int, names: List<String>): String {
+    val outcome = result.outcomeFor(me)
+    val leader = result.winners.firstOrNull()?.let { nameOf(it, names) } ?: "A rival"
+    return when (result.reason) {
+        EndReason.ALL_OPPONENTS_ELIMINATED -> "Every rival eliminated. The board is yours."
+        EndReason.HUMAN_ELIMINATED -> howYouFell(result, me, names) ?: "You were eliminated."
+
+        EndReason.LAST_STANDING -> when (outcome) {
+            MatchOutcome.VICTORY -> "Last one standing. The board is yours."
+            MatchOutcome.DRAW -> "The last players fell together. A draw."
+            MatchOutcome.DEFEAT -> listOfNotNull(howYouFell(result, me, names), "$leader was the last one standing.").joinToString(" ")
+        }
+
+        EndReason.ALL_HUMANS_ELIMINATED ->
+            listOfNotNull(howYouFell(result, me, names), "No players left: the bots take this one.").joinToString(" ")
+
+        EndReason.TIME_UP -> when (outcome) {
+            MatchOutcome.VICTORY -> "Time's up. You held the most ground."
+            MatchOutcome.DEFEAT -> howYouFell(result, me, names) ?: "Time's up. $leader held more ground."
+            MatchOutcome.DRAW -> "Time's up. Dead even at the top."
+        }
     }
 }

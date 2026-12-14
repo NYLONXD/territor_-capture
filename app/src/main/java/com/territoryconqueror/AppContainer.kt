@@ -7,6 +7,7 @@ import com.territoryconqueror.data.StatsRepository
 import com.territoryconqueror.data.settingsDataStore
 import com.territoryconqueror.data.statsDataStore
 import com.territoryconqueror.feedback.Haptics
+import com.territoryconqueror.online.OnlineRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
     val statsRepository = StatsRepository(appContext.statsDataStore)
     val soundEngine = SoundEngine(appContext, appScope)
     val haptics = Haptics(appContext)
+    val online = OnlineRepository(appScope)
 
     init {
         // Keep audio and haptics in sync with the user's settings.

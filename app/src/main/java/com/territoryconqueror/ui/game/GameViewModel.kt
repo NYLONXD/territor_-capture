@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.territoryconqueror.AppContainer
-import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
@@ -18,6 +17,9 @@ import com.territoryconqueror.game.GameLoop
 import com.territoryconqueror.game.GameSession
 import com.territoryconqueror.game.HudState
 import com.territoryconqueror.game.InputState
+import com.territoryconqueror.game.NetworkDriver
+import com.territoryconqueror.game.WorldDriver
+import com.territoryconqueror.online.NetworkMatch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,20 +28,35 @@ import kotlinx.coroutines.launch
 
 sealed interface GameOverlay {
     data object None : GameOverlay
+
+    /** Solo: time stops. Online: a menu over the match, which keeps running for everyone. */
     data object Paused : GameOverlay
-    data class GameOver(val result: MatchResult, val stats: PlayerStats, val isNewBest: Boolean) : GameOverlay
+
+    data class GameOver(
+        val result: MatchResult,
+        /** Display names by player id. */
+        val names: List<String>,
+        val localPlayerId: Int,
+        val online: Boolean,
+        /** Lifetime stats after this match (solo only; online matches are not recorded). */
+        val stats: PlayerStats?,
+        val isNewBest: Boolean,
+    ) : GameOverlay
 }
 
 /**
- * Screen-level state for a match: owns the [GameSession] (game thread + renderer), exposes the HUD
- * and overlay state as [StateFlow]s, routes input to the game thread and records statistics.
+ * Screen-level state for a match, solo or online: owns the [GameSession] (game thread + renderer),
+ * exposes the HUD and overlay state as [StateFlow]s, routes input (to the game thread, and to the
+ * server when online) and records solo statistics.
  *
- * The simulation itself never runs here or in Compose. It runs on the session's game thread.
+ * The simulation itself never runs here or in Compose: solo matches run on the session's game
+ * thread, online matches on the server.
  */
 class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop.Listener {
 
     private val input = InputState()
     private val feedback = FeedbackDispatcher(container.soundEngine, container.haptics)
+    private val online = container.online
 
     private val _session = MutableStateFlow<GameSession?>(null)
     val session: StateFlow<GameSession?> = _session.asStateFlow()
@@ -50,7 +67,15 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     private val _overlay = MutableStateFlow<GameOverlay>(GameOverlay.None)
     val overlay: StateFlow<GameOverlay> = _overlay.asStateFlow()
 
+    private val _isOnline = MutableStateFlow(false)
+    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    /** The online match on screen, if any. */
+    var currentOnlineMatch: NetworkMatch? = null
+        private set
+
     private var density = 1f
+    private var lastSentDirection: Direction? = null
 
     /** Incremented per match so a late "game over" from a previous match is ignored. */
     @Volatile
@@ -59,28 +84,50 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     val isPlaying: Boolean
         get() = _session.value != null && _overlay.value == GameOverlay.None && _hud.value.phase != MatchPhase.FINISHED
 
+    /** Starts a solo match against the AI with the player's settings. */
     fun startMatch(density: Float) {
-        this.density = density
         val settings = container.settingsRepository.current
         val config = GameConfig(
             difficulty = settings.difficulty,
             matchDurationSeconds = settings.matchDurationSeconds,
+            captureEnemyTerritory = settings.captureEnemyTerritory,
             seed = System.nanoTime(),
         )
-        val session = _session.value ?: GameSession(input, density, this).also { _session.value = it }
-        matchToken++
-        _overlay.value = GameOverlay.None
-        _hud.value = HudState()
+        val session = prepare(density, online = false)
+        currentOnlineMatch = null
         session.startMatch(config)
     }
 
-    fun restart() = startMatch(density)
+    /** Shows an online match streamed from the server. */
+    fun startOnline(density: Float, match: NetworkMatch) {
+        val session = prepare(density, online = true)
+        currentOnlineMatch = match
+        lastSentDirection = null
+        session.startOnline(match, onDesync = online::resync)
+    }
+
+    private fun prepare(density: Float, online: Boolean): GameSession {
+        this.density = density
+        val session = _session.value ?: GameSession(input, density, this).also { _session.value = it }
+        matchToken++
+        input.clear()
+        _isOnline.value = online
+        _overlay.value = GameOverlay.None
+        _hud.value = HudState()
+        return session
+    }
+
+    /** Solo only: a new match with the same settings. */
+    fun restart() {
+        if (!_isOnline.value) startMatch(density)
+    }
 
     fun pause() {
         val session = _session.value ?: return
         if (_overlay.value != GameOverlay.None || _hud.value.phase == MatchPhase.FINISHED) return
         input.clear()
-        session.setPaused(true)
+        sendInputIfOnline()
+        session.setPaused(true) // ignored online: the room keeps playing
         _overlay.value = GameOverlay.Paused
     }
 
@@ -98,37 +145,56 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     fun endSession() {
         matchToken++
         input.clear()
+        sendInputIfOnline()
+        currentOnlineMatch = null
         _session.value?.release()
         _session.value = null
         _overlay.value = GameOverlay.None
     }
 
-    fun onJoystick(direction: Direction?) = input.setStick(direction)
+    fun onJoystick(direction: Direction?) {
+        input.setStick(direction)
+        sendInputIfOnline()
+    }
 
     fun onKey(direction: Direction, pressed: Boolean) {
         if (pressed) input.pressKey(direction) else input.releaseKey(direction)
+        sendInputIfOnline()
+    }
+
+    /** Online: the server steers us, so tell it whenever the held direction changes. */
+    private fun sendInputIfOnline() {
+        if (!_isOnline.value) return
+        val direction = input.currentDirection()
+        if (direction != lastSentDirection) {
+            lastSentDirection = direction
+            online.sendInput(direction)
+        }
     }
 
     // --- GameLoop.Listener (game thread) -----------------------------------------------------
 
-    override fun onHudUpdate(world: World) {
-        _hud.value = HudState.from(world)
+    override fun onHudUpdate(driver: WorldDriver) {
+        _hud.value = HudState.from(driver)
     }
 
-    override fun onGameEvents(events: List<GameEvent>) {
+    override fun onGameEvents(events: List<GameEvent>, driver: WorldDriver) {
         for (event in events) {
-            feedback.handle(event)
-            if (event is GameEvent.MatchFinished) onMatchFinished(event.result)
+            feedback.handle(event, driver.localPlayerId)
+            if (event is GameEvent.MatchFinished) onMatchFinished(event.result, driver)
         }
     }
 
-    private fun onMatchFinished(result: MatchResult) {
+    private fun onMatchFinished(result: MatchResult, driver: WorldDriver) {
         val token = matchToken
+        val isOnline = driver is NetworkDriver
+        val names = driver.names
+        val localId = driver.localPlayerId
         viewModelScope.launch {
-            val update = container.statsRepository.recordMatch(result)
+            val update = if (isOnline) null else container.statsRepository.recordMatch(result)
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {
-                _overlay.value = GameOverlay.GameOver(result, update.stats, update.isNewBest)
+                _overlay.value = GameOverlay.GameOver(result, names, localId, isOnline, update?.stats, update?.isNewBest == true)
             }
         }
     }

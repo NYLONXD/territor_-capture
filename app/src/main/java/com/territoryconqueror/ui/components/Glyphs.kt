@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
-enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP }
+enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP, PEOPLE }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
@@ -94,6 +94,17 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: D
                 }
                 drawPath(path, color, style = Stroke(width = w * 0.09f, cap = StrokeCap.Round))
                 drawCircle(color, radius = w * 0.055f, center = Offset(w * 0.5f, w * 0.72f))
+            }
+
+            Glyph.PEOPLE -> {
+                // Two heads and shoulders: a friend standing just behind you.
+                val thin = Stroke(width = w * 0.09f, cap = StrokeCap.Round)
+                drawCircle(color, radius = w * 0.11f, center = Offset(w * 0.66f, w * 0.3f), style = thin)
+                drawArc(color, startAngle = 200f, sweepAngle = 140f, useCenter = false,
+                    topLeft = Offset(w * 0.5f, w * 0.5f), size = Size(w * 0.36f, w * 0.36f), style = thin)
+                drawCircle(color, radius = w * 0.13f, center = Offset(w * 0.38f, w * 0.36f))
+                drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = true,
+                    topLeft = Offset(w * 0.14f, w * 0.56f), size = Size(w * 0.48f, w * 0.48f))
             }
         }
     }

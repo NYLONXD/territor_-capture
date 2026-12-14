@@ -76,6 +76,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     label = { "${it / 60}:00" },
                     onSelect = viewModel::setMatchDuration,
                 )
+                Spacer(Modifier.height(12.dp))
+                SettingSwitchRow(
+                    "Capture enemy territory",
+                    "Your loops can take rival land too, not just open ground",
+                    settings.captureEnemyTerritory,
+                    viewModel::setCaptureEnemyTerritory,
+                )
             }
             Panel(Modifier.weight(1f)) {
                 SectionLabel("Sound & feel")

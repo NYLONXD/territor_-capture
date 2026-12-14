@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.territoryconqueror.core.layout.BoardLayout
@@ -78,7 +79,11 @@ fun BoxScope.GameHud(
                 .fillMaxHeight()
                 .width(panelWidth),
         ) {
-            JoystickArea(Modifier.fillMaxSize(), onDirection)
+            if (hud.spectating) {
+                SpectatorNote(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 16.dp, bottom = 28.dp))
+            } else {
+                JoystickArea(Modifier.fillMaxSize(), onDirection)
+            }
             YourScore(
                 hud,
                 Modifier
@@ -121,31 +126,55 @@ fun BoxScope.GameHud(
             Spacer(Modifier.height(12.dp))
             Scoreboard(hud.players)
         }
-        JoystickArea(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(topHeight),
-            onDirection,
+        if (hud.spectating) {
+            SpectatorNote(Modifier.align(Alignment.BottomCenter).padding(horizontal = 32.dp, vertical = 40.dp))
+        } else {
+            JoystickArea(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(topHeight),
+                onDirection,
+            )
+        }
+    }
+}
+
+/** Replaces the joystick once you are out of an online match that the others play on. */
+@Composable
+private fun SpectatorNote(modifier: Modifier = Modifier) {
+    Column(modifier) {
+        SectionLabel("Watching")
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "You're out of this match. It plays on until the others finish; leave any time from the menu.",
+            style = TcType.Small,
+            color = TcColors.TextSecondary,
         )
     }
 }
 
 @Composable
 private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
-    val me = hud.human
+    val me = hud.local
     Column(modifier) {
-        SectionLabel("You", color = TcColors.Human)
+        SectionLabel("You", color = me?.let { Color(it.color) } ?: TcColors.Human)
+        val out = me != null && !me.alive
         Text(
-            formatPercent(me?.percent ?: 0f),
+            if (out) "Out" else formatPercent(me?.percent ?: 0f),
             style = TcType.Display,
-            color = TcColors.TextPrimary,
+            color = if (out) TcColors.TextMuted else TcColors.TextPrimary,
             maxLines = 1,
         )
         Text(
-            "${hud.capturedCells} cells captured",
+            when {
+                out && hud.eliminatedBy != null -> "Taken down by ${hud.eliminatedBy}"
+                else -> "${hud.capturedCells} cells captured"
+            },
             style = TcType.Small,
             color = TcColors.TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -195,8 +224,9 @@ private fun ScoreRow(player: PlayerHud, leaderPercent: Float) {
             Text(
                 player.name,
                 style = TcType.BodyStrong,
-                color = if (player.isHuman) TcColors.TextPrimary else TcColors.TextSecondary,
+                color = if (player.isLocal) TcColors.TextPrimary else TcColors.TextSecondary,
                 textDecoration = if (player.alive) null else TextDecoration.LineThrough,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
             )

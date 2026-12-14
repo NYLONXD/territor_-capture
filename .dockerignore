@@ -1,0 +1,11 @@
+# Keep the Docker build context small and free of machine-specific files.
+**/build/
+.gradle/
+.idea/
+.kotlin/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+app/

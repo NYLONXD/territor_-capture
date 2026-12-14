@@ -1,6 +1,5 @@
 package com.territoryconqueror.game
 
-import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.game.render.PlayerPalette
 
@@ -12,7 +11,8 @@ data class PlayerHud(
     val percent: Float,
     val cells: Int,
     val alive: Boolean,
-    val isHuman: Boolean,
+    /** The player this phone controls. */
+    val isLocal: Boolean,
 )
 
 /** Immutable snapshot of what the HUD shows. Built on the game thread about 10 times a second. */
@@ -24,24 +24,31 @@ data class HudState(
     val showGo: Boolean = false,
     val secondsRemaining: Int = 0,
     val players: List<PlayerHud> = emptyList(),
-    /** Cells the human has gained this match. */
+    /** Cells the local player has gained this match. */
     val capturedCells: Int = 0,
+    /** The local player is out but the match goes on (online rooms): they watch until the end. */
+    val spectating: Boolean = false,
+    /** Name of the rival who eliminated the local player, if any. */
+    val eliminatedBy: String? = null,
 ) {
-    val human: PlayerHud? get() = players.firstOrNull { it.isHuman }
+    val local: PlayerHud? get() = players.firstOrNull { it.isLocal }
 
     companion object {
-        fun from(world: World): HudState {
+        fun from(driver: WorldDriver): HudState {
+            val world = driver.world
             val tps = world.config.ticksPerSecond
+            val me = world.players.getOrNull(driver.localPlayerId)
+            val spectating = me != null && !me.alive && world.phase == MatchPhase.PLAYING
             val players = world.players.map { p ->
                 val cells = world.grid.ownedCount(p.id)
                 PlayerHud(
                     id = p.id,
-                    name = PlayerPalette.NAMES[p.id],
+                    name = driver.names.getOrElse(p.id) { "Player ${p.id + 1}" },
                     color = PlayerPalette.PLAYER[p.id],
                     percent = cells * 100f / world.grid.cellCount,
                     cells = cells,
                     alive = p.alive,
-                    isHuman = p.isHuman,
+                    isLocal = p.id == driver.localPlayerId,
                 )
             }
             return HudState(
@@ -50,7 +57,11 @@ data class HudState(
                 showGo = world.phase == MatchPhase.PLAYING && world.playingTicks < tps * 3 / 4,
                 secondsRemaining = (world.remainingTicks + tps - 1) / tps,
                 players = players,
-                capturedCells = world.players[0].capturedCells,
+                capturedCells = me?.capturedCells ?: 0,
+                spectating = spectating,
+                eliminatedBy = me?.eliminatedBy
+                    ?.takeIf { me.alive.not() && it != me.id && it in world.players.indices }
+                    ?.let { driver.names.getOrNull(it) },
             )
         }
     }
