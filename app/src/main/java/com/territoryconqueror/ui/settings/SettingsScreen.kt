@@ -1,0 +1,91 @@
+package com.territoryconqueror.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.data.GameSettings
+import com.territoryconqueror.ui.components.Panel
+import com.territoryconqueror.ui.components.SectionLabel
+import com.territoryconqueror.ui.components.SegmentedControl
+import com.territoryconqueror.ui.components.SettingSliderRow
+import com.territoryconqueror.ui.components.SettingSwitchRow
+import com.territoryconqueror.ui.home.ScreenHeader
+import com.territoryconqueror.ui.home.difficultyLabel
+import com.territoryconqueror.ui.theme.TcColors
+import com.territoryconqueror.ui.theme.TcType
+
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    BackHandler(onBack = onBack)
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 40.dp, vertical = 24.dp),
+    ) {
+        ScreenHeader("Settings", onBack)
+        Spacer(Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
+            Panel(Modifier.weight(1f)) {
+                SectionLabel("Gameplay")
+                Spacer(Modifier.height(14.dp))
+                Text("Opponent difficulty", style = TcType.BodyStrong, color = TcColors.TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                SegmentedControl(
+                    options = Difficulty.entries,
+                    selected = settings.difficulty,
+                    label = ::difficultyLabel,
+                    onSelect = viewModel::setDifficulty,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    when (settings.difficulty) {
+                        Difficulty.EASY -> "Slower rivals with small, cautious loops."
+                        Difficulty.MEDIUM -> "Rivals as quick as you, who hunt exposed trails."
+                    },
+                    style = TcType.Small,
+                    color = TcColors.TextMuted,
+                )
+                Spacer(Modifier.height(20.dp))
+                Text("Match length", style = TcType.BodyStrong, color = TcColors.TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                SegmentedControl(
+                    options = GameSettings.MATCH_DURATIONS,
+                    selected = settings.matchDurationSeconds,
+                    label = { "${it / 60}:00" },
+                    onSelect = viewModel::setMatchDuration,
+                )
+            }
+            Panel(Modifier.weight(1f)) {
+                SectionLabel("Sound & feel")
+                Spacer(Modifier.height(6.dp))
+                SettingSwitchRow("Sound", "Music and sound effects", settings.soundEnabled, viewModel::setSoundEnabled)
+                SettingSwitchRow("Haptics", "Vibrate on captures and collisions", settings.hapticsEnabled, viewModel::setHapticsEnabled)
+                Spacer(Modifier.height(4.dp))
+                SettingSliderRow("Music volume", settings.musicVolume, settings.soundEnabled, viewModel::previewMusicVolume, viewModel::commitMusicVolume)
+                SettingSliderRow("Effects volume", settings.effectsVolume, settings.soundEnabled, viewModel::previewEffectsVolume, viewModel::commitEffectsVolume)
+            }
+        }
+    }
+}

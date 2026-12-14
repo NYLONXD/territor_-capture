@@ -1,0 +1,25 @@
+# OS / IDE
+.DS_Store
+*.iml
+.idea/
+
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+**/build/
+/captures
+
+# Machine-specific config (SDK path, signing secrets)
+/local.properties
+/keystore.properties
+
+# Native build artifacts
+.externalNativeBuild
+.cxx
+
+# Logs
+*.log
+
+# Signing keys: never commit
+*.jks
+*.keystore

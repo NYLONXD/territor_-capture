@@ -1,0 +1,148 @@
+package com.territoryconqueror.ui.game
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.territoryconqueror.AppContainer
+import com.territoryconqueror.core.engine.World
+import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.GameConfig
+import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.MatchPhase
+import com.territoryconqueror.core.model.MatchResult
+import com.territoryconqueror.data.PlayerStats
+import com.territoryconqueror.game.FeedbackDispatcher
+import com.territoryconqueror.game.GameLoop
+import com.territoryconqueror.game.GameSession
+import com.territoryconqueror.game.HudState
+import com.territoryconqueror.game.InputState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface GameOverlay {
+    data object None : GameOverlay
+    data object Paused : GameOverlay
+    data class GameOver(val result: MatchResult, val stats: PlayerStats, val isNewBest: Boolean) : GameOverlay
+}
+
+/**
+ * Screen-level state for a match: owns the [GameSession] (game thread + renderer), exposes the HUD
+ * and overlay state as [StateFlow]s, routes input to the game thread and records statistics.
+ *
+ * The simulation itself never runs here or in Compose. It runs on the session's game thread.
+ */
+class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop.Listener {
+
+    private val input = InputState()
+    private val feedback = FeedbackDispatcher(container.soundEngine, container.haptics)
+
+    private val _session = MutableStateFlow<GameSession?>(null)
+    val session: StateFlow<GameSession?> = _session.asStateFlow()
+
+    private val _hud = MutableStateFlow(HudState())
+    val hud: StateFlow<HudState> = _hud.asStateFlow()
+
+    private val _overlay = MutableStateFlow<GameOverlay>(GameOverlay.None)
+    val overlay: StateFlow<GameOverlay> = _overlay.asStateFlow()
+
+    private var density = 1f
+
+    /** Incremented per match so a late "game over" from a previous match is ignored. */
+    @Volatile
+    private var matchToken = 0
+
+    val isPlaying: Boolean
+        get() = _session.value != null && _overlay.value == GameOverlay.None && _hud.value.phase != MatchPhase.FINISHED
+
+    fun startMatch(density: Float) {
+        this.density = density
+        val settings = container.settingsRepository.current
+        val config = GameConfig(
+            difficulty = settings.difficulty,
+            matchDurationSeconds = settings.matchDurationSeconds,
+            seed = System.nanoTime(),
+        )
+        val session = _session.value ?: GameSession(input, density, this).also { _session.value = it }
+        matchToken++
+        _overlay.value = GameOverlay.None
+        _hud.value = HudState()
+        session.startMatch(config)
+    }
+
+    fun restart() = startMatch(density)
+
+    fun pause() {
+        val session = _session.value ?: return
+        if (_overlay.value != GameOverlay.None || _hud.value.phase == MatchPhase.FINISHED) return
+        input.clear()
+        session.setPaused(true)
+        _overlay.value = GameOverlay.Paused
+    }
+
+    fun resume() {
+        if (_overlay.value != GameOverlay.Paused) return
+        _overlay.value = GameOverlay.None
+        _session.value?.setPaused(false)
+    }
+
+    fun togglePause() {
+        if (_overlay.value == GameOverlay.Paused) resume() else pause()
+    }
+
+    /** Leaving the game screen: stop the game thread and free the renderer. */
+    fun endSession() {
+        matchToken++
+        input.clear()
+        _session.value?.release()
+        _session.value = null
+        _overlay.value = GameOverlay.None
+    }
+
+    fun onJoystick(direction: Direction?) = input.setStick(direction)
+
+    fun onKey(direction: Direction, pressed: Boolean) {
+        if (pressed) input.pressKey(direction) else input.releaseKey(direction)
+    }
+
+    // --- GameLoop.Listener (game thread) -----------------------------------------------------
+
+    override fun onHudUpdate(world: World) {
+        _hud.value = HudState.from(world)
+    }
+
+    override fun onGameEvents(events: List<GameEvent>) {
+        for (event in events) {
+            feedback.handle(event)
+            if (event is GameEvent.MatchFinished) onMatchFinished(event.result)
+        }
+    }
+
+    private fun onMatchFinished(result: MatchResult) {
+        val token = matchToken
+        viewModelScope.launch {
+            val update = container.statsRepository.recordMatch(result)
+            delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
+            if (token == matchToken && _session.value != null) {
+                _overlay.value = GameOverlay.GameOver(result, update.stats, update.isNewBest)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        _session.value?.release()
+        _session.value = null
+    }
+
+    companion object {
+        private const val GAME_OVER_DELAY_MS = 1200L
+
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer { GameViewModel(container) }
+        }
+    }
+}

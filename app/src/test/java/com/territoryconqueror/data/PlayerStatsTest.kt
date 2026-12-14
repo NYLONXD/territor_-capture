@@ -1,0 +1,57 @@
+package com.territoryconqueror.data
+
+import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.core.model.EndReason
+import com.territoryconqueror.core.model.MatchOutcome
+import com.territoryconqueror.core.model.MatchResult
+import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.core.model.PlayerStanding
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlayerStatsTest {
+
+    private fun result(
+        outcome: MatchOutcome,
+        captured: Int,
+        eliminations: Int,
+        peak: Float,
+        finalPercent: Float = peak,
+    ): MatchResult {
+        val human = PlayerStanding(PlayerIds.HUMAN, cells = 100, percent = finalPercent, alive = true,
+            capturedCells = captured, eliminations = eliminations, eliminatedBy = PlayerIds.NONE)
+        val ai = PlayerStanding(PlayerIds.AI_ONE, 50, 1.4f, true, 10, 0, PlayerIds.NONE)
+        val ai2 = PlayerStanding(PlayerIds.AI_TWO, 50, 1.4f, true, 10, 0, PlayerIds.NONE)
+        return MatchResult(outcome, EndReason.TIME_UP, listOf(human, ai, ai2), 3600, 180, Difficulty.MEDIUM, peak)
+    }
+
+    @Test
+    fun `a match accumulates totals`() {
+        val after = PlayerStats()
+            .withMatch(result(MatchOutcome.VICTORY, captured = 500, eliminations = 2, peak = 40f))
+            .withMatch(result(MatchOutcome.DEFEAT, captured = 120, eliminations = 0, peak = 12f))
+            .withMatch(result(MatchOutcome.DRAW, captured = 300, eliminations = 1, peak = 30f))
+        assertEquals(3, after.gamesPlayed)
+        assertEquals(1, after.victories)
+        assertEquals(3, after.totalEliminations)
+        assertEquals(920L, after.totalCapturedCells)
+    }
+
+    @Test
+    fun `best percent keeps the peak, not the final share`() {
+        // Peaked at 35% but ended at 20% (e.g. eliminated late): the record is the 35%.
+        val after = PlayerStats(bestPercent = 30f)
+            .withMatch(result(MatchOutcome.DEFEAT, 0, 0, peak = 35f, finalPercent = 20f))
+        assertEquals(35f, after.bestPercent, 0f)
+
+        val notBetter = after.withMatch(result(MatchOutcome.VICTORY, 0, 0, peak = 33f))
+        assertEquals(35f, notBetter.bestPercent, 0f)
+    }
+
+    @Test
+    fun `captured cells use a long so lifetime totals cannot overflow`() {
+        val big = PlayerStats(totalCapturedCells = Int.MAX_VALUE.toLong())
+            .withMatch(result(MatchOutcome.VICTORY, captured = 1000, eliminations = 0, peak = 10f))
+        assertEquals(Int.MAX_VALUE.toLong() + 1000, big.totalCapturedCells)
+    }
+}

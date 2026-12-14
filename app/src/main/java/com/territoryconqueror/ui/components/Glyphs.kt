@@ -1,0 +1,100 @@
+package com.territoryconqueror.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
+enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP }
+
+@Composable
+fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    Canvas(modifier.size(size)) {
+        val w = this.size.width
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        when (glyph) {
+            Glyph.PAUSE -> {
+                val barW = w * 0.2f
+                val r = CornerRadius(barW / 2, barW / 2)
+                drawRoundRect(color, Offset(w * 0.24f, w * 0.18f), Size(barW, w * 0.64f), r)
+                drawRoundRect(color, Offset(w * 0.56f, w * 0.18f), Size(barW, w * 0.64f), r)
+            }
+
+            Glyph.PLAY -> {
+                val path = Path().apply {
+                    moveTo(w * 0.3f, w * 0.18f)
+                    lineTo(w * 0.82f, w * 0.5f)
+                    lineTo(w * 0.3f, w * 0.82f)
+                    close()
+                }
+                drawPath(path, color)
+                drawPath(path, color, style = Stroke(width = w * 0.08f, join = StrokeJoin.Round))
+            }
+
+            Glyph.BACK -> {
+                val path = Path().apply {
+                    moveTo(w * 0.6f, w * 0.2f)
+                    lineTo(w * 0.3f, w * 0.5f)
+                    lineTo(w * 0.6f, w * 0.8f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+
+            Glyph.RESTART -> {
+                drawArc(color, startAngle = -60f, sweepAngle = 300f, useCenter = false,
+                    topLeft = Offset(w * 0.2f, w * 0.2f), size = Size(w * 0.6f, w * 0.6f), style = stroke)
+                val path = Path().apply {
+                    moveTo(w * 0.62f, w * 0.12f)
+                    lineTo(w * 0.68f, w * 0.27f)
+                    lineTo(w * 0.52f, w * 0.32f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+
+            Glyph.HOME -> {
+                val path = Path().apply {
+                    moveTo(w * 0.18f, w * 0.48f)
+                    lineTo(w * 0.5f, w * 0.2f)
+                    lineTo(w * 0.82f, w * 0.48f)
+                    moveTo(w * 0.28f, w * 0.42f)
+                    lineTo(w * 0.28f, w * 0.8f)
+                    lineTo(w * 0.72f, w * 0.8f)
+                    lineTo(w * 0.72f, w * 0.42f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+
+            Glyph.SLIDERS -> {
+                val ys = floatArrayOf(0.28f, 0.5f, 0.72f)
+                val knobs = floatArrayOf(0.62f, 0.36f, 0.56f)
+                for (i in ys.indices) {
+                    val y = w * ys[i]
+                    drawLine(color, Offset(w * 0.18f, y), Offset(w * 0.82f, y), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+                    drawCircle(color, radius = w * 0.09f, center = Offset(w * knobs[i], y))
+                }
+            }
+
+            Glyph.HELP -> {
+                drawCircle(color, radius = w * 0.4f, style = Stroke(width = w * 0.09f))
+                val path = Path().apply {
+                    moveTo(w * 0.38f, w * 0.4f)
+                    cubicTo(w * 0.38f, w * 0.26f, w * 0.62f, w * 0.26f, w * 0.62f, w * 0.4f)
+                    cubicTo(w * 0.62f, w * 0.5f, w * 0.5f, w * 0.5f, w * 0.5f, w * 0.6f)
+                }
+                drawPath(path, color, style = Stroke(width = w * 0.09f, cap = StrokeCap.Round))
+                drawCircle(color, radius = w * 0.055f, center = Offset(w * 0.5f, w * 0.72f))
+            }
+        }
+    }
+}

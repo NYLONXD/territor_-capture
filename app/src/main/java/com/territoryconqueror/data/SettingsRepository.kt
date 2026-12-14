@@ -1,0 +1,62 @@
+package com.territoryconqueror.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.territoryconqueror.core.model.Difficulty
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import java.io.IOException
+
+/** Reads and writes [GameSettings]. Exposed as a hot [StateFlow] so the UI and audio react instantly. */
+class SettingsRepository(
+    private val dataStore: DataStore<Preferences>,
+    scope: CoroutineScope,
+) {
+    val settings: StateFlow<GameSettings> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it.toSettings() }
+        .stateIn(scope, SharingStarted.Eagerly, GameSettings())
+
+    /** Latest known settings (defaults until the file has been read once, which takes milliseconds). */
+    val current: GameSettings get() = settings.value
+
+    suspend fun setSoundEnabled(enabled: Boolean) = dataStore.edit { it[SOUND] = enabled }
+    suspend fun setHapticsEnabled(enabled: Boolean) = dataStore.edit { it[HAPTICS] = enabled }
+    suspend fun setDifficulty(difficulty: Difficulty) = dataStore.edit { it[DIFFICULTY] = difficulty.name }
+    suspend fun setMusicVolume(volume: Float) = dataStore.edit { it[MUSIC_VOLUME] = volume.coerceIn(0f, 1f) }
+    suspend fun setEffectsVolume(volume: Float) = dataStore.edit { it[EFFECTS_VOLUME] = volume.coerceIn(0f, 1f) }
+    suspend fun setMatchDuration(seconds: Int) = dataStore.edit { it[MATCH_SECONDS] = seconds }
+
+    private fun Preferences.toSettings(): GameSettings {
+        val defaults = GameSettings()
+        return GameSettings(
+            soundEnabled = this[SOUND] ?: defaults.soundEnabled,
+            hapticsEnabled = this[HAPTICS] ?: defaults.hapticsEnabled,
+            difficulty = this[DIFFICULTY]?.let { name -> Difficulty.entries.firstOrNull { it.name == name } }
+                ?: defaults.difficulty,
+            musicVolume = this[MUSIC_VOLUME] ?: defaults.musicVolume,
+            effectsVolume = this[EFFECTS_VOLUME] ?: defaults.effectsVolume,
+            matchDurationSeconds = this[MATCH_SECONDS]?.takeIf { it in GameSettings.MATCH_DURATIONS }
+                ?: defaults.matchDurationSeconds,
+        )
+    }
+
+    private companion object {
+        val SOUND = booleanPreferencesKey("sound_enabled")
+        val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val DIFFICULTY = stringPreferencesKey("difficulty")
+        val MUSIC_VOLUME = floatPreferencesKey("music_volume")
+        val EFFECTS_VOLUME = floatPreferencesKey("effects_volume")
+        val MATCH_SECONDS = intPreferencesKey("match_seconds")
+    }
+}
