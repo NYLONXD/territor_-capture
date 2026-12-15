@@ -61,7 +61,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
     var editingServer by rememberSaveable { mutableStateOf(false) }
 
     // Prefill what the player used last time (the settings load a moment after start).
-    LaunchedEffect(settings.playerName) { if (name.isEmpty()) name = settings.playerName }
+    LaunchedEffect(settings.playerName) { if (name.isEmpty()) name = settings.playerName.ifEmpty { viewModel.suggestedName } }
     LaunchedEffect(settings.serverUrl) { if (server.isEmpty()) server = settings.serverUrl }
 
     val connecting = state.status == OnlineRepository.Status.CONNECTING

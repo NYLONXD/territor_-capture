@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.ui.AppRoot
+import com.territoryconqueror.ui.game.GameOverlay
 import com.territoryconqueror.ui.game.GameViewModel
 
 class MainActivity : ComponentActivity() {
@@ -42,15 +43,19 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** Hardware keyboards and gamepads: D-pad / arrows / WASD steer; Esc, P or Start toggle pause. */
+    /**
+     * Hardware keyboards and gamepads: D-pad / arrows / WASD steer; Esc, P or Start toggle pause.
+     * While the pause or game-over menu is open the arrows move between its buttons instead.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val direction = directionFor(event.keyCode)
         if (direction != null && gameViewModel.session.value != null) {
-            when (event.action) {
-                KeyEvent.ACTION_DOWN -> gameViewModel.onKey(direction, pressed = true)
-                KeyEvent.ACTION_UP -> gameViewModel.onKey(direction, pressed = false)
+            // Always let go, menu or not: the key may have been held down when the menu opened.
+            if (event.action == KeyEvent.ACTION_UP) gameViewModel.onKey(direction, pressed = false)
+            if (gameViewModel.overlay.value == GameOverlay.None) {
+                if (event.action == KeyEvent.ACTION_DOWN) gameViewModel.onKey(direction, pressed = true)
+                return true
             }
-            return true
         }
         if (isPauseKey(event.keyCode) && gameViewModel.session.value != null) {
             if (event.action == KeyEvent.ACTION_UP) gameViewModel.togglePause()

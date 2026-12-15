@@ -33,6 +33,7 @@ import com.territoryconqueror.ui.components.SectionLabel
 import com.territoryconqueror.ui.components.StatTile
 import com.territoryconqueror.ui.components.TileBackdrop
 import com.territoryconqueror.ui.components.Wordmark
+import com.territoryconqueror.auth.Account
 import com.territoryconqueror.ui.game.formatPercent
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
@@ -44,6 +45,12 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onInstructions: () -> Unit,
     onPlayOnline: () -> Unit = {},
+    /** The signed-in Google account, or null. */
+    account: Account? = null,
+    /** Google sign-in is set up in this build (otherwise no account line is shown). */
+    signInAvailable: Boolean = false,
+    onSignIn: () -> Unit = {},
+    onSignOut: () -> Unit = {},
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -69,6 +76,10 @@ fun HomeScreen(
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )
+                if (signInAvailable || account != null) {
+                    Spacer(Modifier.height(28.dp))
+                    AccountLine(account, onSignIn, onSignOut)
+                }
             }
 
             // Actions + stats

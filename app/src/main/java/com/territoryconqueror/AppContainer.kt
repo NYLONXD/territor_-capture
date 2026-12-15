@@ -2,6 +2,7 @@ package com.territoryconqueror
 
 import android.content.Context
 import com.territoryconqueror.audio.SoundEngine
+import com.territoryconqueror.auth.AccountRepository
 import com.territoryconqueror.data.SettingsRepository
 import com.territoryconqueror.data.StatsRepository
 import com.territoryconqueror.data.settingsDataStore
@@ -27,6 +28,7 @@ class AppContainer(context: Context) {
     val soundEngine = SoundEngine(appContext, appScope)
     val haptics = Haptics(appContext)
     val online = OnlineRepository(appScope)
+    val accounts = AccountRepository(appContext)
 
     init {
         // Keep audio and haptics in sync with the user's settings.

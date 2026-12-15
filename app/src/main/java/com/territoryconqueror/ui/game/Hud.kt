@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextDecoration
@@ -101,7 +102,7 @@ fun BoxScope.GameHud(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 MatchTimer(hud, Modifier.weight(1f))
-                CircleIconButton(Glyph.PAUSE, "Pause", onPause, size = 46.dp)
+                CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus, size = 46.dp)
             }
             Spacer(Modifier.height(22.dp))
             SectionLabel("Territory")
@@ -121,7 +122,7 @@ fun BoxScope.GameHud(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 YourScore(hud, Modifier.weight(1f))
                 MatchTimer(hud, Modifier.padding(end = 16.dp))
-                CircleIconButton(Glyph.PAUSE, "Pause", onPause, size = 46.dp)
+                CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus, size = 46.dp)
             }
             Spacer(Modifier.height(12.dp))
             Scoreboard(hud.players)
@@ -287,3 +288,10 @@ fun BoxScope.CountdownOverlay(hud: HudState) {
 }
 
 internal fun formatPercent(value: Float): String = String.format(Locale.US, "%.1f%%", value)
+
+/**
+ * For the HUD's Pause button. Esc, P and Start pause from a keyboard or gamepad, so the button never
+ * takes keyboard focus: closing a menu would otherwise land focus there and leave its ring showing
+ * during play. Touch and screen readers still reach it.
+ */
+private val NoKeyboardFocus = Modifier.focusProperties { canFocus = false }

@@ -205,7 +205,7 @@ private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
         Text(
             when {
                 member != null -> member.name
-                isBot -> Protocol.BOT_NAMES[playerId!!]
+                isBot -> Protocol.BOT_NAMES[playerId]
                 else -> "Open seat"
             },
             style = if (member != null) TcType.BodyStrong else TcType.Body,

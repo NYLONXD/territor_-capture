@@ -38,7 +38,8 @@ import java.util.Locale
 
 /**
  * A single-line text field in the game's style: a caption above a dark rounded box whose border
- * lights up while focused.
+ * lights up while focused. The caption is drawn inside the field, so a screen reader reads it as
+ * the field's name and tapping it puts the cursor in the box.
  */
 @Composable
 fun TextInput(
@@ -51,33 +52,38 @@ fun TextInput(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
+    /** Runs on the keyboard's action key, before its usual action (Next moves on, Done closes the keyboard). */
     onImeAction: () -> Unit = {},
     /** How the text is drawn, e.g. in capitals. Prefer this to rewriting the text as it is typed. */
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
-    Column(modifier) {
-        SectionLabel(label)
-        Spacer(Modifier.height(6.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = textStyle.copy(color = TcColors.TextPrimary),
-            cursorBrush = SolidColor(TcColors.Human),
-            keyboardOptions = KeyboardOptions(
-                capitalization = capitalization,
-                keyboardType = keyboardType,
-                imeAction = imeAction,
-                autoCorrectEnabled = false,
-            ),
-            keyboardActions = KeyboardActions(onAny = { onImeAction() }),
-            visualTransformation = visualTransformation,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused },
-            decorationBox = { inner ->
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = textStyle.copy(color = TcColors.TextPrimary),
+        cursorBrush = SolidColor(TcColors.Human),
+        keyboardOptions = KeyboardOptions(
+            capitalization = capitalization,
+            keyboardType = keyboardType,
+            imeAction = imeAction,
+            autoCorrectEnabled = false,
+        ),
+        // A handler here replaces the keyboard's own action, so run that too.
+        keyboardActions = KeyboardActions(onAny = {
+            onImeAction()
+            defaultKeyboardAction(imeAction)
+        }),
+        visualTransformation = visualTransformation,
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            Column {
+                SectionLabel(label, heading = false)
+                Spacer(Modifier.height(6.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -92,9 +98,9 @@ fun TextInput(
                     }
                     inner()
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 }
 
 /**

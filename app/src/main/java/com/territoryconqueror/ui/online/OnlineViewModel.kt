@@ -28,6 +28,10 @@ class OnlineViewModel(private val container: AppContainer) : ViewModel() {
     /** The server this build talks to when the player has not entered one. May be empty. */
     val defaultServer: String = BuildConfig.DEFAULT_SERVER_URL
 
+    /** A first name for players who have not picked one: their Google name, if signed in. */
+    val suggestedName: String
+        get() = container.accounts.account.value?.firstName?.take(Protocol.MAX_NAME_LENGTH).orEmpty()
+
     private val _formError = MutableStateFlow<String?>(null)
 
     /** A problem with what the player typed (checked before connecting). */

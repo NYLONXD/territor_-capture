@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.IOException
@@ -39,6 +40,13 @@ class SettingsRepository(
     suspend fun setCaptureEnemyTerritory(enabled: Boolean) = dataStore.edit { it[CAPTURE_ENEMY] = enabled }
     suspend fun setPlayerName(name: String) = dataStore.edit { it[PLAYER_NAME] = name }
     suspend fun setServerUrl(url: String) = dataStore.edit { it[SERVER_URL] = url }
+    suspend fun setSignInPromptShown(shown: Boolean) = dataStore.edit { it[SIGN_IN_PROMPT_SHOWN] = shown }
+
+    /** The stored settings, waiting for the first read from disk (unlike [current]). */
+    suspend fun load(): GameSettings = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .first()
+        .toSettings()
 
     private fun Preferences.toSettings(): GameSettings {
         val defaults = GameSettings()
@@ -54,6 +62,7 @@ class SettingsRepository(
             captureEnemyTerritory = this[CAPTURE_ENEMY] ?: defaults.captureEnemyTerritory,
             playerName = this[PLAYER_NAME] ?: defaults.playerName,
             serverUrl = this[SERVER_URL] ?: defaults.serverUrl,
+            signInPromptShown = this[SIGN_IN_PROMPT_SHOWN] ?: defaults.signInPromptShown,
         )
     }
 
@@ -67,5 +76,6 @@ class SettingsRepository(
         val CAPTURE_ENEMY = booleanPreferencesKey("capture_enemy_territory")
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val SERVER_URL = stringPreferencesKey("server_url")
+        val SIGN_IN_PROMPT_SHOWN = booleanPreferencesKey("sign_in_prompt_shown")
     }
 }

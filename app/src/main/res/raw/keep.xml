@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AccountRepository looks this string up by name (it only exists when Firebase is configured),
+     so tell the release resource shrinker to keep it. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/default_web_client_id" />

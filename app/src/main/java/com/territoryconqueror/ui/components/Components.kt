@@ -3,10 +3,14 @@ package com.territoryconqueror.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +24,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -39,9 +46,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,12 +71,37 @@ val LocalClickSound = staticCompositionLocalOf<() -> Unit> { {} }
 
 private val ButtonShape = RoundedCornerShape(16.dp)
 
+private class ButtonFeedback(val scale: Float, val focused: Boolean, val hovered: Boolean)
+
+/**
+ * The custom buttons turn off the ripple, and with it the focus and hover highlights it would draw,
+ * so they show their own: a slight shrink while pressed, a ring while focused from a keyboard or
+ * gamepad, and a light wash while a mouse is over them.
+ */
 @Composable
-private fun pressScale(interaction: MutableInteractionSource): Float {
+private fun buttonFeedback(interaction: MutableInteractionSource): ButtonFeedback {
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, animationSpec = tween(120), label = "press")
-    return scale
+    return ButtonFeedback(scale, focused, hovered)
 }
+
+/** A ring a little outside [shape] while [focused]. Apply it before the clip, which would cut it off. */
+private fun Modifier.focusRing(focused: Boolean, shape: Shape): Modifier =
+    if (!focused) {
+        this
+    } else {
+        drawBehind {
+            val width = 2.dp.toPx()
+            val inset = 3.dp.toPx() + width / 2 // a 3dp gap between the button and the ring
+            val outline = shape.createOutline(Size(size.width + inset * 2, size.height + inset * 2), layoutDirection, this)
+            translate(-inset, -inset) { drawOutline(outline, TcColors.TextPrimary, style = Stroke(width)) }
+        }
+    }
+
+private fun Modifier.hoverWash(hovered: Boolean): Modifier =
+    if (hovered) background(Color.White.copy(alpha = 0.1f)) else this
 
 @Composable
 fun PrimaryButton(
@@ -71,15 +113,17 @@ fun PrimaryButton(
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction)
+    val feedback = buttonFeedback(interaction)
     val click = LocalClickSound.current
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .alpha(if (enabled) 1f else 0.35f)
             .heightIn(min = 52.dp)
+            .focusRing(feedback.focused, ButtonShape)
             .clip(ButtonShape)
             .background(color)
+            .hoverWash(feedback.hovered)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
@@ -105,14 +149,16 @@ fun SecondaryButton(
     glyph: Glyph? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction)
+    val feedback = buttonFeedback(interaction)
     val click = LocalClickSound.current
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .heightIn(min = 48.dp)
+            .focusRing(feedback.focused, ButtonShape)
             .clip(ButtonShape)
             .background(Color.White.copy(alpha = 0.04f))
+            .hoverWash(feedback.hovered)
             .border(1.dp, TcColors.StrokeStrong, ButtonShape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 click()
@@ -140,16 +186,20 @@ fun CircleIconButton(
     size: Dp = 48.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction)
+    val feedback = buttonFeedback(interaction)
     val click = LocalClickSound.current
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .size(size)
+            .focusRing(feedback.focused, CircleShape)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.06f))
+            .hoverWash(feedback.hovered)
             .border(1.dp, TcColors.StrokeStrong, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = contentDescription) {
+            // The button's name, which the glyph alone does not give a screen reader.
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 click()
                 onClick()
             },
@@ -177,9 +227,18 @@ fun Panel(
     )
 }
 
+/**
+ * Small capitals over a group of content. Marked as a heading so screen-reader users can jump from
+ * section to section; pass `heading = false` when it only captions one field.
+ */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = TcColors.TextMuted) {
-    Text(text.uppercase(), style = TcType.Label, color = color, modifier = modifier)
+fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = TcColors.TextMuted, heading: Boolean = true) {
+    Text(
+        text.uppercase(),
+        style = TcType.Label,
+        color = color,
+        modifier = if (heading) modifier.semantics { heading() } else modifier,
+    )
 }
 
 /**
@@ -207,7 +266,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
             label.uppercase(),
             style = TcType.Label.copy(letterSpacing = 1.2.sp, color = TcColors.TextMuted),
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
         )
     }
 }
@@ -228,29 +287,39 @@ fun <T> SegmentedControl(
             .clip(shape)
             .background(Color.White.copy(alpha = 0.04f))
             .border(1.dp, TcColors.Stroke, shape)
-            .padding(4.dp),
+            .selectableGroup()
+            .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (option in options) {
             val isSelected = option == selected
             val background by animateColorAsState(if (isSelected) TcColors.Human else Color.Transparent, label = "segment")
             val textColor by animateColorAsState(if (isSelected) TcColors.OnAccent else TcColors.TextSecondary, label = "segmentText")
+            val interaction = remember { MutableInteractionSource() }
+            // The tap target is the control's full 48dp height; the pill is drawn 4dp inside it.
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(background)
-                    .clickable(role = Role.RadioButton) {
+                    .selectable(selected = isSelected, interactionSource = interaction, indication = null, role = Role.RadioButton) {
                         if (!isSelected) {
                             click()
                             onSelect(option)
                         }
                     }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(vertical = 4.dp),
             ) {
-                Text(label(option), style = TcType.BodyStrong, color = textColor, textAlign = TextAlign.Center)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(background)
+                        .indication(interaction, LocalIndication.current)
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label(option), style = TcType.BodyStrong, color = textColor, textAlign = TextAlign.Center)
+                }
             }
         }
     }
@@ -259,14 +328,17 @@ fun <T> SegmentedControl(
 @Composable
 fun SettingSwitchRow(title: String, subtitle: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val click = LocalClickSound.current
+    // The whole row is one switch: screen readers read the title, subtitle and on/off state together,
+    // and the Switch below only shows the state.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Switch) {
+            .toggleable(value = checked, role = Role.Switch) {
                 click()
-                onCheckedChange(!checked)
+                onCheckedChange(it)
             }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 8.dp)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -275,10 +347,7 @@ fun SettingSwitchRow(title: String, subtitle: String?, checked: Boolean, onCheck
         }
         Switch(
             checked = checked,
-            onCheckedChange = {
-                click()
-                onCheckedChange(it)
-            },
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = TcColors.Human,
@@ -304,12 +373,15 @@ fun SettingSliderRow(
 ) {
     var local by remember(value) { mutableFloatStateOf(value) }
     Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Screen readers get the name and value from the slider itself, so this row is for the eyes only.
+        Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = TcType.BodyStrong, color = TcColors.TextPrimary, modifier = Modifier.weight(1f))
             Text("${(local * 100).toInt()}%", style = TcType.Number, color = TcColors.TextSecondary)
         }
         Slider(
             value = local,
+            // Lands on an unfocusable child of the slider's node, which TalkBack reads with the value.
+            modifier = Modifier.semantics { contentDescription = title },
             onValueChange = {
                 local = it
                 onPreview(it)

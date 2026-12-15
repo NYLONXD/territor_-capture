@@ -23,3 +23,7 @@
 # Signing keys: never commit
 *.jks
 *.keystore
+
+# Firebase config for Google sign-in: download your own from the Firebase console into app/.
+# Not a password, but it carries the project's API key, so it stays out of the public repo.
+/app/google-services.json

@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Google sign-in (Firebase) reads app/google-services.json, downloaded from the Firebase console.
+// The file is machine-local (see .gitignore). Without it the app builds as before and simply
+// hides sign-in, so the game stays playable offline on any machine.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.territoryconqueror"
     compileSdk {
@@ -71,6 +78,13 @@ dependencies {
 
     // Online rooms: WebSocket client
     implementation(libs.okhttp)
+
+    // Google sign-in: Firebase Auth + Credential Manager ("Sign in with Google")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     // AndroidX core
     implementation(libs.androidx.core.ktx)

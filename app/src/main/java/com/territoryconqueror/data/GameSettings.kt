@@ -16,6 +16,8 @@ data class GameSettings(
     val playerName: String = "",
     /** Online server address as typed by the player (empty = the build's default server). */
     val serverUrl: String = "",
+    /** The sign-in page has been offered once (signed in or chose to play offline). */
+    val signInPromptShown: Boolean = false,
 ) {
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)

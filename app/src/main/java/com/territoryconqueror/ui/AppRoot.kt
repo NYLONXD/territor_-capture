@@ -36,13 +36,16 @@ import com.territoryconqueror.ui.online.OnlineScreen
 import com.territoryconqueror.ui.online.OnlineViewModel
 import com.territoryconqueror.ui.settings.SettingsScreen
 import com.territoryconqueror.ui.settings.SettingsViewModel
+import com.territoryconqueror.ui.signin.SignInScreen
+import com.territoryconqueror.ui.signin.SignInViewModel
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TerritoryTheme
 
-enum class Screen { HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
+/** [START] is a blank moment at launch while the app decides between [SIGN_IN] and [HOME]. */
+enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
 
 /**
- * Top-level navigation. With six screens and no deep links a saveable enum is simpler than a
+ * Top-level navigation. With a handful of screens and no deep links a saveable enum is simpler than a
  * navigation library, and it survives configuration changes and process death.
  *
  * Online, the server drives part of the navigation: joining a room opens its lobby, a match
@@ -51,10 +54,11 @@ enum class Screen { HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
 @Composable
 fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
     TerritoryTheme {
-        var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var screen by rememberSaveable { mutableStateOf(Screen.START) }
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
         val onlineViewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.factory(container))
+        val signInViewModel: SignInViewModel = viewModel(factory = SignInViewModel.factory(container))
         val density = LocalDensity.current.density
         val clickSound = remember(container) { { container.soundEngine.play(SoundEffect.CLICK, volume = 0.7f) } }
 
@@ -62,6 +66,16 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         val onlineMatch by container.online.match.collectAsStateWithLifecycle()
         val onlineGame by gameViewModel.isOnline.collectAsStateWithLifecycle()
         val inOnlineGame = screen == Screen.GAME && onlineGame
+        val account by signInViewModel.account.collectAsStateWithLifecycle()
+
+        // Launch: offer Google sign-in once (first run), then always start at Home. Builds without
+        // Firebase never show it.
+        LaunchedEffect(Unit) {
+            if (screen != Screen.START) return@LaunchedEffect
+            val offer = signInViewModel.isAvailable && account == null &&
+                !container.settingsRepository.load().signInPromptShown
+            screen = if (offer) Screen.SIGN_IN else Screen.HOME
+        }
 
         fun startGame() {
             gameViewModel.startMatch(density)
@@ -120,6 +134,10 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                     label = "screen",
                 ) { target ->
                     when (target) {
+                        Screen.START -> Box(Modifier.fillMaxSize())
+
+                        Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = Screen.HOME })
+
                         Screen.HOME -> HomeScreen(
                             viewModel = homeViewModel,
                             onPlay = ::startGame,
@@ -129,6 +147,10 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                                 onlineViewModel.dismissErrors()
                                 screen = if (online.room != null) Screen.LOBBY else Screen.ONLINE
                             },
+                            account = account,
+                            signInAvailable = signInViewModel.isAvailable,
+                            onSignIn = { screen = Screen.SIGN_IN },
+                            onSignOut = signInViewModel::signOut,
                         )
 
                         Screen.GAME -> GameScreen(
