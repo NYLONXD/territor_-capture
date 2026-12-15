@@ -6,6 +6,9 @@ import android.media.SoundPool
 import com.territoryconqueror.data.GameSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -46,11 +49,22 @@ class SoundEngine(private val context: Context, scope: CoroutineScope) {
     @Volatile
     private var inForeground = false
 
+    private val _ready = MutableStateFlow(false)
+
+    /** True once the sounds are built (or building them failed): the loading screen waits for it. */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
     init {
         pool.setOnLoadCompleteListener { _, sampleId, status ->
             if (status == 0) loadedSamples.add(sampleId)
         }
-        scope.launch(Dispatchers.IO) { prepare() }
+        scope.launch(Dispatchers.IO) {
+            try {
+                prepare()
+            } finally {
+                _ready.value = true
+            }
+        }
     }
 
     private fun prepare() {

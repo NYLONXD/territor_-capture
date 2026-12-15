@@ -31,6 +31,7 @@ import com.territoryconqueror.ui.game.GameViewModel
 import com.territoryconqueror.ui.home.HomeScreen
 import com.territoryconqueror.ui.home.HomeViewModel
 import com.territoryconqueror.ui.instructions.InstructionsScreen
+import com.territoryconqueror.ui.loading.LoadingScreen
 import com.territoryconqueror.ui.online.LobbyScreen
 import com.territoryconqueror.ui.online.OnlineScreen
 import com.territoryconqueror.ui.online.OnlineViewModel
@@ -41,7 +42,7 @@ import com.territoryconqueror.ui.signin.SignInViewModel
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TerritoryTheme
 
-/** [START] is a blank moment at launch while the app decides between [SIGN_IN] and [HOME]. */
+/** [START] is the loading screen (the logo) shown at launch, before [SIGN_IN] or [HOME]. */
 enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
 
 /**
@@ -68,13 +69,16 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         val inOnlineGame = screen == Screen.GAME && onlineGame
         val account by signInViewModel.account.collectAsStateWithLifecycle()
 
-        // Launch: offer Google sign-in once (first run), then always start at Home. Builds without
-        // Firebase never show it.
+        // Launch: the loading screen shows the logo while the sounds are built and the first screen
+        // is picked: Google sign-in once (first run), then always Home. Builds without Firebase
+        // never offer sign-in.
+        var firstScreen by remember { mutableStateOf<Screen?>(null) }
+        val soundsReady by container.soundEngine.ready.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) {
             if (screen != Screen.START) return@LaunchedEffect
             val offer = signInViewModel.isAvailable && account == null &&
                 !container.settingsRepository.load().signInPromptShown
-            screen = if (offer) Screen.SIGN_IN else Screen.HOME
+            firstScreen = if (offer) Screen.SIGN_IN else Screen.HOME
         }
 
         fun startGame() {
@@ -129,12 +133,20 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = {
-                        (fadeIn(tween(280)) + scaleIn(tween(320), initialScale = 0.98f)) togetherWith fadeOut(tween(180))
+                        if (initialState == Screen.START) {
+                            // Out of the white loading screen: a slower cross-fade into the dark app.
+                            fadeIn(tween(420, delayMillis = 120)) togetherWith fadeOut(tween(360))
+                        } else {
+                            (fadeIn(tween(280)) + scaleIn(tween(320), initialScale = 0.98f)) togetherWith fadeOut(tween(180))
+                        }
                     },
                     label = "screen",
                 ) { target ->
                     when (target) {
-                        Screen.START -> Box(Modifier.fillMaxSize())
+                        Screen.START -> LoadingScreen(
+                            ready = firstScreen != null && soundsReady,
+                            onFinished = { screen = firstScreen ?: Screen.HOME },
+                        )
 
                         Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = Screen.HOME })
 

@@ -88,6 +88,7 @@ dependencies {
 
     // AndroidX core
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen) // logo on the launch screen, on every Android version
     implementation(libs.androidx.activity.compose)
 
     // Compose (versions aligned by the BOM)

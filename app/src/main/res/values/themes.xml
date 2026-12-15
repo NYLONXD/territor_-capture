@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The window background matches the app so launch and transitions never flash white. -->
     <style name="Theme.TerritoryConqueror" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/tc_background</item>
         <item name="android:colorBackground">@color/tc_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!--
+        The launch screen Android shows before the app draws: the logo on white. The app's
+        LoadingScreen then draws the same logo in the same place, so the hand-over is seamless.
+        splash_logo is 288dp with the logo inside the 192dp circle the system keeps.
+    -->
+    <style name="Theme.TerritoryConqueror.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.TerritoryConqueror</item>
+        <!-- Dark status and navigation icons on the white launch screen. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 </resources>
