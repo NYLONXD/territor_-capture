@@ -46,12 +46,15 @@ data class BoardColors(
     val flashAmount: Float,
     /** Opacity (0..255) of the soft halo drawn under every trail. */
     val trailGlowAlpha: Int,
+    /** Rings around your head and the "trail broken" flash: white on dark boards, dark on light ones. */
+    val marker: Int,
 )
 
 /**
- * One player's colour in four shades. Players keep the same hue family in every theme (0 blue,
- * 1 red, 2 yellow, 3 purple), so the solo rival names still fit, and the shades differ in
- * brightness as well as hue so colour-blind players can tell them apart.
+ * One player's colour in five shades. Players keep the same hue family in every theme (0 blue,
+ * 1 red, 2 yellow, 3 purple), so the solo rival names still fit. In every theme but Midnight (kept
+ * as it always was) the four base colours also differ in brightness, so colour-blind players can
+ * tell them apart; GameThemesTest checks this.
  */
 data class PlayerShades(
     /** The player's colour: their head, HUD dot and score bar. */
@@ -60,8 +63,14 @@ data class PlayerShades(
     val light: Int,
     /** Shadows and the raised edge under owned land. */
     val dark: Int,
-    /** Owned land on the board. Bright themes use [base]; Midnight blends it into the tile. */
+    /** Owned land on the board: [base] blended into the empty tile colour. */
     val land: Int,
+    /**
+     * The player's colour for text and small marks on the UI background: [base] or a touch
+     * lighter on dark themes, a darker shade on light themes (bright colours are hard to read on
+     * pale backgrounds). Always at least 4.5:1 against the background.
+     */
+    val ink: Int,
 )
 
 /** Colours of the Compose UI: menus, panels, HUD text and buttons. */
@@ -83,10 +92,20 @@ data class UiColors(
     val accent: Int,
     /** The darker "lip" under the main button that makes it look raised. */
     val accentLip: Int,
-    /** Text and icons drawn on top of [accent] or any player colour. */
+    /**
+     * Dark text and icons for coloured buttons. Where white reads better on a button's colour,
+     * the UI uses white instead (see TcColors.contentOn).
+     */
     val onAccent: Int,
     /** Warnings: the timer's last seconds, errors. */
     val warning: Int,
     /** Dims the game behind the pause and game-over cards. */
     val scrim: Int,
+    /**
+     * Used very transparent for washes, tracks and faint tiles: white on dark themes, a dark ink on
+     * light ones, so the same alpha reads as "a little lighter" or "a little darker".
+     */
+    val tint: Int,
+    /** An empty tile in menu drawings (the logo, previews). */
+    val emptyTile: Int,
 )

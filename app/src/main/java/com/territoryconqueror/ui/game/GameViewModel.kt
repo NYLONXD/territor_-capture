@@ -11,6 +11,8 @@ import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.core.model.MatchResult
+import com.territoryconqueror.data.CoinRewards
+import com.territoryconqueror.data.CoinReward
 import com.territoryconqueror.data.PlayerStats
 import com.territoryconqueror.game.FeedbackDispatcher
 import com.territoryconqueror.game.GameLoop
@@ -43,6 +45,8 @@ sealed interface GameOverlay {
         /** Lifetime stats after this match (solo only; online matches are not recorded). */
         val stats: PlayerStats?,
         val isNewBest: Boolean,
+        /** Coins this match earned (already added to the profile). */
+        val reward: CoinReward,
     ) : GameOverlay
 }
 
@@ -202,9 +206,12 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val localId = driver.localPlayerId
         viewModelScope.launch {
             val update = if (isOnline) null else container.statsRepository.recordMatch(result)
+            // Coins for solo and online matches alike; saved now, shown on the game-over card.
+            val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true)
+            container.profileRepository.award(reward.total)
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {
-                _overlay.value = GameOverlay.GameOver(result, names, localId, isOnline, update?.stats, update?.isNewBest == true)
+                _overlay.value = GameOverlay.GameOver(result, names, localId, isOnline, update?.stats, update?.isNewBest == true, reward)
             }
         }
     }

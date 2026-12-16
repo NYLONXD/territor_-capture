@@ -91,7 +91,7 @@ private fun buttonFeedback(interaction: MutableInteractionSource): ButtonFeedbac
  * A ring in [color] a little outside [shape] while [focused]. Apply it before the clip, which would
  * cut it off.
  */
-private fun Modifier.focusRing(focused: Boolean, shape: Shape, color: Color): Modifier =
+internal fun Modifier.focusRing(focused: Boolean, shape: Shape, color: Color): Modifier =
     if (!focused) {
         this
     } else {
@@ -103,21 +103,51 @@ private fun Modifier.focusRing(focused: Boolean, shape: Shape, color: Color): Mo
         }
     }
 
-private fun Modifier.hoverWash(hovered: Boolean): Modifier =
-    if (hovered) background(Color.White.copy(alpha = 0.1f)) else this
+/** A light wash in the theme's [tint] while a mouse is over the button. */
+internal fun Modifier.hoverWash(hovered: Boolean, tint: Color): Modifier =
+    if (hovered) background(tint.copy(alpha = 0.1f)) else this
+
+/**
+ * Makes a card, chip or tile tappable the way the game's buttons are: click sound, a focus ring
+ * for keyboards and gamepads, and a hover wash. Pass [selected] for one choice among several (read
+ * out as selected / not selected); leave it null for a plain button.
+ */
+@Composable
+fun Modifier.gameClickable(
+    shape: Shape,
+    role: Role = Role.Button,
+    selected: Boolean? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val click = LocalClickSound.current
+    val styled = this
+        .focusRing(focused, shape, TcColors.TextPrimary)
+        .clip(shape)
+        .hoverWash(hovered, TcColors.Tint)
+    val action = { click(); onClick() }
+    return if (selected != null) {
+        styled.selectable(selected = selected, interactionSource = interaction, indication = null, role = role, onClick = action)
+    } else {
+        styled.clickable(interactionSource = interaction, indication = null, role = role, onClick = action)
+    }
+}
 
 @Composable
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    color: Color = TcColors.Human,
+    color: Color = TcColors.Accent,
     glyph: Glyph? = null,
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val feedback = buttonFeedback(interaction)
     val click = LocalClickSound.current
+    val content = TcColors.contentOn(color) // dark or white text, whichever reads better on [color]
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
@@ -126,7 +156,7 @@ fun PrimaryButton(
             .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
             .clip(ButtonShape)
             .background(color)
-            .hoverWash(feedback.hovered)
+            .hoverWash(feedback.hovered, TcColors.Tint)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
@@ -136,10 +166,10 @@ fun PrimaryButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (glyph != null) {
-                GlyphIcon(glyph, TcColors.OnAccent, size = 18.dp)
+                GlyphIcon(glyph, content, size = 18.dp)
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, style = TcType.Button, color = TcColors.OnAccent)
+            Text(text, style = TcType.Button, color = content)
         }
     }
 }
@@ -150,6 +180,7 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glyph: Glyph? = null,
+    enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val feedback = buttonFeedback(interaction)
@@ -157,13 +188,14 @@ fun SecondaryButton(
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
+            .alpha(if (enabled) 1f else 0.4f)
             .heightIn(min = 48.dp)
             .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
             .clip(ButtonShape)
-            .background(Color.White.copy(alpha = 0.04f))
-            .hoverWash(feedback.hovered)
+            .background(TcColors.Tint.copy(alpha = 0.04f))
+            .hoverWash(feedback.hovered, TcColors.Tint)
             .border(1.dp, TcColors.StrokeStrong, ButtonShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
             }
@@ -197,8 +229,8 @@ fun CircleIconButton(
             .size(size)
             .focusRing(feedback.focused, CircleShape, TcColors.TextPrimary)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .hoverWash(feedback.hovered)
+            .background(TcColors.Tint.copy(alpha = 0.06f))
+            .hoverWash(feedback.hovered, TcColors.Tint)
             .border(1.dp, TcColors.StrokeStrong, CircleShape)
             // The button's name, which the glyph alone does not give a screen reader.
             .semantics { this.contentDescription = contentDescription }
@@ -254,7 +286,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.035f))
+            .background(TcColors.Tint.copy(alpha = 0.035f))
             .border(1.dp, TcColors.Stroke, shape)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
@@ -285,10 +317,13 @@ fun <T> SegmentedControl(
 ) {
     val shape = RoundedCornerShape(14.dp)
     val click = LocalClickSound.current
+    val selectedColor = TcColors.Accent
+    val selectedText = TcColors.contentOn(selectedColor)
+    val idleText = TcColors.TextSecondary
     Row(
         modifier = modifier
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.04f))
+            .background(TcColors.Tint.copy(alpha = 0.04f))
             .border(1.dp, TcColors.Stroke, shape)
             .selectableGroup()
             .padding(horizontal = 4.dp),
@@ -296,8 +331,8 @@ fun <T> SegmentedControl(
     ) {
         for (option in options) {
             val isSelected = option == selected
-            val background by animateColorAsState(if (isSelected) TcColors.Human else Color.Transparent, label = "segment")
-            val textColor by animateColorAsState(if (isSelected) TcColors.OnAccent else TcColors.TextSecondary, label = "segmentText")
+            val background by animateColorAsState(if (isSelected) selectedColor else Color.Transparent, label = "segment")
+            val textColor by animateColorAsState(if (isSelected) selectedText else idleText, label = "segmentText")
             val interaction = remember { MutableInteractionSource() }
             // The tap target is the control's full 48dp height; the pill is drawn 4dp inside it.
             Box(
@@ -353,9 +388,9 @@ fun SettingSwitchRow(title: String, subtitle: String?, checked: Boolean, onCheck
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = TcColors.Human,
+                checkedTrackColor = TcColors.Accent,
                 uncheckedThumbColor = TcColors.TextSecondary,
-                uncheckedTrackColor = Color.White.copy(alpha = 0.06f),
+                uncheckedTrackColor = TcColors.Tint.copy(alpha = 0.06f),
                 uncheckedBorderColor = TcColors.StrokeStrong,
             ),
         )
@@ -392,9 +427,9 @@ fun SettingSliderRow(
             onValueChangeFinished = { onCommit(local) },
             enabled = enabled,
             colors = SliderDefaults.colors(
-                thumbColor = TcColors.Human,
-                activeTrackColor = TcColors.Human,
-                inactiveTrackColor = Color.White.copy(alpha = 0.08f),
+                thumbColor = TcColors.Accent,
+                activeTrackColor = TcColors.Accent,
+                inactiveTrackColor = TcColors.Tint.copy(alpha = 0.08f),
                 disabledThumbColor = TcColors.TextMuted,
                 disabledActiveTrackColor = TcColors.TextMuted,
             ),

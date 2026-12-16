@@ -75,7 +75,7 @@ fun AccountLine(account: Account?, onSignIn: () -> Unit, onSignOut: () -> Unit, 
                     .clearAndSetSemantics { },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(account.name.take(1).uppercase(), style = TcType.BodyStrong, color = TcColors.Human)
+                Text(account.name.take(1).uppercase(), style = TcType.BodyStrong, color = TcColors.playerInk(0))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.clearAndSetSemantics { }) {

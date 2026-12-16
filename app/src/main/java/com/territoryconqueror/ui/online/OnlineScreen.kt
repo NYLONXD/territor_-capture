@@ -158,7 +158,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
                 SecondaryButton("Cancel", viewModel::cancelConnecting)
             }
 
-            problem != null -> Text(problem, style = TcType.BodyStrong, color = TcColors.Ember)
+            problem != null -> Text(problem, style = TcType.BodyStrong, color = TcColors.Warning)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -196,7 +196,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
                 Text(
                     "Change",
                     style = TcType.BodyStrong,
-                    color = TcColors.Human,
+                    color = TcColors.playerInk(0),
                     modifier = Modifier
                         .clickable { editingServer = true }
                         .padding(vertical = 8.dp, horizontal = 4.dp),

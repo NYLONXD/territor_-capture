@@ -16,6 +16,9 @@ class PlayerPalette(val theme: GameTheme) {
     val boardOutline: Int = theme.board.outline
     val neutralTile: Int = theme.board.neutralTile
 
+    /** Rings around your head and the trail-break flash: visible on this board's tiles. */
+    val marker: Int = theme.board.marker
+
     /** Each player's main colour: head, trail glow, effects. */
     val player = IntArray(PlayerIds.MAX) { theme.players[it].base }
 

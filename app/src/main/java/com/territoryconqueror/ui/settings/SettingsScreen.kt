@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -33,8 +34,9 @@ import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore: () -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
 
     Column(
@@ -46,6 +48,24 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     ) {
         ScreenHeader("Settings", onBack)
         Spacer(Modifier.height(24.dp))
+        Panel(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Theme", Modifier.weight(1f))
+                Text(
+                    "Menus change straight away; the board from your next match.",
+                    style = TcType.Small,
+                    color = TcColors.TextMuted,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            ThemePicker(
+                selectedId = settings.themeId,
+                profile = profile,
+                onSelect = viewModel::setTheme,
+                onOpenStore = onOpenStore,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
             Panel(Modifier.weight(1f)) {
                 SectionLabel("Gameplay")

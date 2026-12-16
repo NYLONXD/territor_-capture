@@ -10,7 +10,10 @@ import com.territoryconqueror.audio.SoundEffect
 import com.territoryconqueror.audio.SoundEngine
 import com.territoryconqueror.core.model.Difficulty
 import com.territoryconqueror.data.GameSettings
+import com.territoryconqueror.data.PlayerProfile
+import com.territoryconqueror.data.ProfileRepository
 import com.territoryconqueror.data.SettingsRepository
+import com.territoryconqueror.store.StoreCatalog
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -18,9 +21,13 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val sound: SoundEngine,
+    profiles: ProfileRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<GameSettings> = repository.settings
+
+    /** Which themes the player owns (the picker shows the others locked). */
+    val profile: StateFlow<PlayerProfile> = profiles.profile
 
     fun setSoundEnabled(enabled: Boolean) = save { repository.setSoundEnabled(enabled) }
     fun setHapticsEnabled(enabled: Boolean) = save { repository.setHapticsEnabled(enabled) }
@@ -28,8 +35,14 @@ class SettingsViewModel(
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
     fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
 
-    /** Menus switch to the new theme straight away; the board uses it from the next match. */
-    fun setTheme(id: String) = save { repository.setThemeId(id) }
+    /**
+     * Uses theme [id] if the player owns it (locked themes are bought in the store first). Menus
+     * switch straight away; the board uses it from the next match.
+     */
+    fun setTheme(id: String) {
+        val item = StoreCatalog.forTheme(id) ?: return
+        if (profile.value.owns(item)) save { repository.setThemeId(id) }
+    }
 
     /** Live preview while a slider is dragged. Persisted on [commitMusicVolume]. */
     fun previewMusicVolume(volume: Float) = sound.applySettings(settings.value.copy(musicVolume = volume))
@@ -49,7 +62,7 @@ class SettingsViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(container.settingsRepository, container.soundEngine) }
+            initializer { SettingsViewModel(container.settingsRepository, container.soundEngine, container.profileRepository) }
         }
     }
 }

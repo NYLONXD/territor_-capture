@@ -58,6 +58,7 @@ import com.territoryconqueror.ui.components.SecondaryButton
 import com.territoryconqueror.ui.components.SectionLabel
 import com.territoryconqueror.ui.components.TileBackdrop
 import com.territoryconqueror.ui.components.Wordmark
+import com.territoryconqueror.ui.theme.LocalGameTheme
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 
@@ -133,7 +134,7 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
                     Text(
                         error,
                         style = TcType.Small,
-                        color = TcColors.Ember,
+                        color = TcColors.Warning,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -155,9 +156,10 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
 }
 
 /**
- * Google's dark "Continue with Google" button: the standard G mark, #131314 fill, #8E918F outline
- * and #E3E3E3 text in Roboto Medium, as Google's sign-in branding guidelines ask. Rounded to match
- * the game's other buttons, which the guidelines allow.
+ * Google's "Continue with Google" button, in the two styles Google's sign-in branding guidelines
+ * allow: dark (#131314 fill, #8E918F outline, #E3E3E3 text) on dark themes and light (#FFFFFF
+ * fill, #747775 outline, #1F1F1F text) on light ones, with the standard G mark and Roboto Medium.
+ * Rounded to match the game's other buttons, which the guidelines allow.
  */
 @Composable
 fun GoogleSignInButton(
@@ -173,16 +175,22 @@ fun GoogleSignInButton(
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "googleButtonPress")
     val click = LocalClickSound.current
     val shape = RoundedCornerShape(16.dp)
+    val light = LocalGameTheme.current.isLight
+    val fill = if (light) GoogleLightFill else GoogleFill
+    val outline = if (light) GoogleLightOutline else GoogleOutline
+    val textColor = if (light) GoogleLightText else GoogleText
+    // A focus outline that stands out from the page: dark ink on light themes.
+    val focusColor = if (light) TcColors.TextPrimary else TcColors.Human
     Row(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .alpha(if (enabled) 1f else 0.4f)
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(GoogleFill)
+            .background(fill)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) TcColors.Human else GoogleOutline,
+                color = if (focused) focusColor else outline,
                 shape = shape,
             )
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled && !busy) {
@@ -194,18 +202,21 @@ fun GoogleSignInButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (busy) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = GoogleText, strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(20.dp), color = textColor, strokeWidth = 2.dp)
         } else {
             Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Text(if (busy) "Signing in…" else text, style = GoogleLabel, color = GoogleText)
+        Text(if (busy) "Signing in…" else text, style = GoogleLabel, color = textColor)
     }
 }
 
 private val GoogleFill = Color(0xFF131314)
 private val GoogleOutline = Color(0xFF8E918F)
 private val GoogleText = Color(0xFFE3E3E3)
+private val GoogleLightFill = Color(0xFFFFFFFF)
+private val GoogleLightOutline = Color(0xFF747775)
+private val GoogleLightText = Color(0xFF1F1F1F)
 
 /** The platform font is Roboto on Android, as the branding guidelines ask. */
 private val GoogleLabel = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.25.sp)

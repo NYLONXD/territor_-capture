@@ -35,6 +35,7 @@ fun TileBackdrop(modifier: Modifier = Modifier) {
     val human = TcColors.Human
     val ember = TcColors.Ember
     val saffron = TcColors.Saffron
+    val faint = TcColors.Tint.copy(alpha = 0.025f) // the empty tile grid: barely there
     Canvas(modifier) {
         val cell = 30.dp.toPx()
         val inset = cell * 0.1f
@@ -42,7 +43,6 @@ fun TileBackdrop(modifier: Modifier = Modifier) {
         val tileSize = Size(cell - inset * 2, cell - inset * 2)
         val columns = (size.width / cell).toInt() + 1
         val rows = (size.height / cell).toInt() + 1
-        val faint = Color.White.copy(alpha = 0.025f)
         for (r in 0 until rows) {
             for (c in 0 until columns) {
                 drawRoundRect(faint, Offset(c * cell + inset, r * cell + inset), tileSize, radius)

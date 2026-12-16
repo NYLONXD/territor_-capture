@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -47,7 +48,10 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
         0.5f
     }
 
-    val human = TcColors.Human // read here: theme colours cannot be read inside the draw block
+    // Read here: theme colours cannot be read inside the draw block.
+    val human = TcColors.Human
+    val emptyTile = TcColors.EmptyTile
+    val trailCore = lerp(human, Color.White, 0.55f) // a pale core, like the trails on the board
     Canvas(modifier.size(size)) {
         val unit = this.size.width / 36f      // the design lives on a 36-unit grid
         val tile = 10f * unit
@@ -58,7 +62,7 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
 
         val owned = listOf(0 to 0, 0 to 1, 0 to 2, 1 to 2, 2 to 2)
         val neutral = listOf(1 to 0, 2 to 0, 2 to 1)
-        for ((c, r) in neutral) drawRoundRect(Color(0xFF16263A), origin(c, r), Size(tile, tile), radius)
+        for ((c, r) in neutral) drawRoundRect(emptyTile, origin(c, r), Size(tile, tile), radius)
         for ((c, r) in owned) drawRoundRect(human, origin(c, r), Size(tile, tile), radius)
 
         // The prize: about to be enclosed.
@@ -76,7 +80,7 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
             lineTo(head.x, head.y)
         }
         drawPath(trail, human.copy(alpha = 0.22f + 0.1f * pulse), style = Stroke(width = 7f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(trail, Color(0xFF9BEBFF), style = Stroke(width = 3f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(trail, trailCore, style = Stroke(width = 3f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
         // Head
         val head = center(2, 1)

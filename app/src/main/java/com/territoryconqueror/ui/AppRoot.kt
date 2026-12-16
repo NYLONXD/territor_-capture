@@ -37,15 +37,19 @@ import com.territoryconqueror.ui.loading.LoadingScreen
 import com.territoryconqueror.ui.online.LobbyScreen
 import com.territoryconqueror.ui.online.OnlineScreen
 import com.territoryconqueror.ui.online.OnlineViewModel
+import com.territoryconqueror.ui.profile.ProfileScreen
+import com.territoryconqueror.ui.profile.ProfileViewModel
 import com.territoryconqueror.ui.settings.SettingsScreen
 import com.territoryconqueror.ui.settings.SettingsViewModel
 import com.territoryconqueror.ui.signin.SignInScreen
 import com.territoryconqueror.ui.signin.SignInViewModel
+import com.territoryconqueror.ui.store.StoreScreen
+import com.territoryconqueror.ui.store.StoreViewModel
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TerritoryTheme
 
 /** [START] is the loading screen (the logo) shown at launch, before [SIGN_IN] or [HOME]. */
-enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY }
+enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY, STORE, PROFILE }
 
 /**
  * Top-level navigation. With a handful of screens and no deep links a saveable enum is simpler than a
@@ -64,10 +68,15 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
 
     TerritoryTheme(theme) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
+        // Where Back goes from screens that can be opened from more than one place.
+        var storeBack by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var signInBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
         val onlineViewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.factory(container))
         val signInViewModel: SignInViewModel = viewModel(factory = SignInViewModel.factory(container))
+        val storeViewModel: StoreViewModel = viewModel(factory = StoreViewModel.factory(container))
+        val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(container))
         val density = LocalDensity.current.density
         val clickSound = remember(container) { { container.soundEngine.play(SoundEffect.CLICK, volume = 0.7f) } }
 
@@ -87,6 +96,16 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             val offer = signInViewModel.isAvailable && account == null &&
                 !container.settingsRepository.load().signInPromptShown
             firstScreen = if (offer) Screen.SIGN_IN else Screen.HOME
+        }
+
+        fun openStore(from: Screen) {
+            storeBack = from
+            screen = Screen.STORE
+        }
+
+        fun openSignIn(from: Screen) {
+            signInBack = from
+            screen = Screen.SIGN_IN
         }
 
         fun startGame() {
@@ -156,7 +175,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onFinished = { screen = firstScreen ?: Screen.HOME },
                         )
 
-                        Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = Screen.HOME })
+                        Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = signInBack })
 
                         Screen.HOME -> HomeScreen(
                             viewModel = homeViewModel,
@@ -167,10 +186,9 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                                 onlineViewModel.dismissErrors()
                                 screen = if (online.room != null) Screen.LOBBY else Screen.ONLINE
                             },
+                            onProfile = { screen = Screen.PROFILE },
+                            onStore = { openStore(Screen.HOME) },
                             account = account,
-                            signInAvailable = signInViewModel.isAvailable,
-                            onSignIn = { screen = Screen.SIGN_IN },
-                            onSignOut = signInViewModel::signOut,
                         )
 
                         Screen.GAME -> GameScreen(
@@ -182,7 +200,21 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             roomInLobby = online.room?.state == RoomState.LOBBY,
                         )
 
-                        Screen.SETTINGS -> SettingsScreen(settingsViewModel, onBack = { screen = Screen.HOME })
+                        Screen.SETTINGS -> SettingsScreen(
+                            settingsViewModel,
+                            onBack = { screen = Screen.HOME },
+                            onOpenStore = { openStore(Screen.SETTINGS) },
+                        )
+                        Screen.STORE -> StoreScreen(storeViewModel, onBack = { screen = storeBack })
+                        Screen.PROFILE -> ProfileScreen(
+                            viewModel = profileViewModel,
+                            onBack = { screen = Screen.HOME },
+                            onOpenStore = { openStore(Screen.PROFILE) },
+                            account = account,
+                            signInAvailable = signInViewModel.isAvailable,
+                            onSignIn = { openSignIn(Screen.PROFILE) },
+                            onSignOut = signInViewModel::signOut,
+                        )
                         Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = ::startGame)
                         Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = Screen.HOME })
                         Screen.LOBBY -> LobbyScreen(onlineViewModel, onLeave = {

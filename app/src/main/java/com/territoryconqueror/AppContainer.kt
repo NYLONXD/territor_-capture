@@ -3,8 +3,10 @@ package com.territoryconqueror
 import android.content.Context
 import com.territoryconqueror.audio.SoundEngine
 import com.territoryconqueror.auth.AccountRepository
+import com.territoryconqueror.data.ProfileRepository
 import com.territoryconqueror.data.SettingsRepository
 import com.territoryconqueror.data.StatsRepository
+import com.territoryconqueror.data.profileDataStore
 import com.territoryconqueror.data.settingsDataStore
 import com.territoryconqueror.data.statsDataStore
 import com.territoryconqueror.feedback.Haptics
@@ -25,6 +27,8 @@ class AppContainer(context: Context) {
 
     val settingsRepository = SettingsRepository(appContext.settingsDataStore, appScope)
     val statsRepository = StatsRepository(appContext.statsDataStore)
+    /** Coins and bought store items. */
+    val profileRepository = ProfileRepository(appContext.profileDataStore, appScope)
     val soundEngine = SoundEngine(appContext, appScope)
     val haptics = Haptics(appContext)
     val online = OnlineRepository(appScope)

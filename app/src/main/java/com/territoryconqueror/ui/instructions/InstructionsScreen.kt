@@ -131,7 +131,7 @@ private fun StepCard(step: Step) {
         MiniBoard(step, Modifier.fillMaxWidth().aspectRatio(8f / 5f))
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(step.number, style = TcType.Label, color = TcColors.Human)
+            Text(step.number, style = TcType.Label, color = TcColors.playerInk(YOU))
             Spacer(Modifier.width(8.dp))
             Text(step.title, style = TcType.Heading, color = TcColors.TextPrimary)
         }
@@ -147,6 +147,7 @@ private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
     val you = TcColors.Human
     val rival = TcColors.Ember
     fun colorOf(player: Int) = if (player == YOU) you else rival
+    val empty = TcColors.Tint.copy(alpha = 0.06f)
     Canvas(modifier) {
         val columns = step.map.first().length
         val rows = step.map.size
@@ -160,7 +161,7 @@ private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
                     'Y' -> you.copy(alpha = 0.55f)
                     'n' -> you.copy(alpha = 0.85f)
                     'E' -> rival.copy(alpha = 0.55f)
-                    else -> Color.White.copy(alpha = 0.05f)
+                    else -> empty
                 }
                 drawRoundRect(color, Offset(c * cell + inset, r * cell + inset), tile, radius)
             }

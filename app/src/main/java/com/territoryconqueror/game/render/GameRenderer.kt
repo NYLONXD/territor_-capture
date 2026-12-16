@@ -308,7 +308,7 @@ class GameRenderer(private val density: Float) {
                     ringPaint.color = ColorMath.withAlpha(color, ((1f - pulse) * 220).toInt())
                     canvas.drawCircle(hx, hy, cs * (0.9f + pulse * 2.4f), ringPaint)
                 }
-                ringPaint.color = ColorMath.withAlpha(PlayerPalette.WHITE, 150)
+                ringPaint.color = ColorMath.withAlpha(palette.marker, 150)
                 canvas.drawCircle(hx, hy, cs * 0.86f, ringPaint)
             }
         }
@@ -325,11 +325,11 @@ class GameRenderer(private val density: Float) {
                 ringPaint.strokeWidth = cs * 0.4f * (1f - t) + 1f
                 canvas.drawCircle(l.centerX(p.renderX), l.centerY(p.renderY), cs * (0.6f + t * 3.4f), ringPaint)
             }
-            // Broken trail: a quick white ring on the head.
+            // Broken trail: a quick ring on the head.
             val sinceBreak = now - p.lastTrailBreakTick
             if (p.alive && sinceBreak >= 0f && sinceBreak < BREAK_TICKS) {
                 val t = sinceBreak / BREAK_TICKS
-                ringPaint.color = ColorMath.withAlpha(PlayerPalette.WHITE, ((1f - t) * 210).toInt())
+                ringPaint.color = ColorMath.withAlpha(palette.marker, ((1f - t) * 210).toInt())
                 ringPaint.strokeWidth = cs * 0.25f * (1f - t) + 1f
                 val hx = l.centerX(lerp(p.prevRenderX, p.renderX, alpha))
                 val hy = l.centerY(lerp(p.prevRenderY, p.renderY, alpha))

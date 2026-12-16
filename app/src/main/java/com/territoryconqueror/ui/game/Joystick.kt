@@ -41,7 +41,9 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
     val baseRadius = with(density) { 58.dp.toPx() }
     val knobRadius = with(density) { 24.dp.toPx() }
     val margin = with(density) { 30.dp.toPx() }
-    val accent = TcColors.Human // read here: theme colours cannot be read inside the draw block
+    // Read here: theme colours cannot be read inside the draw block.
+    val accent = TcColors.Human
+    val tint = TcColors.Tint // white on dark themes, dark ink on light ones
 
     var activeCenter by remember { mutableStateOf<Offset?>(null) }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
@@ -93,7 +95,7 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
                 val rest = Offset(margin + baseRadius, size.height - margin - baseRadius)
                 val active = activeCenter != null
                 val center = activeCenter ?: rest
-                drawJoystick(center, knobOffset, direction, active, baseRadius, knobRadius, accent)
+                drawJoystick(center, knobOffset, direction, active, baseRadius, knobRadius, accent, tint)
             },
     )
 }
@@ -106,15 +108,16 @@ private fun DrawScope.drawJoystick(
     baseRadius: Float,
     knobRadius: Float,
     human: Color,
+    tint: Color,
 ) {
-    drawCircle(Color.White.copy(alpha = if (active) 0.07f else 0.035f), baseRadius, center)
-    drawCircle(Color.White.copy(alpha = if (active) 0.18f else 0.09f), baseRadius, center, style = Stroke(1.dp.toPx()))
+    drawCircle(tint.copy(alpha = if (active) 0.07f else 0.035f), baseRadius, center)
+    drawCircle(tint.copy(alpha = if (active) 0.18f else 0.09f), baseRadius, center, style = Stroke(1.dp.toPx()))
 
     // Direction chevrons; the active one lights up.
     val chevron = 6.dp.toPx()
     for (d in Direction.entries) {
         val lit = d == direction
-        val color = if (lit) human else Color.White.copy(alpha = if (active) 0.3f else 0.16f)
+        val color = if (lit) human else tint.copy(alpha = if (active) 0.3f else 0.16f)
         val tip = center + Offset(d.dx * baseRadius * 0.8f, d.dy * baseRadius * 0.8f)
         val back = Offset(-d.dx * chevron, -d.dy * chevron)
         val side = Offset(-d.dy * chevron * 0.9f, d.dx * chevron * 0.9f)

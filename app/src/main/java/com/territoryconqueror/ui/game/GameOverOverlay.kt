@@ -23,14 +23,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.territoryconqueror.core.model.EndReason
 import com.territoryconqueror.core.model.MatchOutcome
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.model.PlayerStanding
+import com.territoryconqueror.data.CoinReward
+import com.territoryconqueror.ui.components.CoinIcon
+import com.territoryconqueror.ui.components.formatCoins
 import com.territoryconqueror.ui.components.Glyph
+import com.territoryconqueror.ui.components.blockTouches
 import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.PrimaryButton
 import com.territoryconqueror.ui.components.SecondaryButton
@@ -51,11 +56,14 @@ fun GameOverOverlay(
 ) {
     val result = state.result
     val me = state.localPlayerId
-    val (title, accent) = when (result.outcomeFor(me)) {
-        MatchOutcome.VICTORY -> "Victory" to TcColors.Human
-        MatchOutcome.DEFEAT -> "Defeat" to TcColors.Ember
-        MatchOutcome.DRAW -> "Draw" to TcColors.Saffron
+    // The outcome borrows a player colour: blue for a win, red for a loss, yellow for a draw.
+    val (title, colorId) = when (result.outcomeFor(me)) {
+        MatchOutcome.VICTORY -> "Victory" to 0
+        MatchOutcome.DEFEAT -> "Defeat" to 1
+        MatchOutcome.DRAW -> "Draw" to 2
     }
+    val accent = TcColors.player(colorId) // fills (the main button)
+    val accentInk = TcColors.playerInk(colorId) // text, readable on light themes too
     val ranked = result.ranked()
     val mine = result.standing(me)
 
@@ -76,10 +84,12 @@ fun GameOverOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Column(Modifier.weight(1f)) {
                     SectionLabel("Match over")
-                    Text(title, style = TcType.Hero, color = accent)
+                    Text(title, style = TcType.Hero, color = accentInk)
                     Spacer(Modifier.height(6.dp))
                     Text(subtitleFor(result, me, state.names), style = TcType.Body, color = TcColors.TextSecondary)
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(18.dp))
+                    RewardLine(state.reward)
+                    Spacer(Modifier.height(20.dp))
                     if (state.online) {
                         PrimaryButton("Back to room", onPrimary, Modifier.fillMaxWidth(), color = accent, glyph = Glyph.PLAY)
                         Spacer(Modifier.height(10.dp))
@@ -108,11 +118,11 @@ fun GameOverOverlay(
                                 formatPercent(stats.bestPercent),
                                 if (state.isNewBest) "New best!" else "Best",
                                 Modifier.weight(1f),
-                                accent = if (state.isNewBest) TcColors.Saffron else TcColors.TextPrimary,
+                                accent = if (state.isNewBest) TcColors.playerInk(2) else TcColors.TextPrimary,
                             )
                         } else {
                             val place = ranked.indexOfFirst { it.playerId == me } + 1
-                            StatTile(ordinal(place), "Place", Modifier.weight(1f), accent = if (place == 1) accent else TcColors.TextPrimary)
+                            StatTile(ordinal(place), "Place", Modifier.weight(1f), accent = if (place == 1) accentInk else TcColors.TextPrimary)
                         }
                     }
                 }
@@ -129,7 +139,7 @@ private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isLocal) color.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.03f))
+            .background(if (isLocal) color.copy(alpha = 0.12f) else TcColors.Tint.copy(alpha = 0.03f))
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .alpha(if (standing.alive) 1f else 0.6f),
         verticalAlignment = Alignment.CenterVertically,
@@ -145,9 +155,30 @@ private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (isLocal && tagYou) Text("YOU  ", style = TcType.Label, color = color)
+        if (isLocal && tagYou) Text("YOU  ", style = TcType.Label, color = TcColors.playerInk(standing.playerId))
         if (!standing.alive) Text("OUT  ", style = TcType.Label, color = TcColors.TextMuted)
         Text(formatPercent(standing.percent), style = TcType.Number, color = TcColors.TextPrimary)
+    }
+}
+
+/** "+45 coins" and where they came from: "Played +5 · Territory 23% +23 · Victory +25". */
+@Composable
+private fun RewardLine(reward: CoinReward) {
+    val breakdown = reward.lines.joinToString("  ·  ") { "${it.label} +${it.coins}" }
+    Column(
+        Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "You earned ${reward.total} coins. " + reward.lines.joinToString(", ") { "${it.label}, ${it.coins}" }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CoinIcon(size = 24.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("+${formatCoins(reward.total)} coins", style = TcType.Heading, color = TcColors.TextPrimary)
+        }
+        if (breakdown.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(breakdown, style = TcType.Small, color = TcColors.TextMuted)
+        }
     }
 }
 

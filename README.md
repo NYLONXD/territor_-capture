@@ -10,6 +10,9 @@ outside, your trail is your weak spot.
   5-character code; friends join with the code. The host can fill empty seats with bots.
 - **Capture enemy territory** (optional, solo and online): your loops can take rival land, not
   just open ground.
+- **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
+  Forest). Every match earns coins, which buy themes in the store. The profile shows your level,
+  record and name. Coins are in-game only (no real money) and are saved on the phone.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
   MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, and JUnit.
 - **No game engines:** no Unity, Godot, Flutter or WebView. Every sound is synthesised in code.
@@ -33,7 +36,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (106)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (128)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -150,10 +153,13 @@ app/       the Android game
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
              MusicPlayer (AudioTrack), WavWriter
   feedback/  Haptics
-  data/      SettingsRepository, StatsRepository (DataStore), GameSettings, PlayerStats
+  data/      SettingsRepository, StatsRepository, ProfileRepository (DataStore), GameSettings,
+             PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards
+  store/     StoreCatalog (what the store sells, and the prices)
   theme/     GameTheme (every colour the game uses), GameThemes (the themes and lookup by id)
   ui/        Compose: theme, components, home, game (HUD, joystick, overlays), online
-             (Play online + lobby), settings, instructions, AppRoot
+             (Play online + lobby), settings (with the theme picker), store, profile,
+             instructions, AppRoot
 ```
 
 ## Tuning knobs
@@ -164,6 +170,9 @@ app/       the Android game
 | AI behaviour per difficulty: loop sizes, caution, aggression, appetite for rival land | `core/.../ai/AiProfile.kt` |
 | Colours (board, players and UI, per theme) | `app/.../theme/GameThemes.kt` (the board and the UI both follow) |
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
+| Store items and prices | `app/.../store/StoreCatalog.kt` |
+| Coins per match (played, territory, takedowns, win, new best) | `app/.../data/CoinRewards.kt` |
+| Starter coins and how fast levels come | `app/.../data/PlayerProfile.kt` (`STARTER_COINS`, `Levels`) |
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
 | Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
@@ -182,13 +191,15 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (19 tests):** the themes (Midnight keeps the original colours exactly), the online display
-  driver (smoothing, catching up after the app was in the background), server address parsing,
-  statistics, sound synthesis and the WAV cache.
+- **app (41 tests):** the themes (Midnight keeps the original colours exactly; in every theme the
+  text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
+  rewards, purchases and levels (including two purchases at the same moment on a real DataStore),
+  the store catalogue, the online display driver (smoothing, catching up after the app was in the
+  background), server address parsing, statistics, sound synthesis and the WAV cache.
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
   button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
   join it from another; play with and without bots; leave and rejoin; switch the network off and on
-  during a match.
+  during a match; finish a match and check the coins; buy a theme and switch themes in Settings.
 
 ## Known limitations
 
@@ -201,7 +212,10 @@ These are reported honestly:
 - **No accounts, matchmaking or room list.** You play with people who have your room code. Names
   are not unique or verified.
 - **Online matches don't count towards your record.** Only solo matches update the stats on the
-  home screen.
+  home screen (online matches do earn coins).
+- **Coins and purchases are kept on the phone only.** They are not linked to the Google account,
+  so uninstalling the game loses them and they don't move to a new phone. Nothing is sold for
+  real money: that would need Google Play Billing and a server to check purchases.
 - **No audio focus handling.** Music pauses when the app is in the background but does not duck
   for other apps, such as a navigation prompt, while the game is open.
 - **UI strings are literals in Compose** rather than `strings.xml`, so the app is not localised yet.

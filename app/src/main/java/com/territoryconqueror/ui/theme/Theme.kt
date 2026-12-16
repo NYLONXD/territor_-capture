@@ -11,10 +11,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.territoryconqueror.game.render.ColorMath
 import com.territoryconqueror.theme.GameTheme
 import com.territoryconqueror.theme.GameThemes
 
@@ -56,16 +58,41 @@ object TcColors {
     val Warning: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.warning)
     val Scrim: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.scrim)
 
+    /** For washes and tracks: use it very transparent, e.g. `TcColors.Tint.copy(alpha = 0.06f)`. */
+    val Tint: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.tint)
+
+    /** An empty tile in menu drawings. */
+    val EmptyTile: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.emptyTile)
+
     // The four player colours, by their solo-play names. Player 0 is you.
     val Human: Color @Composable @ReadOnlyComposable get() = player(0)
     val Ember: Color @Composable @ReadOnlyComposable get() = player(1)
     val Saffron: Color @Composable @ReadOnlyComposable get() = player(2)
     val Iris: Color @Composable @ReadOnlyComposable get() = player(3)
 
-    /** Main colour of player [id] (0 until PlayerIds.MAX). */
+    /** Main colour of player [id] (0 until PlayerIds.MAX): for dots, bars and fills. */
     @Composable
     @ReadOnlyComposable
     fun player(id: Int): Color = Color(theme.players[id].base)
+
+    /** Player [id]'s colour for text on the background: readable in light themes too. */
+    @Composable
+    @ReadOnlyComposable
+    fun playerInk(id: Int): Color = Color(theme.players[id].ink)
+
+    /**
+     * Text and icon colour for something filled with [background] (a button, a selected chip):
+     * the theme's dark [OnAccent] or white, whichever stands out more.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun contentOn(background: Color): Color {
+        val dark = Color(theme.ui.onAccent)
+        val bg = background.toArgb()
+        return if (ColorMath.contrast(dark.toArgb(), bg) >= ColorMath.contrast(WHITE, bg)) dark else Color.White
+    }
+
+    private const val WHITE = 0xFFFFFFFF.toInt()
 }
 
 /**

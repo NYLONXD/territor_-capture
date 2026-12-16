@@ -1,0 +1,53 @@
+package com.territoryconqueror.ui.profile
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.territoryconqueror.AppContainer
+import com.territoryconqueror.auth.Account
+import com.territoryconqueror.core.net.Protocol
+import com.territoryconqueror.data.GameSettings
+import com.territoryconqueror.data.PlayerProfile
+import com.territoryconqueror.data.PlayerStats
+import com.territoryconqueror.data.ProfileRepository
+import com.territoryconqueror.data.SettingsRepository
+import com.territoryconqueror.data.StatsRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** The profile screen: name, level, coins, record and collection. */
+class ProfileViewModel(
+    statsRepository: StatsRepository,
+    profileRepository: ProfileRepository,
+    private val settingsRepository: SettingsRepository,
+) : ViewModel() {
+
+    val stats: StateFlow<PlayerStats> = statsRepository.stats
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerStats())
+    val profile: StateFlow<PlayerProfile> = profileRepository.profile
+    val settings: StateFlow<GameSettings> = settingsRepository.settings
+
+    /**
+     * Saves a new name (the same one used in online rooms). Returns false, saving nothing, if no
+     * usable name is left after trimming.
+     */
+    fun setName(input: String): Boolean {
+        val name = Protocol.cleanName(input) ?: return false
+        viewModelScope.launch { settingsRepository.setPlayerName(name) }
+        return true
+    }
+
+    companion object {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ProfileViewModel(container.statsRepository, container.profileRepository, container.settingsRepository) }
+        }
+    }
+}
+
+/** The name to show for the player: the one they picked, else their Google first name, else "Player". */
+fun displayName(settings: GameSettings, account: Account?): String =
+    settings.playerName.ifBlank { account?.firstName?.take(Protocol.MAX_NAME_LENGTH).orEmpty() }.ifBlank { "Player" }

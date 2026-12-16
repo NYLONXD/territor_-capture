@@ -118,7 +118,7 @@ fun LobbyScreen(viewModel: OnlineViewModel, onLeave: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 val reconnecting = state.status == OnlineRepository.Status.RECONNECTING
-                SectionLabel(if (reconnecting) "Reconnecting…" else "Connected", color = if (reconnecting) TcColors.Saffron else TcColors.TextMuted)
+                SectionLabel(if (reconnecting) "Reconnecting…" else "Connected", color = if (reconnecting) TcColors.playerInk(2) else TcColors.TextMuted)
                 state.pingMs?.let { Text("$it ms", style = TcType.Number, color = pingColor(it)) }
             }
         }
@@ -147,7 +147,7 @@ fun LobbyScreen(viewModel: OnlineViewModel, onLeave: () -> Unit) {
                 StartArea(room, state, viewModel::startMatch)
                 state.notice?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, style = TcType.BodyStrong, color = TcColors.Ember, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = TcType.BodyStrong, color = TcColors.Warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -194,7 +194,7 @@ private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isMe) color.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.03f))
+            .background(if (isMe) color.copy(alpha = 0.12f) else TcColors.Tint.copy(alpha = 0.03f))
             .border(1.dp, if (member == null) TcColors.Stroke else Color.Transparent, shape)
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .alpha(if (member == null || !member.connected) 0.6f else 1f),
@@ -221,7 +221,10 @@ private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
             isBot -> "BOT"
             else -> null
         }
-        if (tag != null) Text(tag, style = TcType.Label, color = if (isMe) color else TcColors.TextMuted)
+        if (tag != null) {
+            val tagColor = if (isMe && playerId != null) TcColors.playerInk(playerId) else TcColors.TextMuted
+            Text(tag, style = TcType.Label, color = tagColor)
+        }
     }
 }
 
@@ -298,9 +301,10 @@ private fun StartArea(room: RoomInfo, state: OnlineRepository.State, onStart: ()
 @Composable
 @ReadOnlyComposable
 private fun pingColor(ms: Int): Color = when {
-    ms < 80 -> TcColors.Human
-    ms < 160 -> TcColors.Saffron
-    else -> TcColors.Ember
+    // Text-safe shades: good = your blue, so-so = yellow, bad = red.
+    ms < 80 -> TcColors.playerInk(0)
+    ms < 160 -> TcColors.playerInk(2)
+    else -> TcColors.playerInk(1)
 }
 
 private const val NOTICE_MS = 3500L

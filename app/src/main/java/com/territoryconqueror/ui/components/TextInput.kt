@@ -64,7 +64,7 @@ fun TextInput(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = textStyle.copy(color = TcColors.TextPrimary),
-        cursorBrush = SolidColor(TcColors.Human),
+        cursorBrush = SolidColor(TcColors.Accent),
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             keyboardType = keyboardType,
@@ -89,7 +89,7 @@ fun TextInput(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .background(TcColors.Background.copy(alpha = 0.6f), shape)
-                        .border(1.dp, if (focused) TcColors.Human else TcColors.StrokeStrong, shape)
+                        .border(1.dp, if (focused) TcColors.Accent else TcColors.StrokeStrong, shape)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {

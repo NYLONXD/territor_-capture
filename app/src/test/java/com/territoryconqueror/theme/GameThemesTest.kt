@@ -7,6 +7,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameThemesTest {
@@ -84,6 +85,76 @@ class GameThemesTest {
             assertEquals("${theme.id} players", PlayerIds.MAX, theme.players.size)
         }
         assertEquals(GameThemes.all.size, GameThemes.all.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `Paper is the default theme and comes first in the picker`() {
+        assertEquals("paper", GameThemes.DEFAULT_ID)
+        assertSame(GameThemes.Paper, GameThemes.Default)
+        assertSame(GameThemes.Paper, GameThemes.all.first())
+    }
+
+    @Test
+    fun `Midnight keeps the white ring and uses its own colours as text`() {
+        assertEquals(Original.WHITE, PlayerPalette(GameThemes.Midnight).marker)
+        for (shades in GameThemes.Midnight.players) assertEquals(shades.base, shades.ink)
+    }
+
+    /**
+     * WCAG contrast: 4.5 is the minimum for normal text, 7 the "enhanced" level, 3 for large or
+     * secondary text and for shapes. Checked on the page background and on both card colours.
+     */
+    @Test
+    fun `text is readable in every theme`() {
+        for (theme in GameThemes.all) {
+            val ui = theme.ui
+            for ((where, bg) in listOf("background" to ui.background, "surface" to ui.surface, "card" to ui.surfaceRaised)) {
+                assertContrast(7.0, ui.textPrimary, bg, "${theme.id}: primary text on $where")
+                assertContrast(4.5, ui.textSecondary, bg, "${theme.id}: secondary text on $where")
+                assertContrast(3.0, ui.textMuted, bg, "${theme.id}: muted text on $where")
+                assertContrast(4.5, ui.warning, bg, "${theme.id}: warning on $where")
+                theme.players.forEachIndexed { id, shades ->
+                    assertContrast(4.5, shades.ink, bg, "${theme.id}: player $id ink on $where")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `buttons in any player colour or the accent have readable labels`() {
+        val white = 0xFFFFFFFF.toInt()
+        for (theme in GameThemes.all) {
+            val fills = theme.players.map { it.base } + theme.ui.accent
+            for (fill in fills) {
+                // TcColors.contentOn picks whichever of these two reads better.
+                val best = maxOf(ColorMath.contrast(theme.ui.onAccent, fill), ColorMath.contrast(white, fill))
+                assertTrue("${theme.id}: label on ${Integer.toHexString(fill)} is only $best:1", best >= 4.5)
+            }
+        }
+    }
+
+    /**
+     * Colour-blind safety: any two players must differ in brightness (CIE L*, 0..100) as well as
+     * hue, so they can be told apart even without seeing the hue. Midnight is the original palette,
+     * kept exactly as it was, so it is the one exception.
+     */
+    @Test
+    fun `players differ in both hue and brightness in every new theme`() {
+        for (theme in GameThemes.all) {
+            if (theme === GameThemes.Midnight) continue
+            val bases = theme.players.map { it.base }
+            for (a in bases.indices) for (b in a + 1 until bases.size) {
+                val dL = kotlin.math.abs(ColorMath.lightness(bases[a]) - ColorMath.lightness(bases[b]))
+                val dHue = ColorMath.hueDistance(bases[a], bases[b])
+                assertTrue("${theme.id}: players $a and $b differ by only $dL in lightness", dL >= 8.0)
+                assertTrue("${theme.id}: players $a and $b differ by only $dHue degrees of hue", dHue >= 30f)
+            }
+        }
+    }
+
+    private fun assertContrast(minimum: Double, foreground: Int, background: Int, what: String) {
+        val ratio = ColorMath.contrast(foreground, background)
+        assertTrue("$what: ${"%.2f".format(ratio)}:1, needs $minimum:1", ratio >= minimum)
     }
 
     @Test

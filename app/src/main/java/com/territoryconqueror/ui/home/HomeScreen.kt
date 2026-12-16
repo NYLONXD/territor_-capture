@@ -1,5 +1,7 @@
 package com.territoryconqueror.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,18 +17,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.data.PlayerProfile
 import com.territoryconqueror.ui.components.CircleIconButton
+import com.territoryconqueror.ui.components.CoinBadge
 import com.territoryconqueror.ui.components.Glyph
 import com.territoryconqueror.ui.components.LogoMark
+import com.territoryconqueror.ui.components.PlayerAvatar
+import com.territoryconqueror.ui.components.formatCoins
+import com.territoryconqueror.ui.components.gameClickable
 import com.territoryconqueror.ui.components.PrimaryButton
 import com.territoryconqueror.ui.components.SecondaryButton
 import com.territoryconqueror.ui.components.SectionLabel
@@ -35,6 +46,7 @@ import com.territoryconqueror.ui.components.TileBackdrop
 import com.territoryconqueror.ui.components.Wordmark
 import com.territoryconqueror.auth.Account
 import com.territoryconqueror.ui.game.formatPercent
+import com.territoryconqueror.ui.profile.displayName
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 
@@ -45,15 +57,14 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onInstructions: () -> Unit,
     onPlayOnline: () -> Unit = {},
-    /** The signed-in Google account, or null. */
+    onProfile: () -> Unit = {},
+    onStore: () -> Unit = {},
+    /** The signed-in Google account, or null (only its first name is used, as a fallback name). */
     account: Account? = null,
-    /** Google sign-in is set up in this build (otherwise no account line is shown). */
-    signInAvailable: Boolean = false,
-    onSignIn: () -> Unit = {},
-    onSignOut: () -> Unit = {},
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         TileBackdrop(Modifier.fillMaxSize())
@@ -76,10 +87,8 @@ fun HomeScreen(
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )
-                if (signInAvailable || account != null) {
-                    Spacer(Modifier.height(28.dp))
-                    AccountLine(account, onSignIn, onSignOut)
-                }
+                Spacer(Modifier.height(28.dp))
+                ProfileChip(displayName(settings, account), profile, onProfile)
             }
 
             // Actions + stats
@@ -109,7 +118,7 @@ fun HomeScreen(
                         if (stats.gamesPlayed == 0) "—" else formatPercent(stats.bestPercent),
                         "Best",
                         Modifier.weight(1f),
-                        accent = TcColors.Human,
+                        accent = TcColors.playerInk(0),
                     )
                     StatTile(stats.gamesPlayed.toString(), "Played", Modifier.weight(1f))
                     StatTile(stats.victories.toString(), "Wins", Modifier.weight(1f))
@@ -120,11 +129,41 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SecondaryButton("How to play", onInstructions, Modifier.weight(1f), glyph = Glyph.HELP)
-                    SecondaryButton("Settings", onSettings, Modifier.weight(1f), glyph = Glyph.SLIDERS)
+                    SecondaryButton("Store", onStore, Modifier.weight(1f), glyph = Glyph.STORE)
+                    CircleIconButton(Glyph.HELP, "How to play", onInstructions)
+                    CircleIconButton(Glyph.SLIDERS, "Settings", onSettings)
                 }
             }
         }
+    }
+}
+
+/**
+ * Who is playing: avatar, name, level and coins. Opens the profile (name, record, account).
+ */
+@Composable
+private fun ProfileChip(name: String, profile: PlayerProfile, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    val level = profile.level.level
+    Row(
+        Modifier
+            .gameClickable(shape, onClick = onClick)
+            .background(TcColors.Surface.copy(alpha = 0.85f))
+            .border(1.dp, TcColors.Stroke, shape)
+            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            .clearAndSetSemantics {
+                contentDescription = "Profile: $name, level $level, ${formatCoins(profile.coins)} coins"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayerAvatar(name, size = 44.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.widthIn(max = 180.dp)) {
+            Text(name, style = TcType.BodyStrong, color = TcColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Level $level", style = TcType.Small, color = TcColors.TextSecondary)
+        }
+        Spacer(Modifier.width(16.dp))
+        CoinBadge(profile.coins)
     }
 }
 

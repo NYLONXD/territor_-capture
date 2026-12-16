@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
-enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP, PEOPLE }
+enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
@@ -105,6 +105,50 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: D
                 drawCircle(color, radius = w * 0.13f, center = Offset(w * 0.38f, w * 0.36f))
                 drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = true,
                     topLeft = Offset(w * 0.14f, w * 0.56f), size = Size(w * 0.48f, w * 0.48f))
+            }
+
+            Glyph.STORE -> {
+                // A shopping cart: handle, basket and two wheels.
+                val handle = Path().apply {
+                    moveTo(w * 0.08f, w * 0.2f)
+                    lineTo(w * 0.22f, w * 0.2f)
+                    lineTo(w * 0.32f, w * 0.62f)
+                }
+                drawPath(handle, color, style = Stroke(width = stroke.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                val basket = Path().apply {
+                    moveTo(w * 0.25f, w * 0.3f)
+                    lineTo(w * 0.9f, w * 0.3f)
+                    lineTo(w * 0.8f, w * 0.62f)
+                    lineTo(w * 0.32f, w * 0.62f)
+                    close()
+                }
+                drawPath(basket, color)
+                drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.38f, w * 0.81f))
+                drawCircle(color, radius = w * 0.075f, center = Offset(w * 0.74f, w * 0.81f))
+            }
+
+            Glyph.PROFILE -> {
+                // One head and shoulders.
+                drawCircle(color, radius = w * 0.17f, center = Offset(w * 0.5f, w * 0.34f))
+                drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = true,
+                    topLeft = Offset(w * 0.2f, w * 0.58f), size = Size(w * 0.6f, w * 0.5f))
+            }
+
+            Glyph.LOCK -> {
+                drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = false,
+                    topLeft = Offset(w * 0.32f, w * 0.16f), size = Size(w * 0.36f, w * 0.4f), style = stroke)
+                drawLine(color, Offset(w * 0.32f, w * 0.36f), Offset(w * 0.32f, w * 0.46f), strokeWidth = stroke.width)
+                drawLine(color, Offset(w * 0.68f, w * 0.36f), Offset(w * 0.68f, w * 0.46f), strokeWidth = stroke.width)
+                drawRoundRect(color, Offset(w * 0.2f, w * 0.44f), Size(w * 0.6f, w * 0.42f), CornerRadius(w * 0.08f, w * 0.08f))
+            }
+
+            Glyph.CHECK -> {
+                val path = Path().apply {
+                    moveTo(w * 0.2f, w * 0.52f)
+                    lineTo(w * 0.42f, w * 0.72f)
+                    lineTo(w * 0.8f, w * 0.3f)
+                }
+                drawPath(path, color, style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }

@@ -159,7 +159,7 @@ private fun SpectatorNote(modifier: Modifier = Modifier) {
 private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
     val me = hud.local
     Column(modifier) {
-        SectionLabel("You", color = me?.let { Color(it.color) } ?: TcColors.Human)
+        SectionLabel("You", color = TcColors.playerInk(me?.id ?: 0)) // the text-safe shade of your colour
         val out = me != null && !me.alive
         Text(
             if (out) "Out" else formatPercent(me?.percent ?: 0f),
@@ -196,7 +196,7 @@ private fun MatchTimer(hud: HudState, modifier: Modifier = Modifier) {
         Text(
             String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
             style = TcType.Timer,
-            color = if (urgent) TcColors.Ember else TcColors.TextPrimary,
+            color = if (urgent) TcColors.Warning else TcColors.TextPrimary,
             modifier = Modifier.alpha(pulse),
         )
     }
@@ -243,7 +243,7 @@ private fun ScoreRow(player: PlayerHud, leaderPercent: Float) {
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Color.White.copy(alpha = 0.06f)),
+                .background(TcColors.Tint.copy(alpha = 0.08f)),
         ) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(color))
         }
@@ -273,7 +273,7 @@ fun BoxScope.CountdownOverlay(hud: HudState) {
                 Text(
                     text,
                     style = TcType.Hero.copy(fontSize = 96.sp, lineHeight = 100.sp),
-                    color = if (text == "GO") TcColors.Human else TcColors.TextPrimary,
+                    color = if (text == "GO") TcColors.playerInk(0) else TcColors.TextPrimary,
                 )
                 if (hud.phase == MatchPhase.COUNTDOWN) {
                     Text(

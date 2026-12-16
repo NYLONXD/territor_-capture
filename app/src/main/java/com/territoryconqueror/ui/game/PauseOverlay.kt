@@ -17,10 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.territoryconqueror.data.GameSettings
 import com.territoryconqueror.ui.components.Glyph
+import com.territoryconqueror.ui.components.blockTouches
 import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.PrimaryButton
 import com.territoryconqueror.ui.components.SecondaryButton
@@ -29,13 +29,6 @@ import com.territoryconqueror.ui.components.SettingSliderRow
 import com.territoryconqueror.ui.components.SettingSwitchRow
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
-
-/** Swallows all touches so nothing underneath (e.g. the joystick) reacts while an overlay is shown. */
-internal fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent().changes.forEach { it.consume() }
-    }
-}
 
 @Composable
 fun PauseOverlay(

@@ -32,8 +32,8 @@ the core algorithms, online rooms (section 6) and the implementation milestones.
 │        │                          │  Steering: Human / AI       │    │
 │        │                          └─────────────────────────────┘    │
 │        ▼                                                             │
-│  data: DataStore (settings, stats)   audio: SoundPool + AudioTrack   │
-│                                      feedback: Vibrator              │
+│  data: DataStore (settings, stats,   audio: SoundPool + AudioTrack   │
+│        profile: coins + items)       feedback: Vibrator              │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -47,6 +47,7 @@ Key decisions:
 | **SurfaceView + `lockHardwareCanvas`** | GPU-accelerated drawing that is isolated from Compose recomposition jank. |
 | **Compose only for UI chrome** (HUD, joystick, menus) | Modern typography and transitions. The HUD is throttled to about 10 updates/s through a `StateFlow`. |
 | **One immutable `GameTheme`** holds every colour | Compose reads it from `LocalGameTheme`; the renderer is handed its own copy when a match starts, so a theme change never reaches a running match and the renderer never reads Compose state. |
+| **Coins and purchases change only inside `dataStore.edit`** | Each change reads and writes the profile in one step, one at a time, so a double tap on "Buy" can't spend the same coins twice. The rules (prices, rewards, levels) are pure functions with plain unit tests. |
 | **`Steering` interface** for both the human and the AI | The AI only *chooses a direction*. Movement, collisions and capture rules are shared and enforced in one place. |
 | **Primitive `IntArray` grid** | 3,600 cells, no per-cell objects. Breadth-first search (BFS) uses pre-allocated queues, so nothing is allocated per tick. |
 
@@ -92,7 +93,9 @@ app/src/main/java/com/territoryconqueror/
 │                                NetworkMatch, ServerAddress
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
-├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository
+├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
+│                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards
+├── store/                       StoreCatalog: what is for sale and the prices (themes so far)
 ├── theme/                       GameTheme (all colours, immutable) + GameThemes (the themes, lookup by id)
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
@@ -101,7 +104,9 @@ app/src/main/java/com/territoryconqueror/
     ├── home/                    HomeScreen + HomeViewModel
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
-    ├── settings/                SettingsScreen + SettingsViewModel
+    ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
+    ├── store/                   StoreScreen + StoreViewModel
+    ├── profile/                 ProfileScreen + ProfileViewModel
     └── instructions/            InstructionsScreen
 
 core/src/test, server/src/test, app/src/test   JVM unit and integration tests
@@ -141,8 +146,8 @@ A `version` counter tells the renderer when cached pixels are stale.
 
 ### UI state
 * `HudState`: phase, countdown, seconds remaining, a per-player percentage, cells, and whether they are still alive.
-* `GameOverlay`: `None | Paused | GameOver(result, stats)`.
-* `GameSettings` and `PlayerStats` are persisted with DataStore and exposed as `StateFlow`.
+* `GameOverlay`: `None | Paused | GameOver(result, stats, reward)`.
+* `GameSettings`, `PlayerStats` and `PlayerProfile` are persisted with DataStore and exposed as `StateFlow`.
 
 ---
 
@@ -237,7 +242,8 @@ while it has a trail, never enters a pocket from which home is unreachable, and 
 | 3 | Home, settings and instructions screens, DataStore stats and settings, audio, haptics | ✅ |
 | 4 | Visual polish: capture ripple, glow trails, logo and app icon, transitions | ✅ (first pass) |
 | 5 | Capture-enemy-territory rule; 2–4 players; online rooms (protocol, Ktor server, lobby UI) | ✅ |
-| 6 | Future: client-side prediction, unlockable skins, more modes, localisation | ⏳ |
+| 6 | Themes (five), a store paid in coins earned by playing, player profile and levels | ✅ |
+| 7 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
 
 ---
 
