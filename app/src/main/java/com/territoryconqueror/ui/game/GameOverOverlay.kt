@@ -30,7 +30,6 @@ import com.territoryconqueror.core.model.EndReason
 import com.territoryconqueror.core.model.MatchOutcome
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.model.PlayerStanding
-import com.territoryconqueror.game.render.PlayerPalette
 import com.territoryconqueror.ui.components.Glyph
 import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.PrimaryButton
@@ -124,7 +123,7 @@ fun GameOverOverlay(
 
 @Composable
 private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>, isLocal: Boolean, tagYou: Boolean) {
-    val color = Color(PlayerPalette.PLAYER[standing.playerId])
+    val color = TcColors.player(standing.playerId)
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier

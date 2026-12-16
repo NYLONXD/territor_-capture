@@ -33,7 +33,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (102)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (106)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -151,6 +151,7 @@ app/       the Android game
              MusicPlayer (AudioTrack), WavWriter
   feedback/  Haptics
   data/      SettingsRepository, StatsRepository (DataStore), GameSettings, PlayerStats
+  theme/     GameTheme (every colour the game uses), GameThemes (the themes and lookup by id)
   ui/        Compose: theme, components, home, game (HUD, joystick, overlays), online
              (Play online + lobby), settings, instructions, AppRoot
 ```
@@ -161,7 +162,8 @@ app/       the Android game
 |---|---|
 | Board size, speeds, match length, countdown, turn window, self-trail rule, early victory | `core/.../model/GameConfig.kt` |
 | AI behaviour per difficulty: loop sizes, caution, aggression, appetite for rival land | `core/.../ai/AiProfile.kt` |
-| Colours and solo rival names | `app/.../game/render/PlayerPalette.kt` (UI colours follow automatically) |
+| Colours (board, players and UI, per theme) | `app/.../theme/GameThemes.kt` (the board and the UI both follow) |
+| Solo rival names | `app/.../game/render/PlayerPalette.kt` |
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
 | Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
@@ -180,8 +182,9 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (15 tests):** the online display driver (smoothing, catching up after the app was in the
-  background), server address parsing, statistics, sound synthesis and the WAV cache.
+- **app (19 tests):** the themes (Midnight keeps the original colours exactly), the online display
+  driver (smoothing, catching up after the app was in the background), server address parsing,
+  statistics, sound synthesis and the WAV cache.
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
   button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
   join it from another; play with and without bots; leave and rejoin; switch the network off and on

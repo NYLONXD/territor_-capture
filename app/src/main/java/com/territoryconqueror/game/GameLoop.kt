@@ -8,6 +8,7 @@ import android.view.Surface
 import com.territoryconqueror.core.model.GameEvent
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.game.render.GameRenderer
+import com.territoryconqueror.theme.GameTheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -55,8 +56,12 @@ class GameLoop(
         handler.post { choreographer = Choreographer.getInstance() }
     }
 
-    /** Starts showing a new match. */
-    fun setDriver(newDriver: WorldDriver) = post {
+    /**
+     * Starts showing a new match, drawn in [theme]. The theme is handed to the renderer here, on the
+     * game thread, and stays the same until the next match starts.
+     */
+    fun setDriver(newDriver: WorldDriver, theme: GameTheme) = post {
+        renderer.applyTheme(theme)
         driver = newDriver
         lastFrameNanos = 0L
         lastPhase = null

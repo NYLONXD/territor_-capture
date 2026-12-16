@@ -1,7 +1,7 @@
 package com.territoryconqueror.game
 
 import com.territoryconqueror.core.model.MatchPhase
-import com.territoryconqueror.game.render.PlayerPalette
+import com.territoryconqueror.theme.GameTheme
 
 /** One row of the live scoreboard. */
 data class PlayerHud(
@@ -34,7 +34,8 @@ data class HudState(
     val local: PlayerHud? get() = players.firstOrNull { it.isLocal }
 
     companion object {
-        fun from(driver: WorldDriver): HudState {
+        /** [theme] is the one the match is drawn in, so the HUD colours match the board. */
+        fun from(driver: WorldDriver, theme: GameTheme): HudState {
             val world = driver.world
             val tps = world.config.ticksPerSecond
             val me = world.players.getOrNull(driver.localPlayerId)
@@ -44,7 +45,7 @@ data class HudState(
                 PlayerHud(
                     id = p.id,
                     name = driver.names.getOrElse(p.id) { "Player ${p.id + 1}" },
-                    color = PlayerPalette.PLAYER[p.id],
+                    color = theme.players[p.id].base,
                     percent = cells * 100f / world.grid.cellCount,
                     cells = cells,
                     alive = p.alive,

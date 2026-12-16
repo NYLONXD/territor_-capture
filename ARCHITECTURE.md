@@ -46,6 +46,7 @@ Key decisions:
 | **Fixed timestep (1/60 s)** with an accumulator, plus render interpolation | The same rules and speed on every device; it stays smooth on 90/120 Hz screens. |
 | **SurfaceView + `lockHardwareCanvas`** | GPU-accelerated drawing that is isolated from Compose recomposition jank. |
 | **Compose only for UI chrome** (HUD, joystick, menus) | Modern typography and transitions. The HUD is throttled to about 10 updates/s through a `StateFlow`. |
+| **One immutable `GameTheme`** holds every colour | Compose reads it from `LocalGameTheme`; the renderer is handed its own copy when a match starts, so a theme change never reaches a running match and the renderer never reads Compose state. |
 | **`Steering` interface** for both the human and the AI | The AI only *chooses a direction*. Movement, collisions and capture rules are shared and enforced in one place. |
 | **Primitive `IntArray` grid** | 3,600 cells, no per-cell objects. Breadth-first search (BFS) uses pre-allocated queues, so nothing is allocated per tick. |
 
@@ -92,6 +93,7 @@ app/src/main/java/com/territoryconqueror/
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository
+├── theme/                       GameTheme (all colours, immutable) + GameThemes (the themes, lookup by id)
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
     ├── theme/                   Colours, typography, theme
@@ -220,6 +222,8 @@ while it has a trail, never enters a pocket from which home is unreachable, and 
   twice: a wide translucent stroke for the glow, then a bright core.
 * Heads, elimination bursts and a danger pulse on your trail are drawn on top.
   All `Paint`, `Path` and `Rect` objects are pre-allocated, so nothing is allocated per frame.
+* Colours come from a `PlayerPalette` built from the match's `GameTheme` when the match starts
+  (`GameLoop.setDriver`), so drawing only reads ready-made colour arrays.
 
 ---
 

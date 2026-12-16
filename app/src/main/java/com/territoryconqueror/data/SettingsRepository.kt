@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.theme.GameThemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,7 @@ class SettingsRepository(
     suspend fun setPlayerName(name: String) = dataStore.edit { it[PLAYER_NAME] = name }
     suspend fun setServerUrl(url: String) = dataStore.edit { it[SERVER_URL] = url }
     suspend fun setSignInPromptShown(shown: Boolean) = dataStore.edit { it[SIGN_IN_PROMPT_SHOWN] = shown }
+    suspend fun setThemeId(id: String) = dataStore.edit { it[THEME_ID] = id }
 
     /** The stored settings, waiting for the first read from disk (unlike [current]). */
     suspend fun load(): GameSettings = dataStore.data
@@ -63,6 +65,8 @@ class SettingsRepository(
             playerName = this[PLAYER_NAME] ?: defaults.playerName,
             serverUrl = this[SERVER_URL] ?: defaults.serverUrl,
             signInPromptShown = this[SIGN_IN_PROMPT_SHOWN] ?: defaults.signInPromptShown,
+            // An id this version does not know (say, a theme removed in an update) falls back to the default.
+            themeId = this[THEME_ID]?.takeIf { GameThemes.byIdOrNull(it) != null } ?: defaults.themeId,
         )
     }
 
@@ -77,5 +81,6 @@ class SettingsRepository(
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val SERVER_URL = stringPreferencesKey("server_url")
         val SIGN_IN_PROMPT_SHOWN = booleanPreferencesKey("sign_in_prompt_shown")
+        val THEME_ID = stringPreferencesKey("theme_id")
     }
 }

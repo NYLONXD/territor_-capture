@@ -1,33 +1,71 @@
 package com.territoryconqueror.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.territoryconqueror.game.render.PlayerPalette
+import com.territoryconqueror.theme.GameTheme
+import com.territoryconqueror.theme.GameThemes
 
-/** Colour tokens. Player hues come from [PlayerPalette] so UI and board always match. */
+/**
+ * The theme the UI is drawn in. [TerritoryTheme] provides it at the app root; read it with
+ * `LocalGameTheme.current`, or through the [TcColors] shortcuts.
+ *
+ * "Static" because it changes rarely (only when the player picks another theme): reading it is
+ * cheaper, and a change simply redraws everything below the provider.
+ */
+val LocalGameTheme = staticCompositionLocalOf { GameThemes.Default }
+
+/**
+ * Colour tokens for the UI, read from the current [GameTheme].
+ *
+ * Each one is a `@Composable` getter, so it can only be read inside a composable function. Inside
+ * draw blocks (`Canvas { }`, `drawBehind { }`) read the colour into a local first, outside the block:
+ *
+ * ```
+ * val accent = TcColors.Human        // composable code: fine
+ * Canvas(modifier) { drawRect(accent) }
+ * ```
+ */
 object TcColors {
-    val Background = Color(PlayerPalette.SCREEN)
-    val Surface = Color(0xFF0D121E)
-    val SurfaceRaised = Color(0xFF121827)
-    val Stroke = Color(0x14FFFFFF)
-    val StrokeStrong = Color(0x26FFFFFF)
-    val TextPrimary = Color(0xFFEDF2FA)
-    val TextSecondary = Color(0xFF9AA4B8)
-    val TextMuted = Color(0xFF5E6980)
-    val Human = Color(PlayerPalette.PLAYER[0])
-    val Ember = Color(PlayerPalette.PLAYER[1])
-    val Saffron = Color(PlayerPalette.PLAYER[2])
-    val Iris = Color(PlayerPalette.PLAYER[3])
-    val OnAccent = Color(0xFF041318)
-    val Scrim = Color(0xCC05070D)
+    private val theme: GameTheme
+        @Composable @ReadOnlyComposable get() = LocalGameTheme.current
+
+    val Background: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.background)
+    val Surface: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.surface)
+    val SurfaceRaised: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.surfaceRaised)
+    val Stroke: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.stroke)
+    val StrokeStrong: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.strokeStrong)
+    val TextPrimary: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.textPrimary)
+    val TextSecondary: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.textSecondary)
+    val TextMuted: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.textMuted)
+    val Accent: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.accent)
+    val AccentLip: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.accentLip)
+    val OnAccent: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.onAccent)
+    val Warning: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.warning)
+    val Scrim: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.scrim)
+
+    // The four player colours, by their solo-play names. Player 0 is you.
+    val Human: Color @Composable @ReadOnlyComposable get() = player(0)
+    val Ember: Color @Composable @ReadOnlyComposable get() = player(1)
+    val Saffron: Color @Composable @ReadOnlyComposable get() = player(2)
+    val Iris: Color @Composable @ReadOnlyComposable get() = player(3)
+
+    /** Main colour of player [id] (0 until PlayerIds.MAX). */
+    @Composable
+    @ReadOnlyComposable
+    fun player(id: Int): Color = Color(theme.players[id].base)
 }
 
 /**
@@ -51,23 +89,49 @@ object TcType {
     val Button = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = 0.3.sp)
 }
 
-private val TcColorScheme = darkColorScheme(
-    primary = TcColors.Human,
-    onPrimary = TcColors.OnAccent,
-    secondary = TcColors.Saffron,
-    onSecondary = TcColors.OnAccent,
-    background = TcColors.Background,
-    onBackground = TcColors.TextPrimary,
-    surface = TcColors.Surface,
-    onSurface = TcColors.TextPrimary,
-    surfaceVariant = TcColors.SurfaceRaised,
-    onSurfaceVariant = TcColors.TextSecondary,
-    outline = TcColors.StrokeStrong,
-)
+/**
+ * Material's colour scheme, built from the game theme so stock Material widgets (switches, sliders,
+ * text selection) match the rest of the UI. Light themes get a light scheme, dark themes a dark one.
+ */
+private fun colorSchemeFor(theme: GameTheme): ColorScheme {
+    val ui = theme.ui
+    val primary = Color(ui.accent)
+    val onPrimary = Color(ui.onAccent)
+    val secondary = Color(theme.players[2].base)
+    val background = Color(ui.background)
+    val surface = Color(ui.surface)
+    val surfaceVariant = Color(ui.surfaceRaised)
+    val text = Color(ui.textPrimary)
+    val textSecondary = Color(ui.textSecondary)
+    val outline = Color(ui.strokeStrong)
+    return if (theme.isLight) {
+        lightColorScheme(
+            primary = primary, onPrimary = onPrimary,
+            secondary = secondary, onSecondary = onPrimary,
+            background = background, onBackground = text,
+            surface = surface, onSurface = text,
+            surfaceVariant = surfaceVariant, onSurfaceVariant = textSecondary,
+            outline = outline,
+        )
+    } else {
+        darkColorScheme(
+            primary = primary, onPrimary = onPrimary,
+            secondary = secondary, onSecondary = onPrimary,
+            background = background, onBackground = text,
+            surface = surface, onSurface = text,
+            surfaceVariant = surfaceVariant, onSurfaceVariant = textSecondary,
+            outline = outline,
+        )
+    }
+}
 
+/** Wraps the whole app: provides [theme] to [LocalGameTheme] and to Material. */
 @Composable
-fun TerritoryTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = TcColorScheme) {
-        CompositionLocalProvider(LocalContentColor provides TcColors.TextPrimary, content = content)
+fun TerritoryTheme(theme: GameTheme = GameThemes.Default, content: @Composable () -> Unit) {
+    val colorScheme = remember(theme) { colorSchemeFor(theme) }
+    CompositionLocalProvider(LocalGameTheme provides theme) {
+        MaterialTheme(colorScheme = colorScheme) {
+            CompositionLocalProvider(LocalContentColor provides Color(theme.ui.textPrimary), content = content)
+        }
     }
 }

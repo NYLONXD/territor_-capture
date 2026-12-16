@@ -12,6 +12,8 @@ import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.layout.BoardLayout
 import com.territoryconqueror.core.model.Grid
 import com.territoryconqueror.core.model.MatchPhase
+import com.territoryconqueror.theme.GameTheme
+import com.territoryconqueror.theme.GameThemes
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
@@ -27,8 +29,14 @@ import kotlin.math.sin
  * - The rounded-tile grid look comes from a static mask bitmap (opaque gaps, anti-aliased rounded
  *   holes) that is built once per surface size and drawn over the colour bitmap.
  * - Trails, heads and effects are a handful of vector draws with pre-allocated Paint/Path objects.
+ *
+ * Colours come from [palette], which [applyTheme] replaces when a match starts. The renderer never
+ * reads Compose state, so the theme stays fixed for the whole match.
  */
 class GameRenderer(private val density: Float) {
+
+    /** Colour tables of the current theme. Only touched on the game thread. */
+    private var palette = PlayerPalette(GameThemes.Default)
 
     private var surfaceWidth = 0
     private var surfaceHeight = 0
@@ -50,16 +58,29 @@ class GameRenderer(private val density: Float) {
         isAntiAlias = false
         isDither = false
     }
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PlayerPalette.BOARD_PLATE }
+    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.boardPlate }
     private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = PlayerPalette.BOARD_OUTLINE
+        color = palette.boardOutline
     }
     private val trailGlowPaint = strokePaint()
     private val trailPaint = strokePaint()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val trailPath = Path()
+
+    /**
+     * Switches to [theme]'s colours. Called on the game thread when a match starts, never during
+     * one. Rebuilding the colour tables and the tile mask allocates, which is fine here but would
+     * not be inside [render].
+     */
+    fun applyTheme(theme: GameTheme) {
+        if (theme == palette.theme) return
+        palette = PlayerPalette(theme)
+        platePaint.color = palette.boardPlate
+        outlinePaint.color = palette.boardOutline
+        layout = null // the tile mask is painted in the plate colour: rebuild it on the next frame
+    }
 
     /** Called on the game thread whenever the surface size changes. */
     fun onSurfaceSize(width: Int, height: Int) {
@@ -75,7 +96,7 @@ class GameRenderer(private val density: Float) {
      * @param localPlayerId the player this phone controls (head ring, trail danger pulse).
      */
     fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
-        canvas.drawColor(PlayerPalette.SCREEN)
+        canvas.drawColor(palette.screen)
         val l = ensureLayout(world) ?: return
         drawBoard(canvas, world, l, now)
         drawTrails(canvas, world, l, alpha, now, localPlayerId)
@@ -121,7 +142,7 @@ class GameRenderer(private val density: Float) {
     private fun buildTileMask(l: BoardLayout): Bitmap {
         val bitmap = Bitmap.createBitmap(l.boardWidth, l.boardHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(PlayerPalette.BOARD_PLATE)
+        canvas.drawColor(palette.boardPlate)
         val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         }
@@ -173,10 +194,10 @@ class GameRenderer(private val density: Float) {
                 stillAnimating = true
                 animatedColor(previous[i], owner[i], elapsed)
             } else {
-                PlayerPalette.territoryColor(owner[i])
+                palette.territoryColor(owner[i])
             }
             val trailOwner = trail[i]
-            if (trailOwner >= 0) color = ColorMath.lerp(color, PlayerPalette.PLAYER[trailOwner], TRAIL_TINT)
+            if (trailOwner >= 0) color = ColorMath.lerp(color, palette.player[trailOwner], TRAIL_TINT)
             cellPixels[i] = color
         }
         animating = stillAnimating
@@ -185,14 +206,14 @@ class GameRenderer(private val density: Float) {
 
     /** Captured cells flash bright then settle. Released cells simply fade back to neutral. */
     private fun animatedColor(previousOwner: Int, owner: Int, elapsed: Float): Int {
-        val from = PlayerPalette.territoryColor(previousOwner)
+        val from = palette.territoryColor(previousOwner)
         if (elapsed < 0f) return from // the ripple has not reached this cell yet
         val t = elapsed / CAPTURE_ANIM_TICKS
-        if (owner < 0) return ColorMath.lerp(from, PlayerPalette.NEUTRAL_TILE, t)
+        if (owner < 0) return ColorMath.lerp(from, palette.neutralTile, t)
         return if (t < FLASH_PEAK) {
-            ColorMath.lerp(from, PlayerPalette.FLASH[owner], t / FLASH_PEAK)
+            ColorMath.lerp(from, palette.flash[owner], t / FLASH_PEAK)
         } else {
-            ColorMath.lerp(PlayerPalette.FLASH[owner], PlayerPalette.TERRITORY[owner], (t - FLASH_PEAK) / (1f - FLASH_PEAK))
+            ColorMath.lerp(palette.flash[owner], palette.territory[owner], (t - FLASH_PEAK) / (1f - FLASH_PEAK))
         }
     }
 
@@ -226,16 +247,17 @@ class GameRenderer(private val density: Float) {
             }
             trailPath.lineTo(l.centerX(lerp(p.prevRenderX, p.renderX, alpha)), l.centerY(lerp(p.prevRenderY, p.renderY, alpha)))
 
-            var glowAlpha = 64
+            val baseGlow = palette.theme.board.trailGlowAlpha
+            var glowAlpha = baseGlow
             if (p.id == localPlayerId && danger > 0f) {
                 // Exposed and threatened: the glow pulses as a warning.
-                glowAlpha = (64 + danger * (90 + 60 * sin(now * 0.45f))).toInt()
+                glowAlpha = (baseGlow + danger * (90 + 60 * sin(now * 0.45f))).toInt()
             }
-            trailGlowPaint.color = ColorMath.withAlpha(PlayerPalette.PLAYER[p.id], glowAlpha)
+            trailGlowPaint.color = ColorMath.withAlpha(palette.player[p.id], glowAlpha)
             trailGlowPaint.strokeWidth = cs * 0.95f
             canvas.drawPath(trailPath, trailGlowPaint)
 
-            trailPaint.color = PlayerPalette.TRAIL_CORE[p.id]
+            trailPaint.color = palette.trailCore[p.id]
             trailPaint.strokeWidth = max(1.5f, cs * 0.34f)
             canvas.drawPath(trailPath, trailPaint)
         }
@@ -268,7 +290,7 @@ class GameRenderer(private val density: Float) {
             if (!p.alive) continue
             val hx = l.centerX(lerp(p.prevRenderX, p.renderX, alpha))
             val hy = l.centerY(lerp(p.prevRenderY, p.renderY, alpha))
-            val color = PlayerPalette.PLAYER[p.id]
+            val color = palette.player[p.id]
 
             fillPaint.color = ColorMath.withAlpha(color, 48)
             canvas.drawCircle(hx, hy, cs * 1.05f, fillPaint)
@@ -299,7 +321,7 @@ class GameRenderer(private val density: Float) {
             val sinceElimination = now - p.eliminatedAtTick
             if (!p.alive && sinceElimination >= 0f && sinceElimination < BURST_TICKS) {
                 val t = sinceElimination / BURST_TICKS
-                ringPaint.color = ColorMath.withAlpha(PlayerPalette.PLAYER[p.id], ((1f - t) * 255).toInt())
+                ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 255).toInt())
                 ringPaint.strokeWidth = cs * 0.4f * (1f - t) + 1f
                 canvas.drawCircle(l.centerX(p.renderX), l.centerY(p.renderY), cs * (0.6f + t * 3.4f), ringPaint)
             }

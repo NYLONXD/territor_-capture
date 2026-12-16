@@ -78,43 +78,50 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
 
 private enum class Tile { NEUTRAL, YOU, YOU_NEW, EMBER }
 
+/**
+ * One illustrated step. Trails and heads name a player id (0 = you, 1 = a rival) rather than a
+ * colour, so the pictures follow the current theme.
+ */
 private class Step(
     val number: String,
     val title: String,
     val body: String,
     val map: List<String>,
-    val trails: List<Pair<Color, List<Pair<Float, Float>>>>,
-    val heads: List<Pair<Color, Pair<Float, Float>>>,
+    val trails: List<Pair<Int, List<Pair<Float, Float>>>>,
+    val heads: List<Pair<Int, Pair<Float, Float>>>,
 )
+
+private const val YOU = 0
+private const val RIVAL = 1
 
 private val STEPS = listOf(
     Step(
         "01", "Leave home",
         "Drag on the left side of the screen to steer. Outside your zone you leave a glowing trail.",
         listOf("........", ".YYY....", ".YYY....", ".YYY....", "........"),
-        listOf(TcColors.Human to listOf(3.5f to 2f, 6f to 2f)),
-        listOf(TcColors.Human to (6f to 2f)),
+        listOf(YOU to listOf(3.5f to 2f, 6f to 2f)),
+        listOf(YOU to (6f to 2f)),
     ),
     Step(
         "02", "Close the loop",
         "Head back into your territory. Everything you enclosed becomes yours.",
         listOf("........", ".YYY....", ".YYYnn..", ".YYY....", "........"),
-        listOf(TcColors.Human to listOf(3.5f to 1f, 6f to 1f, 6f to 3f, 3.5f to 3f)),
-        listOf(TcColors.Human to (4f to 3f)),
+        listOf(YOU to listOf(3.5f to 1f, 6f to 1f, 6f to 3f, 3.5f to 3f)),
+        listOf(YOU to (4f to 3f)),
     ),
     Step(
         "03", "Cut your rivals",
         "Touch a rival's exposed trail to eliminate them. Their land is freed.",
         listOf("EE......", "EE......", "........", ".....YYY", ".....YYY"),
-        listOf(TcColors.Ember to listOf(1.5f to 1f, 6f to 1f), TcColors.Human to listOf(4f to 3.5f, 4f to 2f)),
-        listOf(TcColors.Ember to (6f to 1f), TcColors.Human to (4f to 1.6f)),
+        listOf(RIVAL to listOf(1.5f to 1f, 6f to 1f), YOU to listOf(4f to 3.5f, 4f to 2f)),
+        listOf(RIVAL to (6f to 1f), YOU to (4f to 1.6f)),
     ),
     Step(
         "04", "Guard your trail",
         "While you are outside, your trail is your weak spot. It pulses when a rival gets close.",
         listOf("........", ".YY.....", ".YY.....", "........", "......EE"),
-        listOf(TcColors.Human to listOf(2.5f to 1f, 6f to 1f, 6f to 2.5f)),
-        listOf(TcColors.Human to (6f to 2.5f), TcColors.Ember to (5f to 4f)),
+        listOf(YOU to listOf(2.5f to 1f, 6f to 1f, 6f to 2.5f)),
+        listOf(YOU to (6f to 2.5f), RIVAL to (5f to 4f)),
     ),
 )
 
@@ -136,6 +143,10 @@ private fun StepCard(step: Step) {
 /** A tiny illustrative board: tiles from a character map, trails as glowing polylines, heads as dots. */
 @Composable
 private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
+    // Read the theme colours here: they cannot be read inside the draw block.
+    val you = TcColors.Human
+    val rival = TcColors.Ember
+    fun colorOf(player: Int) = if (player == YOU) you else rival
     Canvas(modifier) {
         val columns = step.map.first().length
         val rows = step.map.size
@@ -146,16 +157,17 @@ private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
         step.map.forEachIndexed { r, line ->
             line.forEachIndexed { c, ch ->
                 val color = when (ch) {
-                    'Y' -> TcColors.Human.copy(alpha = 0.55f)
-                    'n' -> TcColors.Human.copy(alpha = 0.85f)
-                    'E' -> TcColors.Ember.copy(alpha = 0.55f)
+                    'Y' -> you.copy(alpha = 0.55f)
+                    'n' -> you.copy(alpha = 0.85f)
+                    'E' -> rival.copy(alpha = 0.55f)
                     else -> Color.White.copy(alpha = 0.05f)
                 }
                 drawRoundRect(color, Offset(c * cell + inset, r * cell + inset), tile, radius)
             }
         }
         fun point(p: Pair<Float, Float>) = Offset((p.first + 0.5f) * cell, (p.second + 0.5f) * cell)
-        for ((color, points) in step.trails) {
+        for ((player, points) in step.trails) {
+            val color = colorOf(player)
             val path = Path().apply {
                 val first = point(points.first())
                 moveTo(first.x, first.y)
@@ -164,7 +176,8 @@ private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
             drawPath(path, color.copy(alpha = 0.25f), style = Stroke(cell * 0.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(path, color, style = Stroke(cell * 0.3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        for ((color, position) in step.heads) {
+        for ((player, position) in step.heads) {
+            val color = colorOf(player)
             val c = point(position)
             drawCircle(color.copy(alpha = 0.25f), cell * 0.85f, c)
             drawCircle(color, cell * 0.48f, c)

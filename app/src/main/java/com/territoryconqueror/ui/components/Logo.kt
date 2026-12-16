@@ -47,6 +47,7 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
         0.5f
     }
 
+    val human = TcColors.Human // read here: theme colours cannot be read inside the draw block
     Canvas(modifier.size(size)) {
         val unit = this.size.width / 36f      // the design lives on a 36-unit grid
         val tile = 10f * unit
@@ -58,11 +59,11 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
         val owned = listOf(0 to 0, 0 to 1, 0 to 2, 1 to 2, 2 to 2)
         val neutral = listOf(1 to 0, 2 to 0, 2 to 1)
         for ((c, r) in neutral) drawRoundRect(Color(0xFF16263A), origin(c, r), Size(tile, tile), radius)
-        for ((c, r) in owned) drawRoundRect(TcColors.Human, origin(c, r), Size(tile, tile), radius)
+        for ((c, r) in owned) drawRoundRect(human, origin(c, r), Size(tile, tile), radius)
 
         // The prize: about to be enclosed.
-        drawRoundRect(TcColors.Human.copy(alpha = 0.18f + 0.22f * pulse), origin(1, 1), Size(tile, tile), radius)
-        drawRoundRect(TcColors.Human.copy(alpha = 0.55f), origin(1, 1) + Offset(unit * 0.6f, unit * 0.6f),
+        drawRoundRect(human.copy(alpha = 0.18f + 0.22f * pulse), origin(1, 1), Size(tile, tile), radius)
+        drawRoundRect(human.copy(alpha = 0.55f), origin(1, 1) + Offset(unit * 0.6f, unit * 0.6f),
             Size(tile - unit * 1.2f, tile - unit * 1.2f), CornerRadius(2f * unit, 2f * unit), style = Stroke(width = unit * 0.7f))
 
         // Trail: out of the territory, along the top, down the right side.
@@ -74,13 +75,13 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp, animated: Boolean 
             val head = center(2, 1)
             lineTo(head.x, head.y)
         }
-        drawPath(trail, TcColors.Human.copy(alpha = 0.22f + 0.1f * pulse), style = Stroke(width = 7f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(trail, human.copy(alpha = 0.22f + 0.1f * pulse), style = Stroke(width = 7f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(trail, Color(0xFF9BEBFF), style = Stroke(width = 3f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
         // Head
         val head = center(2, 1)
-        drawCircle(TcColors.Human.copy(alpha = 0.25f), radius = 6.5f * unit, center = head)
-        drawCircle(TcColors.Human, radius = 4.2f * unit, center = head)
+        drawCircle(human.copy(alpha = 0.25f), radius = 6.5f * unit, center = head)
+        drawCircle(human, radius = 4.2f * unit, center = head)
         drawCircle(Color.White, radius = 1.7f * unit, center = head + Offset(0f, unit * 0.8f))
     }
 }

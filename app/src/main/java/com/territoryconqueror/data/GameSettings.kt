@@ -1,6 +1,7 @@
 package com.territoryconqueror.data
 
 import com.territoryconqueror.core.model.Difficulty
+import com.territoryconqueror.theme.GameThemes
 
 /** User preferences, persisted with DataStore by [SettingsRepository]. */
 data class GameSettings(
@@ -18,6 +19,8 @@ data class GameSettings(
     val serverUrl: String = "",
     /** The sign-in page has been offered once (signed in or chose to play offline). */
     val signInPromptShown: Boolean = false,
+    /** Id of the chosen look (see GameThemes). Applied to menus at once, to the board from the next match. */
+    val themeId: String = GameThemes.DEFAULT_ID,
 ) {
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)

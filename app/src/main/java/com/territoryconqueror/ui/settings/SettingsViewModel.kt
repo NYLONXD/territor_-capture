@@ -28,6 +28,9 @@ class SettingsViewModel(
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
     fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
 
+    /** Menus switch to the new theme straight away; the board uses it from the next match. */
+    fun setTheme(id: String) = save { repository.setThemeId(id) }
+
     /** Live preview while a slider is dragged. Persisted on [commitMusicVolume]. */
     fun previewMusicVolume(volume: Float) = sound.applySettings(settings.value.copy(musicVolume = volume))
     fun commitMusicVolume(volume: Float) = save { repository.setMusicVolume(volume) }

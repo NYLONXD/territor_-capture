@@ -1,39 +1,39 @@
 package com.territoryconqueror.game.render
 
 import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.theme.GameTheme
 
 /**
- * The game's colour system, shared by the canvas renderer and the Compose UI (as packed ARGB Ints).
+ * The renderer's colour tables for one [GameTheme], as packed ARGB Ints.
  *
- * Dark navy surfaces with four distinct player hues: glacier cyan, ember coral, saffron amber and
- * iris violet. The hues differ in both colour and brightness so they stay distinguishable for most
- * colour-vision deficiencies. Colours belong to player ids: in solo play you are always glacier.
+ * Built once when a match starts (never per frame), so drawing only reads ready-made arrays.
+ * Colours belong to player ids: in solo play you are always player 0.
  */
-object PlayerPalette {
-    const val SCREEN = 0xFF070A12.toInt()
-    const val BOARD_PLATE = 0xFF0B101B.toInt()
-    const val BOARD_OUTLINE = 0xFF1C2538.toInt()
-    const val NEUTRAL_TILE = 0xFF141B29.toInt()
-    const val WHITE = 0xFFFFFFFF.toInt()
+class PlayerPalette(val theme: GameTheme) {
 
-    val PLAYER = intArrayOf(
-        0xFF2EC9F0.toInt(), // Glacier: cyan
-        0xFFFF6A5C.toInt(), // Ember: coral
-        0xFFFFC145.toInt(), // Saffron: amber
-        0xFFA98BFF.toInt(), // Iris: violet
-    )
+    val screen: Int = theme.board.screen
+    val boardPlate: Int = theme.board.plate
+    val boardOutline: Int = theme.board.outline
+    val neutralTile: Int = theme.board.neutralTile
 
-    /** Names used in solo matches, by player id. */
-    val SOLO_NAMES = listOf("You", "Ember", "Saffron")
+    /** Each player's main colour: head, trail glow, effects. */
+    val player = IntArray(PlayerIds.MAX) { theme.players[it].base }
 
-    /** Calm territory fill: the player hue blended into the tile colour. */
-    val TERRITORY = IntArray(PlayerIds.MAX) { ColorMath.lerp(NEUTRAL_TILE, PLAYER[it], 0.52f) }
+    /** Owned land. */
+    val territory = IntArray(PlayerIds.MAX) { theme.players[it].land }
 
     /** Bright flash used at the peak of a capture animation. */
-    val FLASH = IntArray(PlayerIds.MAX) { ColorMath.lerp(PLAYER[it], WHITE, 0.55f) }
+    val flash = IntArray(PlayerIds.MAX) { ColorMath.lerp(player[it], theme.board.flash, theme.board.flashAmount) }
 
-    /** Trail line core: slightly lifted towards white so it reads as "energy". */
-    val TRAIL_CORE = IntArray(PlayerIds.MAX) { ColorMath.lerp(PLAYER[it], WHITE, 0.22f) }
+    /** Trail line core. */
+    val trailCore = IntArray(PlayerIds.MAX) { theme.players[it].light }
 
-    fun territoryColor(owner: Int): Int = if (owner < 0) NEUTRAL_TILE else TERRITORY[owner]
+    fun territoryColor(owner: Int): Int = if (owner < 0) neutralTile else territory[owner]
+
+    companion object {
+        const val WHITE = 0xFFFFFFFF.toInt()
+
+        /** Names used in solo matches, by player id. */
+        val SOLO_NAMES = listOf("You", "Ember", "Saffron")
+    }
 }

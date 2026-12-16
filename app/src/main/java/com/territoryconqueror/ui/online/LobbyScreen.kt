@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,6 @@ import com.territoryconqueror.core.net.Member
 import com.territoryconqueror.core.net.Protocol
 import com.territoryconqueror.core.net.RoomInfo
 import com.territoryconqueror.core.net.RoomSettings
-import com.territoryconqueror.game.render.PlayerPalette
 import com.territoryconqueror.online.OnlineRepository
 import com.territoryconqueror.ui.components.CircleIconButton
 import com.territoryconqueror.ui.components.Glyph
@@ -186,7 +186,7 @@ private fun predictLineup(room: RoomInfo): Lineup {
 private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
     val member: Member? = room.members.firstOrNull { it.seat == seat }
     val playerId = lineup.humanIds[seat] ?: lineup.botIdsForEmptySeats[seat]
-    val color = playerId?.let { Color(PlayerPalette.PLAYER[it]) } ?: TcColors.TextMuted
+    val color = playerId?.let { TcColors.player(it) } ?: TcColors.TextMuted
     val shape = RoundedCornerShape(12.dp)
     val isBot = member == null && playerId != null
 
@@ -295,6 +295,8 @@ private fun StartArea(room: RoomInfo, state: OnlineRepository.State, onStart: ()
     }
 }
 
+@Composable
+@ReadOnlyComposable
 private fun pingColor(ms: Int): Color = when {
     ms < 80 -> TcColors.Human
     ms < 160 -> TcColors.Saffron

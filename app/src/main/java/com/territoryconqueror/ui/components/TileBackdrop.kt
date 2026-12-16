@@ -31,6 +31,10 @@ fun TileBackdrop(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
         label = "backdropPhase",
     )
+    // Read the theme colours here: they cannot be read inside the draw block.
+    val human = TcColors.Human
+    val ember = TcColors.Ember
+    val saffron = TcColors.Saffron
     Canvas(modifier) {
         val cell = 30.dp.toPx()
         val inset = cell * 0.1f
@@ -52,8 +56,8 @@ fun TileBackdrop(modifier: Modifier = Modifier) {
                 drawRoundRect(color.copy(alpha = alpha), Offset((col + dx) * cell + inset, (row + dy) * cell + inset), tileSize, radius)
             }
         }
-        cluster(columns - 9, 1, 5, 4, TcColors.Ember, 0f)
-        cluster(columns - 6, rows - 6, 4, 4, TcColors.Saffron, 2.1f)
-        cluster(1, rows - 5, 4, 3, TcColors.Human, 4.2f)
+        cluster(columns - 9, 1, 5, 4, ember, 0f)
+        cluster(columns - 6, rows - 6, 4, 4, saffron, 2.1f)
+        cluster(1, rows - 5, 4, 3, human, 4.2f)
     }
 }

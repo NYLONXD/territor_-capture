@@ -41,6 +41,7 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
     val baseRadius = with(density) { 58.dp.toPx() }
     val knobRadius = with(density) { 24.dp.toPx() }
     val margin = with(density) { 30.dp.toPx() }
+    val accent = TcColors.Human // read here: theme colours cannot be read inside the draw block
 
     var activeCenter by remember { mutableStateOf<Offset?>(null) }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
@@ -92,7 +93,7 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
                 val rest = Offset(margin + baseRadius, size.height - margin - baseRadius)
                 val active = activeCenter != null
                 val center = activeCenter ?: rest
-                drawJoystick(center, knobOffset, direction, active, baseRadius, knobRadius)
+                drawJoystick(center, knobOffset, direction, active, baseRadius, knobRadius, accent)
             },
     )
 }
@@ -104,8 +105,8 @@ private fun DrawScope.drawJoystick(
     active: Boolean,
     baseRadius: Float,
     knobRadius: Float,
+    human: Color,
 ) {
-    val human = TcColors.Human
     drawCircle(Color.White.copy(alpha = if (active) 0.07f else 0.035f), baseRadius, center)
     drawCircle(Color.White.copy(alpha = if (active) 0.18f else 0.09f), baseRadius, center, style = Stroke(1.dp.toPx()))
 

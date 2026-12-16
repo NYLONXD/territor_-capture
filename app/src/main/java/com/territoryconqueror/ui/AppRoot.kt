@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import com.territoryconqueror.AppContainer
 import com.territoryconqueror.audio.SoundEffect
 import com.territoryconqueror.core.net.RoomState
 import com.territoryconqueror.online.OnlineRepository
+import com.territoryconqueror.theme.GameThemes
 import com.territoryconqueror.ui.components.LocalClickSound
 import com.territoryconqueror.ui.game.GameScreen
 import com.territoryconqueror.ui.game.GameViewModel
@@ -54,7 +56,13 @@ enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, 
  */
 @Composable
 fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
-    TerritoryTheme {
+    // The look chosen in Settings. Menus switch the moment it changes; a match keeps the theme it
+    // started with, because GameViewModel hands that one to the renderer.
+    val settings = container.settingsRepository.settings.collectAsStateWithLifecycle()
+    // derivedStateOf: only a change of theme (not of the volume, say) recomposes from here.
+    val theme by remember { derivedStateOf { GameThemes.byId(settings.value.themeId) } }
+
+    TerritoryTheme(theme) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))

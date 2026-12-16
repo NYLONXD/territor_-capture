@@ -20,6 +20,8 @@ import com.territoryconqueror.game.InputState
 import com.territoryconqueror.game.NetworkDriver
 import com.territoryconqueror.game.WorldDriver
 import com.territoryconqueror.online.NetworkMatch
+import com.territoryconqueror.theme.GameTheme
+import com.territoryconqueror.theme.GameThemes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,6 +79,13 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     private var density = 1f
     private var lastSentDirection: Direction? = null
 
+    /**
+     * The theme the current match is drawn in, read from the settings when it starts. Volatile
+     * because the game thread reads it to colour the HUD.
+     */
+    @Volatile
+    private var matchTheme: GameTheme = GameThemes.Default
+
     /** Incremented per match so a late "game over" from a previous match is ignored. */
     @Volatile
     private var matchToken = 0
@@ -95,7 +104,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         )
         val session = prepare(density, online = false)
         currentOnlineMatch = null
-        session.startMatch(config)
+        session.startMatch(config, matchTheme)
     }
 
     /** Shows an online match streamed from the server. */
@@ -103,13 +112,14 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val session = prepare(density, online = true)
         currentOnlineMatch = match
         lastSentDirection = null
-        session.startOnline(match, onDesync = online::resync)
+        session.startOnline(match, matchTheme, onDesync = online::resync)
     }
 
     private fun prepare(density: Float, online: Boolean): GameSession {
         this.density = density
         val session = _session.value ?: GameSession(input, density, this).also { _session.value = it }
         matchToken++
+        matchTheme = GameThemes.byId(container.settingsRepository.current.themeId)
         input.clear()
         _isOnline.value = online
         _overlay.value = GameOverlay.None
@@ -175,7 +185,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     // --- GameLoop.Listener (game thread) -----------------------------------------------------
 
     override fun onHudUpdate(driver: WorldDriver) {
-        _hud.value = HudState.from(driver)
+        _hud.value = HudState.from(driver, matchTheme)
     }
 
     override fun onGameEvents(events: List<GameEvent>, driver: WorldDriver) {

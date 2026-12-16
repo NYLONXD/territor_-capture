@@ -5,10 +5,13 @@ import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.game.render.GameRenderer
 import com.territoryconqueror.game.render.PlayerPalette
 import com.territoryconqueror.online.NetworkMatch
+import com.territoryconqueror.theme.GameTheme
 
 /**
  * One game-screen session: the loop thread and renderer, reused across "Play again" restarts and
  * across online matches. Owned by the GameViewModel, so it survives configuration changes.
+ *
+ * Each match is drawn in the [GameTheme] it was started with.
  */
 class GameSession(
     private val input: InputState,
@@ -17,16 +20,16 @@ class GameSession(
 ) {
     val loop = GameLoop(GameRenderer(density), listener)
 
-    fun startMatch(config: GameConfig) {
+    fun startMatch(config: GameConfig, theme: GameTheme) {
         input.clear()
         loop.setPaused(false)
-        loop.setDriver(LocalDriver(MatchFactory.create(config, input), PlayerPalette.SOLO_NAMES))
+        loop.setDriver(LocalDriver(MatchFactory.create(config, input), PlayerPalette.SOLO_NAMES), theme)
     }
 
-    fun startOnline(match: NetworkMatch, onDesync: () -> Unit) {
+    fun startOnline(match: NetworkMatch, theme: GameTheme, onDesync: () -> Unit) {
         input.clear()
         loop.setPaused(false)
-        loop.setDriver(NetworkDriver(match).also { it.onDesync = onDesync })
+        loop.setDriver(NetworkDriver(match).also { it.onDesync = onDesync }, theme)
     }
 
     fun setPaused(paused: Boolean) = loop.setPaused(paused)

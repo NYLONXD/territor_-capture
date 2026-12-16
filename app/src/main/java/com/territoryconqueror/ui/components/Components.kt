@@ -87,8 +87,11 @@ private fun buttonFeedback(interaction: MutableInteractionSource): ButtonFeedbac
     return ButtonFeedback(scale, focused, hovered)
 }
 
-/** A ring a little outside [shape] while [focused]. Apply it before the clip, which would cut it off. */
-private fun Modifier.focusRing(focused: Boolean, shape: Shape): Modifier =
+/**
+ * A ring in [color] a little outside [shape] while [focused]. Apply it before the clip, which would
+ * cut it off.
+ */
+private fun Modifier.focusRing(focused: Boolean, shape: Shape, color: Color): Modifier =
     if (!focused) {
         this
     } else {
@@ -96,7 +99,7 @@ private fun Modifier.focusRing(focused: Boolean, shape: Shape): Modifier =
             val width = 2.dp.toPx()
             val inset = 3.dp.toPx() + width / 2 // a 3dp gap between the button and the ring
             val outline = shape.createOutline(Size(size.width + inset * 2, size.height + inset * 2), layoutDirection, this)
-            translate(-inset, -inset) { drawOutline(outline, TcColors.TextPrimary, style = Stroke(width)) }
+            translate(-inset, -inset) { drawOutline(outline, color, style = Stroke(width)) }
         }
     }
 
@@ -120,7 +123,7 @@ fun PrimaryButton(
             .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .alpha(if (enabled) 1f else 0.35f)
             .heightIn(min = 52.dp)
-            .focusRing(feedback.focused, ButtonShape)
+            .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
             .clip(ButtonShape)
             .background(color)
             .hoverWash(feedback.hovered)
@@ -155,7 +158,7 @@ fun SecondaryButton(
         modifier = modifier
             .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .heightIn(min = 48.dp)
-            .focusRing(feedback.focused, ButtonShape)
+            .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
             .clip(ButtonShape)
             .background(Color.White.copy(alpha = 0.04f))
             .hoverWash(feedback.hovered)
@@ -192,7 +195,7 @@ fun CircleIconButton(
         modifier = modifier
             .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
             .size(size)
-            .focusRing(feedback.focused, CircleShape)
+            .focusRing(feedback.focused, CircleShape, TcColors.TextPrimary)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.06f))
             .hoverWash(feedback.hovered)
