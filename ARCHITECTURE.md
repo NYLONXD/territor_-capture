@@ -86,6 +86,7 @@ app/src/main/java/com/territoryconqueror/
 │   ├── NetworkDriver.kt         Shows the server's world from snapshots (online)
 │   ├── GameSession.kt           Owns loop + renderer; starts solo or online matches
 │   ├── GameSurfaceView.kt       SurfaceView that hands its Surface to the loop
+│   ├── DemoMatch.kt             Four bots playing behind the menus
 │   ├── InputState.kt            Thread-safe joystick/keyboard heading
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
@@ -106,7 +107,8 @@ app/src/main/java/com/territoryconqueror/
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
     ├── theme/                   Colours, typography, theme
-    ├── components/              Buttons, text input, logo mark, icons, backdrop, panels
+    ├── components/              Buttons, text input, logo mark, icons, panels, CharacterImage,
+    │                            LiveBackdrop (the match behind the menus)
     ├── home/                    HomeScreen + HomeViewModel
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
@@ -229,6 +231,9 @@ smallest angle that does not.
 * **Characters** are SVG files parsed once into paths. Three marker blues in a file are swapped for the
   player's own shades, and the groups `eyes` and `pupils` move towards the heading; characters drawn
   from above (`data-turns`) rotate instead. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.
+* **Menus** reuse all of this: `LiveBackdrop` draws a `DemoMatch` (the real engine with four bots) through
+  `GameRenderer.renderScenery`. The match is prepared while the loading screen shows and only runs
+  while a menu with the backdrop is visible.
 * Colours come from a `PlayerPalette` built from the match's `GameTheme` when the match starts
   (`GameLoop.setDriver`), so drawing only reads ready-made colour arrays.
 
@@ -247,7 +252,8 @@ smallest angle that does not.
 | 6 | Themes (five), a store paid in coins earned by playing, player profile and levels | ✅ |
 | 7 | Round page, free steering, smooth territory, follow camera and mini-map (protocol version 2) | ✅ |
 | 8 | Characters drawn as SVG files, sold in the store and shown to friends online | ✅ |
-| 9 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
+| 9 | Living home screen: a bot match as backdrop, your character as the star | ✅ |
+| 10 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
 
 ---
 

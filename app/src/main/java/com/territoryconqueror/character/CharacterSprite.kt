@@ -19,6 +19,9 @@ import kotlin.math.sin
  */
 class CharacterSprite(private val art: CharacterArt) {
 
+    /** True if it rotates towards its heading, false if only its eyes do. */
+    val turns: Boolean get() = art.turns
+
     private val paths: List<Path> = art.layers.map { PathParser.createPathFromPathData(it.path) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND

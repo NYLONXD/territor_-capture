@@ -109,7 +109,7 @@ fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                     SectionLabel(category.title, Modifier.weight(1f))
                     if (index == 0) {
                         Text(
-                            "Earn coins every match: 1 per % of the board, 10 per takedown, 25 for a win.",
+                            "Earn coins every match: 1 per % of the page, 10 per takedown, 25 for a win.",
                             style = TcType.Small,
                             color = TcColors.TextMuted,
                         )

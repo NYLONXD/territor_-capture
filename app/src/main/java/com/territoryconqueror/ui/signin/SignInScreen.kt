@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -53,10 +54,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.territoryconqueror.R
 import com.territoryconqueror.ui.components.LocalClickSound
+import com.territoryconqueror.ui.components.LiveBackdrop
 import com.territoryconqueror.ui.components.LogoMark
+import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.SecondaryButton
 import com.territoryconqueror.ui.components.SectionLabel
-import com.territoryconqueror.ui.components.TileBackdrop
 import com.territoryconqueror.ui.components.Wordmark
 import com.territoryconqueror.ui.theme.LocalGameTheme
 import com.territoryconqueror.ui.theme.TcColors
@@ -85,7 +87,9 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
     BackHandler(onBack = ::playOffline)
 
     Box(Modifier.fillMaxSize()) {
-        TileBackdrop(Modifier.fillMaxSize())
+        LiveBackdrop(Modifier.fillMaxSize())
+        val calm = TcColors.Background // keeps the text readable over the game
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to calm.copy(alpha = 0.9f), 0.35f to calm.copy(alpha = 0.6f), 0.55f to calm.copy(alpha = 0.1f))))
         Row(
             Modifier
                 .fillMaxSize()
@@ -100,13 +104,13 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
                 Wordmark()
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Draw a trail. Close the loop. Own the board.",
+                    "Draw a trail. Close the loop. Own the page.",
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )
             }
 
-            Column(
+            Panel(
                 Modifier
                     .weight(1f)
                     .widthIn(max = 440.dp)

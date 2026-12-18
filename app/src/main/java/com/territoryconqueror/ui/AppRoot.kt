@@ -29,6 +29,8 @@ import com.territoryconqueror.core.net.RoomState
 import com.territoryconqueror.online.OnlineRepository
 import com.territoryconqueror.theme.GameThemes
 import com.territoryconqueror.ui.components.LocalClickSound
+import com.territoryconqueror.ui.components.LocalDemoMatch
+import com.territoryconqueror.ui.components.rememberDemoMatch
 import com.territoryconqueror.ui.game.GameScreen
 import com.territoryconqueror.ui.game.GameViewModel
 import com.territoryconqueror.ui.home.HomeScreen
@@ -156,7 +158,11 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             }
         }
 
-        CompositionLocalProvider(LocalClickSound provides clickSound, LocalCharacters provides container.characters) {
+        CompositionLocalProvider(
+            LocalClickSound provides clickSound,
+            LocalCharacters provides container.characters,
+            LocalDemoMatch provides rememberDemoMatch(container.characters),
+        ) {
             Box(Modifier.fillMaxSize().background(TcColors.Background)) {
                 AnimatedContent(
                     targetState = screen,

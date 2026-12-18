@@ -92,6 +92,34 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
+        val dt = timeSinceLastFrame(world, now, localPlayerId)
+        moveCamera(world, alpha, dt, localPlayerId)
+        drawPage(canvas, world, alpha, now, localPlayerId)
+        drawLabels(canvas, world, alpha, now, localPlayerId, names)
+        if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
+    }
+
+    /**
+     * The match as scenery for the menus: nobody to follow, no names, no mini-map. The camera
+     * wanders slowly around the page.
+     */
+    fun renderScenery(canvas: Canvas, world: World, alpha: Float, now: Float) {
+        canvas.drawColor(palette.screen)
+        if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
+        val dt = timeSinceLastFrame(world, now, PlayerIds.NONE)
+        val seconds = now / world.config.ticksPerSecond
+        camera.moveTowards(
+            targetX = world.grid.center + cos(seconds * 0.07f) * world.grid.radius * 0.3f,
+            targetY = world.grid.center + sin(seconds * 0.11f) * world.grid.radius * 0.35f,
+            cellsAcross = SCENERY_CELLS,
+            dt = dt,
+            quickness = 1f,
+        )
+        drawPage(canvas, world, alpha, now, PlayerIds.NONE)
+    }
+
+    /** In seconds. Also notices a new match and starts over. */
+    private fun timeSinceLastFrame(world: World, now: Float, localPlayerId: Int): Float {
         if (world.grid !== renderedGrid) {
             renderedGrid = world.grid
             camera.reset()
@@ -101,10 +129,11 @@ class GameRenderer(private val density: Float, private val characters: Character
         }
         val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
         lastNow = now
+        return dt
+    }
 
-        moveCamera(world, alpha, dt, localPlayerId)
+    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         land.update(world, now)
-
         canvas.save()
         canvas.translate(camera.viewWidth / 2, camera.viewHeight / 2)
         canvas.scale(camera.scale, camera.scale)
@@ -114,9 +143,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         drawEffects(canvas, world, alpha, now)
         drawHeads(canvas, world, alpha, now, localPlayerId)
         canvas.restore()
-
-        drawLabels(canvas, world, alpha, now, localPlayerId, names)
-        if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -351,6 +377,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
         private const val LOOK_AHEAD = 7f
         private const val SWOOP_SECONDS = 2f
+        private const val SCENERY_CELLS = 104f
         private const val BURST_TICKS = 46f
         private const val SCRAPS = 18
         private const val BREAK_TICKS = 26f

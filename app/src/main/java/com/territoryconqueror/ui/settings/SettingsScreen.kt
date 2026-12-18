@@ -52,7 +52,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel("Theme", Modifier.weight(1f))
                 Text(
-                    "Menus change straight away; the board from your next match.",
+                    "Menus change straight away; the game from your next match.",
                     style = TcType.Small,
                     color = TcColors.TextMuted,
                 )

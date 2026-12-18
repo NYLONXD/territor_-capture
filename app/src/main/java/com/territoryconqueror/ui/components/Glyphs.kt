@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
-enum class Glyph { PAUSE, PLAY, BACK, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK }
+enum class Glyph { PAUSE, PLAY, BACK, NEXT, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
@@ -47,6 +47,15 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: D
                     moveTo(w * 0.6f, w * 0.2f)
                     lineTo(w * 0.3f, w * 0.5f)
                     lineTo(w * 0.6f, w * 0.8f)
+                }
+                drawPath(path, color, style = stroke)
+            }
+
+            Glyph.NEXT -> {
+                val path = Path().apply {
+                    moveTo(w * 0.4f, w * 0.2f)
+                    lineTo(w * 0.7f, w * 0.5f)
+                    lineTo(w * 0.4f, w * 0.8f)
                 }
                 drawPath(path, color, style = stroke)
             }

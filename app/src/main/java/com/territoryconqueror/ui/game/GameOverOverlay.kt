@@ -214,11 +214,11 @@ private fun subtitleFor(result: MatchResult, me: Int, names: List<String>): Stri
     val outcome = result.outcomeFor(me)
     val leader = result.winners.firstOrNull()?.let { nameOf(it, names) } ?: "A rival"
     return when (result.reason) {
-        EndReason.ALL_OPPONENTS_ELIMINATED -> "Every rival eliminated. The board is yours."
+        EndReason.ALL_OPPONENTS_ELIMINATED -> "Every rival eliminated. The page is yours."
         EndReason.HUMAN_ELIMINATED -> howYouFell(result, me, names) ?: "You were eliminated."
 
         EndReason.LAST_STANDING -> when (outcome) {
-            MatchOutcome.VICTORY -> "Last one standing. The board is yours."
+            MatchOutcome.VICTORY -> "Last one standing. The page is yours."
             MatchOutcome.DRAW -> "The last players fell together. A draw."
             MatchOutcome.DEFEAT -> listOfNotNull(howYouFell(result, me, names), "$leader was the last one standing.").joinToString(" ")
         }

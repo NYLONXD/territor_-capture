@@ -13,6 +13,7 @@ outside, your trail is your weak spot.
 - **Characters:** twelve of them, from a cat to a UFO, drawn as plain SVG files in
   `app/src/main/assets/characters`. Yours takes on your colour, looks where you steer, and is what
   friends see online. Three are free, the rest cost coins.
+- **A living menu:** behind the home screen bots play a real match, with your character up front.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
   Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
   record and name. Coins are in-game only (no real money) and are saved on the phone.
@@ -39,7 +40,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (128)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (138)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 

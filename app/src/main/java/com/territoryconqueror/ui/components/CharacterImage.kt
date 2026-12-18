@@ -53,6 +53,7 @@ fun LivingCharacterImage(characterId: String, modifier: Modifier = Modifier) {
         // Glances left, at you, right, at you...
         val glance = sin(turn * 2)
         val heading = when {
+            sprite.turns -> -0.6f + glance * 0.2f
             glance > 0.55f -> -0.35f
             glance < -0.55f -> (PI + 0.35).toFloat()
             else -> Float.NaN
