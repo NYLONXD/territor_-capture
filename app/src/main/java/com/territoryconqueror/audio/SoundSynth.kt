@@ -7,7 +7,6 @@ import kotlin.math.min
 import kotlin.math.sin
 
 enum class SoundEffect {
-    TURN,
     TRAIL_START,
     TRAIL_COMPLETE,
     CAPTURE,
@@ -30,11 +29,6 @@ object SoundSynth {
     private const val TWO_PI = 2.0 * PI
 
     fun generate(effect: SoundEffect): ShortArray = when (effect) {
-        SoundEffect.TURN -> render(0.07f, peak = 0.42f) {
-            tone(it, 0f, 0.05f, 1500f, 1250f, gain = 1f, decay = 55f)
-            noise(it, 0f, 0.012f, gain = 0.25f, decay = 300f)
-        }
-
         SoundEffect.TRAIL_START -> render(0.17f, peak = 0.5f) {
             tone(it, 0f, 0.15f, 330f, 520f, gain = 1f, decay = 16f, harmonic = 0.15f)
         }

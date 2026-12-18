@@ -9,7 +9,6 @@ data class PlayerHud(
     val name: String,
     val color: Int,
     val percent: Float,
-    val cells: Int,
     val alive: Boolean,
     /** The player this phone controls. */
     val isLocal: Boolean,
@@ -24,8 +23,8 @@ data class HudState(
     val showGo: Boolean = false,
     val secondsRemaining: Int = 0,
     val players: List<PlayerHud> = emptyList(),
-    /** Cells the local player has gained this match. */
-    val capturedCells: Int = 0,
+    /** How much the local player has captured this match, in percent of the page. */
+    val capturedPercent: Float = 0f,
     /** The local player is out but the match goes on (online rooms): they watch until the end. */
     val spectating: Boolean = false,
     /** Name of the rival who eliminated the local player, if any. */
@@ -41,13 +40,11 @@ data class HudState(
             val me = world.players.getOrNull(driver.localPlayerId)
             val spectating = me != null && !me.alive && world.phase == MatchPhase.PLAYING
             val players = world.players.map { p ->
-                val cells = world.grid.ownedCount(p.id)
                 PlayerHud(
                     id = p.id,
                     name = driver.names.getOrElse(p.id) { "Player ${p.id + 1}" },
                     color = theme.players[p.id].base,
-                    percent = cells * 100f / world.grid.cellCount,
-                    cells = cells,
+                    percent = world.grid.ownedPercent(p.id),
                     alive = p.alive,
                     isLocal = p.id == driver.localPlayerId,
                 )
@@ -58,7 +55,7 @@ data class HudState(
                 showGo = world.phase == MatchPhase.PLAYING && world.playingTicks < tps * 3 / 4,
                 secondsRemaining = (world.remainingTicks + tps - 1) / tps,
                 players = players,
-                capturedCells = me?.capturedCells ?: 0,
+                capturedPercent = world.grid.percentOf(me?.capturedCells ?: 0),
                 spectating = spectating,
                 eliminatedBy = me?.eliminatedBy
                     ?.takeIf { me.alive.not() && it != me.id && it in world.players.indices }

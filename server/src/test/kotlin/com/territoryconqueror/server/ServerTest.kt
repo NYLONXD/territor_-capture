@@ -1,6 +1,6 @@
 package com.territoryconqueror.server
 
-import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.GameEvent
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.net.ClientMessage
@@ -138,7 +138,7 @@ class ServerTest {
 
         // Both clients mirror the match from snapshots, steering as they go.
         val results = listOf(host, guest).mapIndexed { n, session ->
-            scope.async { playToTheEnd(session, turns = if (n == 0) Direction.entries else listOf(Direction.DOWN, Direction.LEFT)) }
+            scope.async { playToTheEnd(session, turns = if (n == 0) listOf(Heading.UP, 0.7f, Heading.DOWN, -2.4f) else listOf(Heading.DOWN, Heading.LEFT, 1f)) }
         }.map { withTimeout(60_000) { it.await() } }
 
         val (hostView, guestView) = results
@@ -228,7 +228,7 @@ class ServerTest {
 
     private class View(val names: List<String>, val playerId: Int, val result: MatchResult, val snapshots: Int)
 
-    private suspend fun playToTheEnd(session: DefaultClientWebSocketSession, turns: List<Direction>): View {
+    private suspend fun playToTheEnd(session: DefaultClientWebSocketSession, turns: List<Float>): View {
         val start = session.expect<ServerMessage.MatchStart>()
         val mirror = SnapshotApplier(start.config)
         val events = ArrayList<GameEvent>()

@@ -1,53 +1,48 @@
 package com.territoryconqueror.core.input
 
 import com.territoryconqueror.core.engine.HumanSteering
-import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.PlayerIds.AI_ONE
 import com.territoryconqueror.core.model.PlayerIds.AI_TWO
 import com.territoryconqueror.core.model.PlayerIds.HUMAN
 import com.territoryconqueror.testutil.Scenario
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InputTest {
 
     @Test
     fun `dead zone ignores tiny drags`() {
-        assertNull(JoystickMath.resolve(5f, 3f, radius = 100f, current = null))
+        assertTrue(JoystickMath.heading(5f, 3f, radius = 100f).isNaN())
+        assertTrue(JoystickMath.heading(50f, 30f, radius = 0f).isNaN())
     }
 
     @Test
-    fun `dominant axis wins - no diagonals`() {
-        assertEquals(Direction.RIGHT, JoystickMath.resolve(80f, 30f, 100f, null))
-        assertEquals(Direction.UP, JoystickMath.resolve(-20f, -90f, 100f, null))
-        assertEquals(Direction.LEFT, JoystickMath.resolve(-70f, 10f, 100f, null))
-        assertEquals(Direction.DOWN, JoystickMath.resolve(10f, 70f, 100f, null))
+    fun `the joystick points anywhere, diagonals included`() {
+        assertEquals(Heading.RIGHT, JoystickMath.heading(80f, 0f, 100f), 1e-5f)
+        assertEquals(Heading.UP, JoystickMath.heading(0f, -300f, 100f), 1e-5f)
+        assertEquals((Math.PI / 4).toFloat(), JoystickMath.heading(40f, 40f, 100f), 1e-5f)
     }
 
     @Test
-    fun `hysteresis keeps the current axis near the diagonal`() {
-        // Slightly more vertical than horizontal, but we were already moving right.
-        assertEquals(Direction.RIGHT, JoystickMath.resolve(60f, 66f, 100f, Direction.RIGHT))
-        // Clearly vertical: switch.
-        assertEquals(Direction.DOWN, JoystickMath.resolve(40f, 80f, 100f, Direction.RIGHT))
-    }
-
-    @Test
-    fun `quick flick is buffered until the next cell centre`() {
-        var held: Direction? = null
+    fun `a quick flick is finished after letting go`() {
+        var held = Heading.NONE
         val s = Scenario()
-        s.park(AI_ONE, 19, 0)
-        s.park(AI_TWO, 19, 19)
-        s.own(HUMAN, 2, 2, 8, 8)
-        s.place(HUMAN, 5, 5, Direction.RIGHT)
-        val steering = HumanSteering({ held }, bufferTicks = 18)
-        val p = s.player(HUMAN)
+        s.park(AI_ONE, 80, 40)
+        s.park(AI_TWO, 80, 60)
+        s.own(HUMAN, 20, 20, 70, 80)
+        s.place(HUMAN, 40f, 50f, Heading.RIGHT)
+        s.steer[HUMAN].delegate = HumanSteering({ held })
 
-        s.steps(4)                                   // mid-cell, too late to turn now
-        held = Direction.DOWN
-        assertEquals(Direction.DOWN, steering.desiredDirection(s.world, p))
-        held = null                                  // finger released immediately
-        assertEquals(Direction.DOWN, steering.desiredDirection(s.world, p))
+        held = Heading.DOWN
+        s.steps(1)
+        held = Heading.NONE // let go immediately
+        s.steps(30)
+        assertEquals(Heading.DOWN, s.player(HUMAN).heading, 0.02f)
+
+        // And then it simply keeps going straight.
+        s.steps(10)
+        assertEquals(Heading.DOWN, s.player(HUMAN).heading, 0.02f)
     }
 }

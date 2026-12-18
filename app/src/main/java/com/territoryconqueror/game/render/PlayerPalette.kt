@@ -12,7 +12,6 @@ import com.territoryconqueror.theme.GameTheme
 class PlayerPalette(val theme: GameTheme) {
 
     val screen: Int = theme.board.screen
-    val boardPlate: Int = theme.board.plate
     val boardOutline: Int = theme.board.outline
     val neutralTile: Int = theme.board.neutralTile
 
@@ -28,10 +27,14 @@ class PlayerPalette(val theme: GameTheme) {
     /** Bright flash used at the peak of a capture animation. */
     val flash = IntArray(PlayerIds.MAX) { ColorMath.lerp(player[it], theme.board.flash, theme.board.flashAmount) }
 
+    /** The cut edge under owned land and heads. */
+    val edge = IntArray(PlayerIds.MAX) { theme.players[it].dark }
+
+    /** For text on the page. */
+    val ink = IntArray(PlayerIds.MAX) { theme.players[it].ink }
+
     /** Trail line core. */
     val trailCore = IntArray(PlayerIds.MAX) { theme.players[it].light }
-
-    fun territoryColor(owner: Int): Int = if (owner < 0) neutralTile else territory[owner]
 
     companion object {
         const val WHITE = 0xFFFFFFFF.toInt()

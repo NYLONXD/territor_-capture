@@ -1,16 +1,18 @@
 package com.territoryconqueror.core.net
 
 import com.territoryconqueror.core.model.Difficulty
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.EliminationReason
 import com.territoryconqueror.core.model.EndReason
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.model.MatchRules
 import com.territoryconqueror.core.model.PlayerIds
 import com.territoryconqueror.core.model.PlayerStanding
 import com.territoryconqueror.core.model.SelfTrailRule
+import kotlin.math.PI
+import kotlin.math.roundToInt
 
 /**
  * Online rooms protocol: binary messages, one per WebSocket frame. The first byte is the message type.
@@ -21,12 +23,12 @@ import com.territoryconqueror.core.model.SelfTrailRule
  *    [ServerMessage.Error].
  * 3. The host sends [ClientMessage.StartMatch]. Every member gets [ServerMessage.MatchStart], then a
  *    stream of [ServerMessage.Snapshot]s from the server's authoritative simulation. Clients send
- *    [ClientMessage.Input] whenever their joystick direction changes.
+ *    [ClientMessage.Input] whenever their joystick moves.
  * 4. After the match the room returns to the lobby (a RoomUpdate) and the host can start again.
  */
 object Protocol {
     /** Bump on any incompatible change. Client and server must match. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     const val MAX_NAME_LENGTH = 16
     const val ROOM_CODE_LENGTH = 5
@@ -103,7 +105,7 @@ object Protocol {
             ClientMessage.StartMatch -> w.byte(C_START)
             is ClientMessage.Input -> {
                 w.byte(C_INPUT)
-                w.byte(message.direction?.ordinal ?: NO_DIRECTION)
+                w.byte(headingStep(message.heading))
             }
 
             is ClientMessage.Ping -> {
@@ -130,10 +132,9 @@ object Protocol {
             C_SETTINGS -> ClientMessage.UpdateSettings(readSettings(r))
             C_START -> ClientMessage.StartMatch
             C_INPUT -> {
-                val d = r.uByte()
-                ClientMessage.Input(
-                    if (d == NO_DIRECTION) null else Direction.entries.getOrNull(d) ?: throw ProtocolException("Bad direction"),
-                )
+                val step = r.uByte()
+                if (step >= HEADING_STEPS && step != NO_HEADING) throw ProtocolException("Bad heading")
+                ClientMessage.Input(headingOf(step))
             }
 
             C_PING -> ClientMessage.Ping(r.int())
@@ -209,7 +210,21 @@ object Protocol {
     // Shared structures
     // ---------------------------------------------------------------------------------------------
 
-    private const val NO_DIRECTION = 255
+    private const val HEADING_STEPS = 240
+    private const val NO_HEADING = 255
+
+    /**
+     * A held heading as it travels to the server: one byte, in steps of 1.5 degrees (finer than a
+     * thumb). Clients compare these to see whether there is anything new to send.
+     */
+    fun headingStep(heading: Float): Int {
+        if (heading.isNaN()) return NO_HEADING
+        return (heading / (2 * PI) * HEADING_STEPS).roundToInt().mod(HEADING_STEPS)
+    }
+
+    /** The heading a step stands for. The inverse of [headingStep], up to rounding. */
+    fun headingOf(step: Int): Float =
+        if (step == NO_HEADING) Heading.NONE else Heading.normalize((step * 2 * PI / HEADING_STEPS).toFloat())
 
     private fun writeSettings(w: ByteWriter, s: RoomSettings) {
         w.bool(s.fillWithBots)
@@ -256,16 +271,15 @@ object Protocol {
     }
 
     private fun writeConfig(w: ByteWriter, c: GameConfig) {
-        w.byte(c.boardWidth)
-        w.byte(c.boardHeight)
+        w.byte(c.boardSize)
         w.varInt(c.ticksPerSecond)
         w.varInt(c.matchDurationSeconds)
         w.varInt(c.countdownSeconds)
         w.enum(c.difficulty)
         w.float(c.humanSpeed)
         w.float(c.aiSpeed)
+        w.float(c.turnRate)
         w.varInt(c.startTerritoryRadius)
-        w.float(c.turnWindow)
         w.enum(c.selfTrailRule)
         w.bool(c.releaseTerritoryOnElimination)
         w.bool(c.earlyVictory)
@@ -278,16 +292,15 @@ object Protocol {
     }
 
     private fun readConfig(r: ByteReader): GameConfig {
-        val width = r.uByte()
-        val height = r.uByte()
+        val boardSize = r.uByte()
         val tps = r.varInt()
         val duration = r.varInt()
         val countdown = r.varInt()
         val difficulty = r.enum(Difficulty.entries.toTypedArray())
         val humanSpeed = r.float()
         val aiSpeed = r.float()
+        val turnRate = r.float()
         val radius = r.varInt()
-        val turnWindow = r.float()
         val selfTrail = r.enum(SelfTrailRule.entries.toTypedArray())
         val release = r.bool()
         val early = r.bool()
@@ -296,13 +309,13 @@ object Protocol {
         val humans = r.uByte()
         val rules = r.enum(MatchRules.entries.toTypedArray())
         val capture = r.bool()
-        if (tps > 240 || duration > 3600 || countdown > 10 || radius > 10) throw ProtocolException("Config out of range")
+        if (tps > 240 || duration > 3600 || countdown > 10 || turnRate > 100f) throw ProtocolException("Config out of range")
         return try {
             GameConfig(
-                boardWidth = width, boardHeight = height, ticksPerSecond = tps,
+                boardSize = boardSize, ticksPerSecond = tps,
                 matchDurationSeconds = duration, countdownSeconds = countdown, difficulty = difficulty,
-                humanSpeed = humanSpeed, aiSpeed = aiSpeed, startTerritoryRadius = radius,
-                turnWindow = turnWindow, selfTrailRule = selfTrail, releaseTerritoryOnElimination = release,
+                humanSpeed = humanSpeed, aiSpeed = aiSpeed, turnRate = turnRate,
+                startTerritoryRadius = radius, selfTrailRule = selfTrail, releaseTerritoryOnElimination = release,
                 earlyVictory = early, seed = seed, playerCount = players, humanCount = humans,
                 rules = rules, captureEnemyTerritory = capture,
             )
@@ -315,19 +328,18 @@ object Protocol {
         when (e) {
             is GameEvent.CountdownTick -> { w.byte(0); w.varInt(e.secondsLeft) }
             GameEvent.MatchStarted -> w.byte(1)
-            is GameEvent.TurnTaken -> { w.byte(2); w.byte(e.playerId) }
-            is GameEvent.TrailStarted -> { w.byte(3); w.byte(e.playerId) }
-            is GameEvent.TrailCompleted -> { w.byte(4); w.byte(e.playerId); w.varInt(e.trailCells) }
+            is GameEvent.TrailStarted -> { w.byte(2); w.byte(e.playerId) }
+            is GameEvent.TrailCompleted -> { w.byte(3); w.byte(e.playerId) }
             is GameEvent.TerritoryCaptured -> {
-                w.byte(5); w.byte(e.playerId); w.varInt(e.cellsGained); w.varInt(e.enclosedCells)
+                w.byte(4); w.byte(e.playerId); w.varInt(e.cellsGained); w.varInt(e.enclosedCells)
             }
 
-            is GameEvent.TrailBroken -> { w.byte(6); w.byte(e.playerId) }
+            is GameEvent.TrailBroken -> { w.byte(5); w.byte(e.playerId) }
             is GameEvent.PlayerEliminated -> {
-                w.byte(7); w.byte(e.playerId); w.byte(e.byPlayerId); w.enum(e.reason)
+                w.byte(6); w.byte(e.playerId); w.byte(e.byPlayerId); w.enum(e.reason)
             }
 
-            is GameEvent.MatchFinished -> { w.byte(8); writeResult(w, e.result) }
+            is GameEvent.MatchFinished -> { w.byte(7); writeResult(w, e.result) }
         }
     }
 
@@ -337,13 +349,12 @@ object Protocol {
         return when (val type = r.uByte()) {
             0 -> GameEvent.CountdownTick(r.varInt())
             1 -> GameEvent.MatchStarted
-            2 -> GameEvent.TurnTaken(id())
-            3 -> GameEvent.TrailStarted(id())
-            4 -> GameEvent.TrailCompleted(id(), r.varInt())
-            5 -> GameEvent.TerritoryCaptured(id(), r.varInt(), r.varInt())
-            6 -> GameEvent.TrailBroken(id())
-            7 -> GameEvent.PlayerEliminated(id(), idOrNone(), r.enum(EliminationReason.entries.toTypedArray()))
-            8 -> GameEvent.MatchFinished(readResult(r, players))
+            2 -> GameEvent.TrailStarted(id())
+            3 -> GameEvent.TrailCompleted(id())
+            4 -> GameEvent.TerritoryCaptured(id(), r.varInt(), r.varInt())
+            5 -> GameEvent.TrailBroken(id())
+            6 -> GameEvent.PlayerEliminated(id(), idOrNone(), r.enum(EliminationReason.entries.toTypedArray()))
+            7 -> GameEvent.MatchFinished(readResult(r, players))
             else -> throw ProtocolException("Unknown event $type")
         }
     }
@@ -419,8 +430,8 @@ sealed interface ClientMessage {
     /** Host only. */
     data object StartMatch : ClientMessage
 
-    /** The direction held right now (null = released). Sent only when it changes. */
-    data class Input(val direction: Direction?) : ClientMessage
+    /** The heading held right now ([Heading.NONE] = released). Sent only when it changes. */
+    data class Input(val heading: Float) : ClientMessage
 
     data class Ping(val nonce: Int) : ClientMessage
 }
@@ -460,7 +471,7 @@ data class RoomSettings(
     val fillWithBots: Boolean = true,
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val matchDurationSeconds: Int = 180,
-    val captureEnemyTerritory: Boolean = false,
+    val captureEnemyTerritory: Boolean = true,
 ) {
     init {
         require(matchDurationSeconds in MATCH_DURATIONS) { "Unsupported match duration" }

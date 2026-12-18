@@ -1,109 +1,111 @@
 package com.territoryconqueror.core.engine
 
-import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.EndReason
 import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.PlayerIds.AI_ONE
 import com.territoryconqueror.core.model.PlayerIds.AI_TWO
 import com.territoryconqueror.core.model.PlayerIds.HUMAN
-import com.territoryconqueror.core.model.PlayerIds.NEUTRAL
 import com.territoryconqueror.core.model.SelfTrailRule
 import com.territoryconqueror.testutil.Scenario
 import com.territoryconqueror.testutil.assertConsistent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.hypot
 
 class TrailTest {
 
     private fun scenario(rule: SelfTrailRule = SelfTrailRule.INVALIDATE_CAPTURE) = Scenario(selfTrailRule = rule).apply {
-        park(AI_ONE, 19, 0)
-        park(AI_TWO, 19, 19)
-        own(HUMAN, 2, 4, 5, 8)
-        place(HUMAN, 5, 6, Direction.RIGHT)
+        park(AI_ONE, 80, 40)
+        park(AI_TWO, 80, 60)
+        own(HUMAN, 20, 40, 34, 60)
+        place(HUMAN, 30f, 50f, Heading.RIGHT)
     }
 
     @Test
-    fun `leaving territory starts a trail and records cells in order`() {
+    fun `leaving territory starts a trail that follows the player`() {
         val s = scenario()
-        s.cells(3)
+        s.cells(4)
+        assertEquals(0, s.player(HUMAN).trail.size)
+        s.cells(11)
         val p = s.player(HUMAN)
-        assertEquals(3, p.trailLength)
-        assertEquals(listOf(s.grid.index(6, 6), s.grid.index(7, 6), s.grid.index(8, 6)), p.trail.take(3))
-        assertEquals(s.grid.index(5, 6), p.trailAnchor)
-        assertEquals(HUMAN, s.grid.trailAt(7, 6))
-        assertTrue(s.events().any { it is GameEvent.TrailStarted && it.playerId == HUMAN })
+        assertEquals("starts at the edge of home", 35f, p.trail.x(0), 1f)
+        val last = p.trail.size - 1
+        assertTrue("reaches the player", hypot(p.x - p.trail.x(last), p.y - p.trail.y(last)) <= World.TRAIL_STEP)
+        assertEquals(1, s.events().count { it is GameEvent.TrailStarted })
         assertConsistent(s.world)
     }
 
     @Test
-    fun `returning home closes the trail and captures the enclosed area`() {
+    fun `coming home captures the loop and everything inside it`() {
         val s = scenario()
-        s.cells(3)                                   // (8,6)
-        s.steer[HUMAN].next = Direction.UP
-        s.cells(2)                                   // (8,4)
-        s.steer[HUMAN].next = Direction.LEFT
-        s.cells(3)                                   // (5,4) = home
+        val before = s.grid.ownedCount(HUMAN)
+        s.steer[HUMAN].route.addAll(listOf(50f to 50f, 50f to 70f, 27f to 70f, 27f to 55f))
+        s.cells(80)
+
         val p = s.player(HUMAN)
-        assertEquals(0, p.trailLength)
-        assertEquals(HUMAN, s.grid.ownerAt(7, 5))    // enclosed pocket
-        assertEquals(HUMAN, s.grid.ownerAt(8, 4))    // former trail
-        assertEquals(NEUTRAL, s.grid.trailAt(8, 4))
-        assertTrue(p.capturedCells >= 7)
+        assertEquals(0, p.trail.size)
+        assertEquals("inside the loop", HUMAN, s.grid.ownerAt(42f, 60f))
+        assertEquals("under the line", HUMAN, s.grid.ownerAt(50f, 60f))
+        assertTrue("outside the loop", s.grid.ownerAt(60f, 60f) != HUMAN)
         val events = s.events()
-        assertTrue(events.any { it is GameEvent.TrailCompleted })
-        assertTrue(events.any { it is GameEvent.TerritoryCaptured && it.enclosedCells == 2 })
-        assertConsistent(s.world)
+        assertEquals(1, events.count { it is GameEvent.TrailCompleted })
+        val captured = events.filterIsInstance<GameEvent.TerritoryCaptured>().sumOf { it.cellsGained }
+        assertEquals(s.grid.ownedCount(HUMAN) - before, captured)
+        assertEquals(captured, p.capturedCells)
+        assertTrue("a loop of about 16 by 20 plus the corner below, was $captured", captured in 380..620)
     }
 
     @Test
-    fun `hitting your own trail invalidates the capture attempt`() {
+    fun `crossing your own trail wipes it but you live`() {
         val s = scenario()
-        s.cells(4)                                   // (9,6)
-        s.steer[HUMAN].next = Direction.DOWN
-        s.cells(1)                                   // (9,7)
-        s.steer[HUMAN].next = Direction.LEFT
-        s.cells(1)                                   // (8,7)
-        s.steer[HUMAN].next = Direction.UP
-        s.events()
-        s.cells(1)                                   // (8,6) = own trail
-        val p = s.player(HUMAN)
-        assertTrue(p.alive)
-        assertEquals("a fresh trail restarts where the player stands", 1, p.trailLength)
-        assertEquals(s.grid.index(8, 6), p.trail[0])
-        assertEquals(NEUTRAL, s.grid.trailAt(6, 6))
-        assertEquals(NEUTRAL, s.grid.ownerAt(6, 6))  // nothing was captured
-        assertTrue(s.events().any { it is GameEvent.TrailBroken })
-        assertConsistent(s.world)
+        // A small loop in the open, back across the way out.
+        s.steer[HUMAN].route.addAll(listOf(60f to 50f, 60f to 60f, 48f to 60f, 48f to 40f))
+        s.cells(68)
+        val events = s.events()
+        assertEquals(1, events.count { it is GameEvent.TrailBroken })
+        assertTrue(s.player(HUMAN).alive)
+        assertTrue("nothing was captured", events.none { it is GameEvent.TerritoryCaptured })
     }
 
     @Test
-    fun `with the eliminate rule hitting your own trail is fatal`() {
+    fun `coming home over the spot where you left still closes the loop`() {
+        val s = scenario()
+        // Out at (34, 50), around, and back in across the first steps of the trail.
+        s.steer[HUMAN].route.addAll(listOf(55f to 50f, 55f to 65f, 42f to 65f, 38f to 46f, 30f to 46f))
+        s.cells(80)
+        val events = s.events()
+        assertTrue(events.none { it is GameEvent.TrailBroken })
+        assertEquals(1, events.count { it is GameEvent.TrailCompleted })
+        assertEquals(HUMAN, s.grid.ownerAt(48f, 58f))
+    }
+
+    @Test
+    fun `with the eliminate rule crossing your own trail is fatal`() {
         val s = scenario(SelfTrailRule.ELIMINATE)
-        s.cells(4)
-        s.steer[HUMAN].next = Direction.DOWN
-        s.cells(1)
-        s.steer[HUMAN].next = Direction.LEFT
-        s.cells(1)
-        s.steer[HUMAN].next = Direction.UP
-        s.cells(1)
-        assertFalse(s.player(HUMAN).alive)
-        assertConsistent(s.world)
+        s.steer[HUMAN].route.addAll(listOf(60f to 50f, 60f to 60f, 48f to 60f, 48f to 40f))
+        s.cells(68)
+        assertEquals(EndReason.HUMAN_ELIMINATED, s.world.result!!.reason)
     }
 
     @Test
-    fun `trail never contains duplicate cells`() {
+    fun `a U-turn right beside your own trail does not count as crossing it`() {
         val s = scenario()
-        s.cells(4)
-        s.steer[HUMAN].next = Direction.DOWN
-        s.cells(2)
-        s.steer[HUMAN].next = Direction.LEFT
-        s.cells(2)
-        s.steer[HUMAN].next = Direction.UP
-        s.cells(3)
-        val p = s.player(HUMAN)
-        val cells = p.trail.take(p.trailLength)
-        assertEquals(cells.size, cells.toSet().size)
-        assertConsistent(s.world)
+        s.cells(20)
+        s.steer[HUMAN].next = Heading.LEFT
+        s.cells(30)
+        assertTrue(s.events().none { it is GameEvent.TrailBroken })
+        assertEquals("back home", 0, s.player(HUMAN).trail.size)
+    }
+
+    @Test
+    fun `brushing along the border does not count as a trip`() {
+        val s = scenario()
+        s.place(HUMAN, 34.5f, 45f, 0.9f)
+        s.steps(4)
+        s.steer[HUMAN].next = 2.6f
+        s.cells(10)
+        assertTrue(s.events().none { it is GameEvent.TrailStarted || it is GameEvent.TrailCompleted })
     }
 }

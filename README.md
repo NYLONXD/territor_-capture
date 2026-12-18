@@ -1,15 +1,15 @@
 # Territory Conqueror
 
-A minimalist territory-capture game for Android, written in Kotlin. Leave your territory, draw a
+A territory-capture game for Android, written in Kotlin. Leave your territory, draw a
 trail, close the loop, and everything you enclosed becomes yours. Watch out: while you are
 outside, your trail is your weak spot.
 
-- **Solo:** Classic Conquest against two rule-based AI rivals on a 60 × 60 board for 2, 3 (default)
+- **Solo:** steer freely over a round page against two rule-based AI rivals for 2, 3 (default)
   or 5 minutes. Works fully offline.
 - **Online rooms:** up to four players on one board. One player creates a room and shares its
   5-character code; friends join with the code. The host can fill empty seats with bots.
-- **Capture enemy territory** (optional, solo and online): your loops can take rival land, not
-  just open ground.
+- **Capture enemy territory** (on by default, solo and online): your loops take rival land too. Switch
+  it off and everyone's land is safe.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
   Forest). Every match earns coins, which buy themes in the store. The profile shows your level,
   record and name. Coins are in-game only (no real money) and are saved on the phone.
@@ -109,23 +109,23 @@ PORT=8080 server/build/install/server/bin/server
 
 | Input | Action |
 |---|---|
-| Drag anywhere in the **left panel** | Floating joystick. Up, down, left and right only; your heading persists when you let go. |
+| Drag anywhere in the **left half** | Floating joystick, in any direction. You keep going straight when you let go. |
 | Arrow keys / WASD / D-pad | Steer (hardware keyboards, gamepads, emulator) |
 | Pause button, **Back**, Esc, P, gamepad Start | Solo: pause / resume. Online: open the menu (the match keeps running). |
 
 ## Rules
 
 - Each player starts with a small home territory. Outside your territory you leave a trail.
-- **Capture:** re-enter your own territory to convert your trail and every region it encloses.
-  The board edge counts as a wall.
-  - *Classic:* a region that contains a rival's territory is not taken.
-  - *Capture enemy territory:* every enclosed region is taken, rival land included. Only the
-    largest open area of the board is left alone. A rival left with no land is eliminated.
+- **Capture:** come back to your own territory and the line you drew, with everything it circled,
+  becomes yours. The edge of the page counts as a wall; the largest open area is never captured.
+  - *Capture enemy territory on* (default): rival land under your line and inside your loop is
+    taken too. A rival left with no land is eliminated.
+  - *Off:* rival land is safe. You only claim open ground.
 - **Trail cut:** touching a rival's trail eliminates that rival. Their land returns to neutral.
-- **Head-on:** two heads entering the same cell. Whoever is standing on their own territory
+- **Head-on:** two players running into each other. Whoever is standing on their own territory
   survives; otherwise both are out.
-- **Own trail:** touching your own trail wipes it with no capture and no elimination. This is
-  configurable through `SelfTrailRule`.
+- **Own trail:** crossing your own trail wipes it with no capture and no elimination (the first steps
+  from home are forgiven). This is configurable through `SelfTrailRule`.
 - **Enclosure:** a rival whose trail or head you enclose is eliminated.
 - **End of a solo match:** the highest share when time runs out wins. Eliminating both rivals is an
   early victory; being eliminated is a defeat.
@@ -136,12 +136,13 @@ PORT=8080 server/build/install/server/bin/server
 
 ```
 core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-tested
-  model/     Grid, Player, Direction, GameConfig, GameEvent, MatchResult, PlayerIds
+  model/     Grid, Player, Trail, Heading, GameConfig, GameEvent, MatchResult, PlayerIds
   engine/    World (tick pipeline, collisions, match rules), CaptureEngine (flood fill),
              HumanSteering, MatchFactory, Reveal
-  ai/        AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, DistanceField
-  input/     JoystickMath, DirectionInput
-  layout/    BoardLayout (shared by the renderer and the HUD)
+  ai/        AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, HomeField
+  input/     JoystickMath, HeadingInput
+  geometry/  TerritoryOutline (smooth shapes around owned land)
+  layout/    ArenaCamera (follows the player)
   net/       Protocol (binary messages), Wire (byte codec), Snapshot (encoder/applier),
              RemoteInput, SeatSteering
 server/    Ktor server: RoomManager, Room (one actor coroutine per room), ClientConnection
@@ -166,7 +167,7 @@ app/       the Android game
 
 | What | Where |
 |---|---|
-| Board size, speeds, match length, countdown, turn window, self-trail rule, early victory | `core/.../model/GameConfig.kt` |
+| Page size, speeds, turn rate, match length, countdown, self-trail rule, early victory | `core/.../model/GameConfig.kt` |
 | AI behaviour per difficulty: loop sizes, caution, aggression, appetite for rival land | `core/.../ai/AiProfile.kt` |
 | Colours (board, players and UI, per theme) | `app/.../theme/GameThemes.kt` (the board and the UI both follow) |
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
@@ -176,15 +177,17 @@ app/       the Android game
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
 | Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
-| Animation timings: capture ripple, bursts, danger pulse | constants in `app/.../game/render/GameRenderer.kt` and `core/.../engine/Reveal.kt` |
+| Look and animation of the page: thickness, capture spread, bursts, mini-map | constants in `app/.../game/render/LandPainter.kt` and `GameRenderer.kt` |
+| Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing them) |
-| Joystick dead zone and hysteresis | `core/.../input/JoystickMath.kt` |
+| Joystick dead zone | `core/.../input/JoystickMath.kt` |
 
 ## Testing
 
-- **core (81 tests):** capture correctness (enclosures, preserved regions, board edges, the capture
-  enemy territory rule), movement and turning, trails, every collision case, solo and room end
-  conditions, 2- and 4-player spawns, input mapping and AI behaviour. This includes full simulated
+- **core (84 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
+  turning, gliding along the rim, trails, every collision case, solo and room end conditions, 2- and
+  4-player spawns, input, the camera, smooth outlines (a disc of cells comes out round) and AI
+  behaviour. This includes full simulated
   AI-only matches that check invariants, and 4-bot matches with enemy capture. The protocol tests
   fuzz the decoder with 20,000 malformed messages and mirror complete matches through encoded
   snapshots, including a player who joins late.

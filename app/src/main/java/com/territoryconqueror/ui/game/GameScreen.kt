@@ -8,24 +8,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.territoryconqueror.core.layout.BoardLayout
-import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.MatchPhase
 import kotlinx.coroutines.delay
 import com.territoryconqueror.game.GameSurfaceView
@@ -89,12 +84,7 @@ fun GameScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current.density
-        val layout = remember(constraints.maxWidth, constraints.maxHeight, density) {
-            BoardLayout.compute(constraints.maxWidth, constraints.maxHeight, density, BOARD_COLUMNS, BOARD_ROWS)
-        }
-
+    Box(Modifier.fillMaxSize()) {
         AndroidView(
             factory = { context -> GameSurfaceView(context) },
             update = { surfaceView -> surfaceView.bind(session?.loop) },
@@ -102,7 +92,7 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        GameHud(layout, hud, onPause = viewModel::pause, onDirection = viewModel::onJoystick)
+        GameHud(hud, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
         CountdownOverlay(hud)
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
@@ -140,5 +130,3 @@ fun GameScreen(
 }
 
 private const val STALE_MATCH_TIMEOUT_MS = 4000L
-private val BOARD_COLUMNS = GameConfig().boardWidth
-private val BOARD_ROWS = GameConfig().boardHeight

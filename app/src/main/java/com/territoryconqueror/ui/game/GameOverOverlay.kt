@@ -110,7 +110,7 @@ fun GameOverOverlay(
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(mine.capturedCells.toString(), "Captured", Modifier.weight(1f))
+                        StatTile(formatPercent(mine.capturedCells * 100f / result.totalCells), "Captured", Modifier.weight(1f))
                         StatTile(mine.eliminations.toString(), "Takedowns", Modifier.weight(1f))
                         val stats = state.stats
                         if (stats != null) {

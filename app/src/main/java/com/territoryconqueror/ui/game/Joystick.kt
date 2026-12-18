@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -13,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,21 +23,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.territoryconqueror.core.input.JoystickMath
-import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.ui.theme.TcColors
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Floating four-way virtual joystick.
+ * Floating virtual joystick that steers in any direction.
  *
  * It rests at the bottom-left of its area. Touching anywhere in the area re-centres the base under
  * the thumb, which is more comfortable than hunting for a fixed stick. The drag vector goes through
- * [JoystickMath] (normalised, dead zone, no diagonals, hysteresis), and [onDirectionChange] is called
- * only when the resolved direction changes. Drawing happens in the draw phase only, so dragging never
- * triggers recomposition.
+ * [JoystickMath] (dead zone), and [onHeadingChange] gets the heading, or [Heading.NONE] when let go.
+ * Drawing happens in the draw phase only, so dragging never triggers recomposition.
  */
 @Composable
-fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) -> Unit) {
-    val onChange by rememberUpdatedState(onDirectionChange)
+fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit) {
+    val onChange by rememberUpdatedState(onHeadingChange)
     val density = LocalDensity.current
     val baseRadius = with(density) { 58.dp.toPx() }
     val knobRadius = with(density) { 24.dp.toPx() }
@@ -44,10 +46,11 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
     // Read here: theme colours cannot be read inside the draw block.
     val accent = TcColors.Human
     val tint = TcColors.Tint // white on dark themes, dark ink on light ones
+    val plate = TcColors.Surface
 
     var activeCenter by remember { mutableStateOf<Offset?>(null) }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
-    var direction by remember { mutableStateOf<Direction?>(null) }
+    var heading by remember { mutableFloatStateOf(Heading.NONE) }
 
     Box(
         modifier
@@ -61,17 +64,18 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
                         down.position.y.coerceIn(limit, maxOf(limit, size.height - limit)),
                     )
                     activeCenter = center
-                    var current: Direction? = null
+                    var current = Heading.NONE
 
                     fun track(position: Offset) {
                         val raw = position - center
                         val distance = raw.getDistance()
                         knobOffset = if (distance > baseRadius) raw * (baseRadius / distance) else raw
-                        val resolved = JoystickMath.resolve(raw.x, raw.y, baseRadius, current)
-                        if (resolved != current) {
-                            current = resolved
-                            direction = resolved
-                            onChange(resolved)
+                        val pointed = JoystickMath.heading(raw.x, raw.y, baseRadius)
+                        // Back in the middle: keep the last heading until the thumb lifts.
+                        if (!pointed.isNaN() && pointed != current) {
+                            current = pointed
+                            heading = pointed
+                            onChange(pointed)
                         }
                     }
 
@@ -87,15 +91,15 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
 
                     activeCenter = null
                     knobOffset = Offset.Zero
-                    direction = null
-                    if (current != null) onChange(null)
+                    heading = Heading.NONE
+                    if (!current.isNaN()) onChange(Heading.NONE)
                 }
             }
             .drawBehind {
                 val rest = Offset(margin + baseRadius, size.height - margin - baseRadius)
                 val active = activeCenter != null
                 val center = activeCenter ?: rest
-                drawJoystick(center, knobOffset, direction, active, baseRadius, knobRadius, accent, tint)
+                drawJoystick(center, knobOffset, heading, active, baseRadius, knobRadius, accent, plate, tint)
             },
     )
 }
@@ -103,31 +107,38 @@ fun JoystickArea(modifier: Modifier = Modifier, onDirectionChange: (Direction?) 
 private fun DrawScope.drawJoystick(
     center: Offset,
     knobOffset: Offset,
-    direction: Direction?,
+    heading: Float,
     active: Boolean,
     baseRadius: Float,
     knobRadius: Float,
-    human: Color,
+    accent: Color,
+    plate: Color,
     tint: Color,
 ) {
-    drawCircle(tint.copy(alpha = if (active) 0.07f else 0.035f), baseRadius, center)
-    drawCircle(tint.copy(alpha = if (active) 0.18f else 0.09f), baseRadius, center, style = Stroke(1.dp.toPx()))
+    // The base floats over the page, so it brings its own background.
+    drawCircle(plate.copy(alpha = if (active) 0.72f else 0.55f), baseRadius, center)
+    drawCircle(tint.copy(alpha = if (active) 0.28f else 0.16f), baseRadius, center, style = Stroke(1.5.dp.toPx()))
 
-    // Direction chevrons; the active one lights up.
-    val chevron = 6.dp.toPx()
-    for (d in Direction.entries) {
-        val lit = d == direction
-        val color = if (lit) human else tint.copy(alpha = if (active) 0.3f else 0.16f)
-        val tip = center + Offset(d.dx * baseRadius * 0.8f, d.dy * baseRadius * 0.8f)
-        val back = Offset(-d.dx * chevron, -d.dy * chevron)
-        val side = Offset(-d.dy * chevron * 0.9f, d.dx * chevron * 0.9f)
-        val stroke = 2.dp.toPx()
-        drawLine(color, tip, tip + back + side, strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(color, tip, tip + back - side, strokeWidth = stroke, cap = StrokeCap.Round)
+    // A pointer on the rim shows exactly where you are steering.
+    if (!heading.isNaN()) {
+        val direction = Offset(cos(heading), sin(heading))
+        val side = Offset(-direction.y, direction.x)
+        val tip = center + direction * (baseRadius + 9.dp.toPx())
+        val back = center + direction * (baseRadius - 3.dp.toPx())
+        val half = side * 9.dp.toPx()
+        pointer.rewind()
+        pointer.moveTo(tip.x, tip.y)
+        pointer.lineTo(back.x + half.x, back.y + half.y)
+        pointer.lineTo(back.x - half.x, back.y - half.y)
+        pointer.close()
+        drawPath(pointer, accent)
     }
 
     val knob = center + knobOffset
-    drawCircle(human.copy(alpha = if (active) 0.26f else 0.1f), knobRadius * 1.55f, knob)
-    drawCircle(if (active) human else human.copy(alpha = 0.5f), knobRadius, knob)
-    drawCircle(Color.White.copy(alpha = 0.85f), knobRadius * 0.3f, knob)
+    drawCircle(accent.copy(alpha = if (active) 0.28f else 0.14f), knobRadius * 1.4f, knob)
+    drawCircle(if (active) accent else accent.copy(alpha = 0.75f), knobRadius, knob)
+    drawCircle(Color.White.copy(alpha = 0.35f), knobRadius * 0.5f, knob - Offset(knobRadius * 0.2f, knobRadius * 0.25f))
 }
+
+/** Reused between frames; only touched on the UI thread. */
+private val pointer = Path()

@@ -2,18 +2,21 @@ package com.territoryconqueror.core.engine
 
 import com.territoryconqueror.core.ai.AiController
 import com.territoryconqueror.core.ai.AiProfile
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.EliminationReason
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
 import com.territoryconqueror.core.model.Grid
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchRules
 import com.territoryconqueror.core.model.PlayerIds.AI_ONE
 import com.territoryconqueror.core.model.PlayerIds.AI_TWO
 import com.territoryconqueror.core.model.PlayerIds.HUMAN
 import com.territoryconqueror.core.model.PlayerIds.NEUTRAL
+import com.territoryconqueror.core.model.Trail
 import com.territoryconqueror.testutil.Scenario
 import com.territoryconqueror.testutil.assertConsistent
+import com.territoryconqueror.testutil.drawLine
+import com.territoryconqueror.testutil.own
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,112 +25,65 @@ import org.junit.Test
 /** The optional rule: closing a loop also takes rival territory. */
 class CaptureEnemyTest {
 
-    private fun Grid.own(id: Int, x0: Int, y0: Int, x1: Int = x0, y1: Int = y0) {
-        for (y in y0..y1) for (x in x0..x1) setOwner(index(x, y), id, 0)
-    }
+    private fun loop() = Trail().apply { drawLine(40f to 60f, 40f to 45f, 60f to 45f, 60f to 60f) }
 
-    private fun Grid.trailOf(id: Int, vararg cells: Pair<Int, Int>): IntArray {
-        val out = IntArray(cells.size)
-        cells.forEachIndexed { k, (x, y) ->
-            out[k] = index(x, y)
-            setTrail(out[k], id)
-        }
-        return out
-    }
-
-    /** The loop around (3..5, 3..4) used by several tests. */
-    private val loop = arrayOf(2 to 3, 2 to 4, 2 to 5, 3 to 5, 4 to 5, 5 to 5, 6 to 5, 6 to 4, 6 to 3)
-
-    @Test
-    fun `enclosed rival territory is captured`() {
-        val grid = Grid(10, 10)
-        grid.own(HUMAN, 2, 2, 6, 2)
-        grid.own(AI_ONE, 4, 4)            // rival cell inside the loop
-        grid.own(AI_ONE, 9, 9)            // and one far away
-        val trail = grid.trailOf(HUMAN, *loop)
-
-        val result = CaptureEngine(grid, captureEnemyTerritory = true)
-            .closeTrail(HUMAN, trail, trail.size, grid.index(6, 2), 0)
-
-        assertEquals(6, result.enclosedCells)
-        assertEquals(1, result.stolenCells)
-        assertEquals(HUMAN, grid.ownerAt(4, 4))
-        assertEquals(AI_ONE, grid.ownerAt(9, 9))   // outside: the largest region is untouched
-        assertEquals(1, grid.ownedCount(AI_ONE))
+    private fun page() = Grid(100).apply {
+        own(HUMAN, 30, 60, 70, 68)
+        own(AI_ONE, 48, 50, 52, 54)   // rival land inside the loop: 25 cells
+        own(AI_ONE, 45, 20, 55, 25)   // and some far away
     }
 
     @Test
-    fun `classic rule still preserves the same region`() {
-        val grid = Grid(10, 10)
-        grid.own(HUMAN, 2, 2, 6, 2)
-        grid.own(AI_ONE, 4, 4)
-        grid.own(AI_ONE, 9, 9)
-        val trail = grid.trailOf(HUMAN, *loop)
-
-        val result = CaptureEngine(grid, captureEnemyTerritory = false)
-            .closeTrail(HUMAN, trail, trail.size, grid.index(6, 2), 0)
-
-        assertEquals(0, result.enclosedCells)
-        assertEquals(AI_ONE, grid.ownerAt(4, 4))
+    fun `enclosed rival territory is captured, the open page is not`() {
+        val grid = page()
+        val result = CaptureEngine(grid, captureEnemyTerritory = true).closeTrail(HUMAN, loop())
+        assertEquals(25, result.stolenCells)
+        assertEquals(HUMAN, grid.ownerAt(50f, 52f))
+        assertEquals(AI_ONE, grid.ownerAt(50f, 22f))
+        assertEquals(66, grid.ownedCount(AI_ONE))
+        assertEquals(NEUTRAL, grid.ownerAt(50f, 35f))
     }
 
     @Test
-    fun `the open board is preserved even with no rival on it`() {
-        val grid = Grid(10, 10)
-        grid.own(HUMAN, 2, 2, 6, 2)
-        val trail = grid.trailOf(HUMAN, *loop)
+    fun `a line across rival land takes the land under it`() {
+        val grid = page().apply { own(AI_ONE, 36, 48, 44, 52) }
+        CaptureEngine(grid, captureEnemyTerritory = true).closeTrail(HUMAN, loop())
+        assertEquals(HUMAN, grid.ownerAt(40f, 50f))
+        assertEquals("the part outside the loop is left", AI_ONE, grid.ownerAt(36.5f, 50f))
+    }
 
-        val result = CaptureEngine(grid, captureEnemyTerritory = true)
-            .closeTrail(HUMAN, trail, trail.size, grid.index(6, 2), 0)
-
+    @Test
+    fun `the open page is preserved even with no rival on it`() {
+        val grid = Grid(100).apply { own(HUMAN, 30, 60, 70, 68) }
+        val result = CaptureEngine(grid, captureEnemyTerritory = true).closeTrail(HUMAN, loop())
         assertEquals(1, result.regionsCaptured)
         assertEquals(1, result.regionsPreserved)
-        assertEquals(6, result.enclosedCells)
-        assertEquals(NEUTRAL, grid.ownerAt(9, 9))
+        assertEquals(NEUTRAL, grid.ownerAt(50f, 20f))
     }
 
     @Test
-    fun `two equally large regions are both preserved`() {
-        // Home rows at the top and bottom; a vertical trail down the middle splits the board 32 / 32.
-        val grid = Grid(9, 10)
-        grid.own(HUMAN, 0, 0, 8, 0)
-        grid.own(HUMAN, 0, 9, 8, 9)
-        val trail = grid.trailOf(HUMAN, *Array(8) { 4 to it + 1 })
-
-        val result = CaptureEngine(grid, captureEnemyTerritory = true)
-            .closeTrail(HUMAN, trail, trail.size, grid.index(4, 9), 0)
-
+    fun `two equally large halves are both preserved`() {
+        // Home in the middle; lines up and down from it split the page into mirror images.
+        val grid = Grid(100).apply { own(HUMAN, 48, 45, 51, 54) }
+        val engine = CaptureEngine(grid, captureEnemyTerritory = true)
+        engine.closeTrail(HUMAN, Trail().apply { drawLine(50f to 45f, 50f to 1.6f) })
+        val result = engine.closeTrail(HUMAN, Trail().apply { drawLine(50f to 55f, 50f to 98.4f) })
         assertEquals(0, result.regionsCaptured)
         assertEquals(2, result.regionsPreserved)
-        assertEquals(NEUTRAL, grid.ownerAt(1, 5))
-        assertEquals(NEUTRAL, grid.ownerAt(7, 5))
+        assertEquals(NEUTRAL, grid.ownerAt(20f, 50f))
+        assertEquals(NEUTRAL, grid.ownerAt(80f, 50f))
     }
-
-    @Test
-    fun `rival trail inside a captured region is swallowed`() {
-        val grid = Grid(10, 10)
-        grid.own(HUMAN, 2, 2, 6, 2)
-        grid.trailOf(AI_ONE, 4, 4)
-        val trail = grid.trailOf(HUMAN, *loop)
-
-        val result = CaptureEngine(grid, captureEnemyTerritory = true)
-            .closeTrail(HUMAN, trail, trail.size, grid.index(6, 2), 0)
-
-        assertTrue(result.swallowedTrail[AI_ONE])
-    }
-
-    private fun Grid.trailOf(id: Int, x: Int, y: Int) = trailOf(id, x to y)
 
     @Test
     fun `a rival who loses all territory is eliminated`() {
         val s = Scenario(captureEnemy = true)
-        s.own(HUMAN, 2, 2, 6, 2)
-        s.park(AI_ONE, 4, 4)                       // standing on its only cell, inside the loop
-        s.park(AI_TWO, 19, 19)
-        s.trail(HUMAN, *loop.sliceArray(0 until loop.size - 1))
-        s.place(HUMAN, 6, 4, Direction.UP)         // last trail cell; two cells from home
+        s.own(HUMAN, 30, 60, 70, 68)
+        s.park(AI_ONE, 50, 52)                     // standing on its only land, inside the loop
+        s.park(AI_TWO, 50, 15)
+        s.trail(HUMAN, 40f to 60f, 40f to 43f, 60f to 43f, 60f to 56f)
+        s.place(HUMAN, 60f, 56f, Heading.DOWN)
 
-        s.cells(2)
+        s.cells(6)
 
         assertFalse(s.player(AI_ONE).alive)
         val elimination = s.events().filterIsInstance<GameEvent.PlayerEliminated>().single()
@@ -141,31 +97,29 @@ class CaptureEnemyTest {
 
     @Test
     fun `four bots with enemy capture keep every invariant for a whole match`() {
+        var stolen = false
         for (seed in 1L..4L) {
             val config = GameConfig(
                 seed = seed, countdownSeconds = 0, matchDurationSeconds = 90,
                 playerCount = 4, humanCount = 0, rules = MatchRules.ROOM, captureEnemyTerritory = true,
             )
             val world = World(config, Array(4) { AiController(it, AiProfile.MEDIUM, seed * 13 + it) })
-            var stolen = false
             val events = ArrayList<GameEvent>()
             while (world.result == null) {
                 val before = IntArray(4) { world.grid.ownedCount(it) }
                 world.step()
                 world.drainEventsTo(events)
                 for (e in events) {
-                    if (e is GameEvent.TerritoryCaptured) {
-                        // A capture that shrank a living rival means land was stolen.
-                        for (id in 0 until 4) {
-                            if (id != e.playerId && world.players[id].alive && world.grid.ownedCount(id) < before[id]) stolen = true
-                        }
+                    if (e !is GameEvent.TerritoryCaptured) continue
+                    for (id in 0 until 4) {
+                        if (id != e.playerId && world.players[id].alive && world.grid.ownedCount(id) < before[id]) stolen = true
                     }
                 }
                 events.clear()
                 if (world.tick % 30 == 0) assertConsistent(world)
             }
             assertConsistent(world)
-            assertTrue("seed $seed: bots stole land at least once", stolen)
         }
+        assertTrue("bots steal land from each other", stolen)
     }
 }

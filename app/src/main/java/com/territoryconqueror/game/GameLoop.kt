@@ -172,7 +172,7 @@ class GameLoop(
             return
         }
         try {
-            renderer.render(canvas, d.world, d.alpha, d.now, d.localPlayerId)
+            renderer.render(canvas, d.world, d.alpha, d.now, d.localPlayerId, d.names)
         } finally {
             target.unlockCanvasAndPost(canvas)
         }

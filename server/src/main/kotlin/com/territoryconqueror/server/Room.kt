@@ -286,7 +286,7 @@ class Room internal constructor(
         when (message) {
             is ClientMessage.Input -> {
                 val m = match ?: return
-                if (seat.playerId >= 0) m.inputs[seat.playerId]?.onInput(message.direction)
+                if (seat.playerId >= 0) m.inputs[seat.playerId]?.onInput(message.heading)
             }
 
             is ClientMessage.UpdateSettings -> {

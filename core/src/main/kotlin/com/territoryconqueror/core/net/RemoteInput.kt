@@ -2,12 +2,12 @@ package com.territoryconqueror.core.net
 
 import com.territoryconqueror.core.engine.Steering
 import com.territoryconqueror.core.engine.World
-import com.territoryconqueror.core.input.DirectionInput
-import com.territoryconqueror.core.model.Direction
+import com.territoryconqueror.core.input.HeadingInput
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.Player
 
 /**
- * Server side: the direction a remote player is holding, fed by [ClientMessage.Input].
+ * Server side: the heading a remote player is holding, fed by [ClientMessage.Input].
  *
  * Over the network a quick flick (press + release) can arrive between two ticks, so the
  * simulation would never see it held. The last press is therefore latched until the next tick
@@ -15,24 +15,24 @@ import com.territoryconqueror.core.model.Player
  *
  * Not thread-safe: the room processes messages and steps the world on one coroutine.
  */
-class RemoteInput : DirectionInput {
-    private var held: Direction? = null
-    private var tapped: Direction? = null
+class RemoteInput : HeadingInput {
+    private var held = Heading.NONE
+    private var tapped = Heading.NONE
 
-    fun onInput(direction: Direction?) {
-        held = direction
-        if (direction != null) tapped = direction
+    fun onInput(heading: Float) {
+        held = heading
+        if (!heading.isNaN()) tapped = heading
     }
 
     fun clear() {
-        held = null
-        tapped = null
+        held = Heading.NONE
+        tapped = Heading.NONE
     }
 
-    override fun currentDirection(): Direction? {
+    override fun currentHeading(): Float {
         val tap = tapped
-        tapped = null
-        return held ?: tap
+        tapped = Heading.NONE
+        return if (held.isNaN()) tap else held
     }
 }
 
@@ -57,6 +57,6 @@ class SeatSteering(
         bot = null
     }
 
-    override fun desiredDirection(world: World, player: Player): Direction? =
-        (bot ?: human).desiredDirection(world, player)
+    override fun desiredHeading(world: World, player: Player): Float =
+        (bot ?: human).desiredHeading(world, player)
 }

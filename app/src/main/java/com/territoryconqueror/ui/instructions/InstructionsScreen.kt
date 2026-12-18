@@ -17,25 +17,29 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import com.territoryconqueror.ui.components.Glyph
 import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.PrimaryButton
 import com.territoryconqueror.ui.components.SectionLabel
+import com.territoryconqueror.ui.components.drawPlayerHead
+import com.territoryconqueror.ui.components.smoothPath
 import com.territoryconqueror.ui.home.ScreenHeader
+import com.territoryconqueror.ui.theme.LocalGameTheme
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 
@@ -63,9 +67,9 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
                 SectionLabel("Winning")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Hold the largest territory when the clock runs out, or eliminate every rival for an " +
-                        "early victory. Touching your own trail wipes it (nothing captured), so plan your loops. " +
-                        "Turn on Capture enemy territory in Settings to steal rival land, or play friends in an online room.",
+                    "Hold the most land when the clock runs out, or eliminate every rival for an early victory. " +
+                        "Crossing your own trail wipes it (nothing captured), so plan your loops. " +
+                        "Loops take rival land too; switch that off in Settings, or play friends in an online room.",
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )
@@ -76,59 +80,72 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
     }
 }
 
-private enum class Tile { NEUTRAL, YOU, YOU_NEW, EMBER }
-
 /**
- * One illustrated step. Trails and heads name a player id (0 = you, 1 = a rival) rather than a
- * colour, so the pictures follow the current theme.
+ * One illustrated step, drawn on an 80 x 50 page. Land, trails and heads name a player id (0 = you,
+ * 1 = a rival) rather than a colour, so the pictures follow the current theme.
  */
 private class Step(
     val number: String,
     val title: String,
     val body: String,
-    val map: List<String>,
-    val trails: List<Pair<Int, List<Pair<Float, Float>>>>,
-    val heads: List<Pair<Int, Pair<Float, Float>>>,
+    val land: List<Blob>,
+    val trails: List<Pair<Int, List<Offset>>>,
 )
+
+/** A smooth patch of land through these points. [fresh] land was captured just now. */
+private class Blob(val player: Int, val points: List<Offset>, val fresh: Boolean = false)
 
 private const val YOU = 0
 private const val RIVAL = 1
 
+private fun points(vararg xy: Float) = List(xy.size / 2) { Offset(xy[it * 2], xy[it * 2 + 1]) }
+
 private val STEPS = listOf(
     Step(
         "01", "Leave home",
-        "Drag on the left side of the screen to steer. Outside your zone you leave a glowing trail.",
-        listOf("........", ".YYY....", ".YYY....", ".YYY....", "........"),
-        listOf(YOU to listOf(3.5f to 2f, 6f to 2f)),
-        listOf(YOU to (6f to 2f)),
+        "Drag on the left side of the screen to steer in any direction. Outside your land you draw a trail.",
+        listOf(Blob(YOU, points(6f, 24f, 14f, 10f, 28f, 10f, 34f, 24f, 28f, 40f, 12f, 40f))),
+        listOf(YOU to points(32f, 22f, 42f, 14f, 54f, 18f, 62f, 28f)),
     ),
     Step(
         "02", "Close the loop",
-        "Head back into your territory. Everything you enclosed becomes yours.",
-        listOf("........", ".YYY....", ".YYYnn..", ".YYY....", "........"),
-        listOf(YOU to listOf(3.5f to 1f, 6f to 1f, 6f to 3f, 3.5f to 3f)),
-        listOf(YOU to (4f to 3f)),
+        "Come back to your own land. Everything you circled becomes yours.",
+        listOf(
+            Blob(YOU, points(28f, 12f, 44f, 8f, 62f, 12f, 68f, 26f, 58f, 40f, 40f, 42f, 28f, 36f), fresh = true),
+            Blob(YOU, points(6f, 24f, 14f, 10f, 28f, 10f, 34f, 24f, 28f, 40f, 12f, 40f)),
+        ),
+        listOf(YOU to points(31f, 14f, 46f, 9f, 61f, 13f, 66f, 26f, 57f, 38f, 42f, 41f, 34f, 37f)),
     ),
     Step(
         "03", "Cut your rivals",
-        "Touch a rival's exposed trail to eliminate them. Their land is freed.",
-        listOf("EE......", "EE......", "........", ".....YYY", ".....YYY"),
-        listOf(RIVAL to listOf(1.5f to 1f, 6f to 1f), YOU to listOf(4f to 3.5f, 4f to 2f)),
-        listOf(RIVAL to (6f to 1f), YOU to (4f to 1.6f)),
+        "Run into a rival's trail to take them out. Their land is set free.",
+        listOf(
+            Blob(RIVAL, points(4f, 10f, 12f, 4f, 24f, 6f, 26f, 18f, 16f, 24f, 6f, 20f)),
+            Blob(YOU, points(46f, 46f, 50f, 34f, 62f, 32f, 74f, 38f, 74f, 48f)),
+        ),
+        listOf(
+            RIVAL to points(24f, 12f, 36f, 10f, 50f, 14f, 66f, 12f),
+            YOU to points(52f, 36f, 46f, 28f, 44f, 18f),
+        ),
     ),
     Step(
         "04", "Guard your trail",
-        "While you are outside, your trail is your weak spot. It pulses when a rival gets close.",
-        listOf("........", ".YY.....", ".YY.....", "........", "......EE"),
-        listOf(YOU to listOf(2.5f to 1f, 6f to 1f, 6f to 2.5f)),
-        listOf(YOU to (6f to 2.5f), RIVAL to (5f to 4f)),
+        "While you are out, your trail is your weak spot. It pulses when a rival gets close.",
+        listOf(
+            Blob(YOU, points(6f, 22f, 12f, 8f, 26f, 8f, 30f, 22f, 22f, 32f, 10f, 32f)),
+            Blob(RIVAL, points(50f, 50f, 54f, 42f, 66f, 40f, 76f, 44f, 76f, 50f)),
+        ),
+        listOf(
+            YOU to points(28f, 14f, 42f, 8f, 58f, 12f, 64f, 24f),
+            RIVAL to points(56f, 43f, 48f, 34f, 46f, 24f),
+        ),
     ),
 )
 
 @Composable
 private fun StepCard(step: Step) {
     Panel(Modifier.width(230.dp), padding = 18.dp) {
-        MiniBoard(step, Modifier.fillMaxWidth().aspectRatio(8f / 5f))
+        MiniPage(step, Modifier.fillMaxWidth().aspectRatio(8f / 5f).clip(RoundedCornerShape(14.dp)))
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(step.number, style = TcType.Label, color = TcColors.playerInk(YOU))
@@ -140,49 +157,26 @@ private fun StepCard(step: Step) {
     }
 }
 
-/** A tiny illustrative board: tiles from a character map, trails as glowing polylines, heads as dots. */
+/** A tiny piece of the page: smooth land, trails and the players at the end of them. */
 @Composable
-private fun MiniBoard(step: Step, modifier: Modifier = Modifier) {
-    // Read the theme colours here: they cannot be read inside the draw block.
-    val you = TcColors.Human
-    val rival = TcColors.Ember
-    fun colorOf(player: Int) = if (player == YOU) you else rival
-    val empty = TcColors.Tint.copy(alpha = 0.06f)
+private fun MiniPage(step: Step, modifier: Modifier = Modifier) {
+    val theme = LocalGameTheme.current
     Canvas(modifier) {
-        val columns = step.map.first().length
-        val rows = step.map.size
-        val cell = size.width / columns
-        val inset = cell * 0.08f
-        val radius = CornerRadius(cell * 0.24f, cell * 0.24f)
-        val tile = Size(cell - inset * 2, cell - inset * 2)
-        step.map.forEachIndexed { r, line ->
-            line.forEachIndexed { c, ch ->
-                val color = when (ch) {
-                    'Y' -> you.copy(alpha = 0.55f)
-                    'n' -> you.copy(alpha = 0.85f)
-                    'E' -> rival.copy(alpha = 0.55f)
-                    else -> empty
-                }
-                drawRoundRect(color, Offset(c * cell + inset, r * cell + inset), tile, radius)
+        val unit = size.width / 80f
+        drawRect(Color(theme.board.neutralTile))
+        scale(unit, unit, pivot = Offset.Zero) {
+            for (blob in step.land) {
+                val shades = theme.players[blob.player]
+                val path = smoothPath(blob.points, closed = true)
+                translate(0f, 1.6f) { drawPath(path, Color(shades.dark)) }
+                drawPath(path, Color(if (blob.fresh) shades.light else shades.land))
+                drawPath(path, Color(shades.base), style = Stroke(0.7f))
             }
-        }
-        fun point(p: Pair<Float, Float>) = Offset((p.first + 0.5f) * cell, (p.second + 0.5f) * cell)
-        for ((player, points) in step.trails) {
-            val color = colorOf(player)
-            val path = Path().apply {
-                val first = point(points.first())
-                moveTo(first.x, first.y)
-                for (p in points.drop(1)) point(p).let { lineTo(it.x, it.y) }
+            for ((player, line) in step.trails) {
+                val color = Color(theme.players[player].base)
+                drawPath(smoothPath(line, closed = false), color.copy(alpha = 0.8f), style = Stroke(3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPlayerHead(theme.players[player], line.last(), radius = 4.6f, looking = line.last() - line[line.size - 2])
             }
-            drawPath(path, color.copy(alpha = 0.25f), style = Stroke(cell * 0.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(path, color, style = Stroke(cell * 0.3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        for ((player, position) in step.heads) {
-            val color = colorOf(player)
-            val c = point(position)
-            drawCircle(color.copy(alpha = 0.25f), cell * 0.85f, c)
-            drawCircle(color, cell * 0.48f, c)
-            drawCircle(Color.White, cell * 0.17f, c)
         }
     }
 }

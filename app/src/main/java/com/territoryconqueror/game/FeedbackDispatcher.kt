@@ -22,13 +22,12 @@ class FeedbackDispatcher(
             is GameEvent.CountdownTick -> sound.play(SoundEffect.COUNTDOWN, volume = 0.7f)
             GameEvent.MatchStarted -> sound.play(SoundEffect.GO, volume = 0.8f)
 
-            is GameEvent.TurnTaken -> if (isLocal(event.playerId)) sound.play(SoundEffect.TURN, volume = 0.35f)
             is GameEvent.TrailStarted -> if (isLocal(event.playerId)) sound.play(SoundEffect.TRAIL_START, volume = 0.45f)
             is GameEvent.TrailCompleted -> if (isLocal(event.playerId)) sound.play(SoundEffect.TRAIL_COMPLETE, volume = 0.6f)
 
-            is GameEvent.TerritoryCaptured -> if (isLocal(event.playerId) && event.enclosedCells > 0) {
+            is GameEvent.TerritoryCaptured -> if (isLocal(event.playerId) && event.cellsGained >= MIN_CELLS_HEARD) {
                 // Bigger captures ring a little higher.
-                val rate = 1f + min(event.cellsGained, 300) / 1000f
+                val rate = 1f + min(event.cellsGained, 3000) / 10_000f
                 sound.play(SoundEffect.CAPTURE, volume = 0.9f, rate = rate)
                 haptics.capture()
             }
@@ -58,5 +57,10 @@ class FeedbackDispatcher(
                 MatchOutcome.DRAW -> sound.play(SoundEffect.TRAIL_COMPLETE)
             }
         }
+    }
+
+    private companion object {
+        /** Tiny gains from brushing along your own border stay silent. */
+        const val MIN_CELLS_HEARD = 60
     }
 }

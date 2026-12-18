@@ -4,7 +4,7 @@ enum class EliminationReason {
     /** Someone touched the player's exposed trail. */
     TRAIL_CUT,
 
-    /** Two players entered the same cell in the same tick. */
+    /** Two players ran into each other. */
     HEAD_ON,
 
     /** The player's trail was swallowed by an opponent's capture. */
@@ -24,9 +24,8 @@ enum class EliminationReason {
 sealed interface GameEvent {
     data class CountdownTick(val secondsLeft: Int) : GameEvent
     data object MatchStarted : GameEvent
-    data class TurnTaken(val playerId: Int) : GameEvent
     data class TrailStarted(val playerId: Int) : GameEvent
-    data class TrailCompleted(val playerId: Int, val trailCells: Int) : GameEvent
+    data class TrailCompleted(val playerId: Int) : GameEvent
     data class TerritoryCaptured(val playerId: Int, val cellsGained: Int, val enclosedCells: Int) : GameEvent
     data class TrailBroken(val playerId: Int) : GameEvent
     data class PlayerEliminated(

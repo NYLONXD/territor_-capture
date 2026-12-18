@@ -243,7 +243,7 @@ private fun HostSettings(settings: RoomSettings, onChange: (RoomSettings) -> Uni
         )
         Spacer(Modifier.height(10.dp))
     }
-    SettingSwitchRow("Capture enemy territory", "Closing a loop also takes rival land", settings.captureEnemyTerritory) {
+    SettingSwitchRow("Capture enemy territory", "Loops take rival land too", settings.captureEnemyTerritory) {
         onChange(settings.copy(captureEnemyTerritory = it))
     }
     Spacer(Modifier.height(4.dp))

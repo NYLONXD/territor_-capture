@@ -1,6 +1,5 @@
 package com.territoryconqueror.online
 
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.net.ClientMessage
 import com.territoryconqueror.core.net.ErrorCode
 import com.territoryconqueror.core.net.Protocol
@@ -109,7 +108,7 @@ class OnlineRepository(private val scope: CoroutineScope) {
 
     fun updateSettings(settings: RoomSettings) = send(ClientMessage.UpdateSettings(settings))
     fun startMatch() = send(ClientMessage.StartMatch)
-    fun sendInput(direction: Direction?) = send(ClientMessage.Input(direction))
+    fun sendInput(heading: Float) = send(ClientMessage.Input(heading))
 
     fun clearError() = _state.update { it.copy(error = null) }
     fun clearNotice() = _state.update { it.copy(notice = null) }

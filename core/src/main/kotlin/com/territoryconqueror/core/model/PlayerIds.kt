@@ -3,12 +3,16 @@ package com.territoryconqueror.core.model
 /**
  * Identifiers shared by the grid and the players.
  *
- * Cell ownership stores a player id (0 until [MAX]) or [NEUTRAL].
- * Trail cells store a player id or [NONE].
+ * Cell ownership stores a player id (0 until [MAX]), [NEUTRAL] or [OUTSIDE].
  */
 object PlayerIds {
     const val NEUTRAL = -1
+
+    /** "No player", e.g. for "eliminated by". */
     const val NONE = -1
+
+    /** Not part of the round page: nobody can own or enter it. */
+    const val OUTSIDE = -2
 
     /** In solo matches the local human is always player 0. */
     const val HUMAN = 0

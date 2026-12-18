@@ -1,21 +1,25 @@
 package com.territoryconqueror.game.render
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
-import android.graphics.RectF
+import android.graphics.Typeface
 import com.territoryconqueror.core.engine.World
-import com.territoryconqueror.core.layout.BoardLayout
+import com.territoryconqueror.core.layout.ArenaCamera
 import com.territoryconqueror.core.model.Grid
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchPhase
+import com.territoryconqueror.core.model.Player
+import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.core.model.Trail
 import com.territoryconqueror.theme.GameTheme
 import com.territoryconqueror.theme.GameThemes
-import kotlin.math.abs
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -23,12 +27,12 @@ import kotlin.math.sin
  *
  * Runs on the game thread between simulation steps, so it always sees a consistent snapshot.
  *
- * Performance strategy (no per-frame allocations):
- * - Territory is a tiny bitmap with one pixel per cell, scaled up with nearest-neighbour filtering.
- *   Pixels are rewritten only when the grid changes or a capture animation is running.
- * - The rounded-tile grid look comes from a static mask bitmap (opaque gaps, anti-aliased rounded
- *   holes) that is built once per surface size and drawn over the colour bitmap.
- * - Trails, heads and effects are a handful of vector draws with pre-allocated Paint/Path objects.
+ * Layers, bottom to top: the round page with everyone's land ([LandPainter]), trails, effects, heads
+ * with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
+ * the match, and while watching, it shows the whole page.
+ *
+ * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
+ * land changes hands.
  *
  * Colours come from [palette], which [applyTheme] replaces when a match starts. The renderer never
  * reads Compose state, so the theme stays fixed for the whole match.
@@ -38,320 +42,328 @@ class GameRenderer(private val density: Float) {
     /** Colour tables of the current theme. Only touched on the game thread. */
     private var palette = PlayerPalette(GameThemes.Default)
 
-    private var surfaceWidth = 0
-    private var surfaceHeight = 0
-
-    private var layout: BoardLayout? = null
-    private var cellBitmap: Bitmap? = null
-    private var cellPixels = IntArray(0)
-    private var maskBitmap: Bitmap? = null
+    private val camera = ArenaCamera()
+    private val land = LandPainter()
 
     private var renderedGrid: Grid? = null
-    private var renderedVersion = -1
-    private var animating = false
+    private var lastNow = 0f
 
-    private val boardDst = Rect()
-    private val plateRect = RectF()
-
-    private val pixelPaint = Paint().apply {
-        isFilterBitmap = false
-        isAntiAlias = false
-        isDither = false
-    }
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.boardPlate }
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val trailPath = Path()
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = palette.boardOutline
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
-    private val trailGlowPaint = strokePaint()
-    private val trailPaint = strokePaint()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val trailPath = Path()
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
 
-    /**
-     * Switches to [theme]'s colours. Called on the game thread when a match starts, never during
-     * one. Rebuilding the colour tables and the tile mask allocates, which is fine here but would
-     * not be inside [render].
-     */
+    // "+3.2%" floating up from the local player after a capture.
+    private var seenCapturedCells = 0
+    private var gainText = ""
+    private var gainStart = Float.NEGATIVE_INFINITY
+
+    /** Switches to [theme]'s colours. Called on the game thread when a match starts, never during one. */
     fun applyTheme(theme: GameTheme) {
-        if (theme == palette.theme) return
-        palette = PlayerPalette(theme)
-        platePaint.color = palette.boardPlate
-        outlinePaint.color = palette.boardOutline
-        layout = null // the tile mask is painted in the plate colour: rebuild it on the next frame
+        if (theme != palette.theme) palette = PlayerPalette(theme)
     }
 
     /** Called on the game thread whenever the surface size changes. */
-    fun onSurfaceSize(width: Int, height: Int) {
-        if (width == surfaceWidth && height == surfaceHeight) return
-        surfaceWidth = width
-        surfaceHeight = height
-        layout = null
-    }
+    fun onSurfaceSize(width: Int, height: Int) = camera.setView(width.toFloat(), height.toFloat())
 
     /**
      * @param alpha interpolation between the previous and current player positions (0..1).
      * @param now fractional tick for animations.
-     * @param localPlayerId the player this phone controls (head ring, trail danger pulse).
+     * @param localPlayerId the player this phone controls: the camera follows them.
+     * @param names display names by player id, shown above the rivals.
      */
-    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
         canvas.drawColor(palette.screen)
-        val l = ensureLayout(world) ?: return
-        drawBoard(canvas, world, l, now)
-        drawTrails(canvas, world, l, alpha, now, localPlayerId)
-        drawEffects(canvas, world, l, alpha, now)
-        drawHeads(canvas, world, l, alpha, now, localPlayerId)
+        if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
+        if (world.grid !== renderedGrid) {
+            renderedGrid = world.grid
+            camera.reset()
+            lastNow = now
+            seenCapturedCells = world.players.getOrNull(localPlayerId)?.capturedCells ?: 0
+            gainStart = Float.NEGATIVE_INFINITY
+        }
+        val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
+        lastNow = now
+
+        moveCamera(world, alpha, dt, localPlayerId)
+        land.update(world, now)
+
+        canvas.save()
+        canvas.translate(camera.viewWidth / 2, camera.viewHeight / 2)
+        canvas.scale(camera.scale, camera.scale)
+        canvas.translate(-camera.x, -camera.y)
+        land.draw(canvas, palette, now)
+        drawTrails(canvas, world, alpha, now, localPlayerId)
+        drawEffects(canvas, world, alpha, now)
+        drawHeads(canvas, world, alpha, now, localPlayerId)
+        canvas.restore()
+
+        drawLabels(canvas, world, alpha, now, localPlayerId, names)
+        if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Layout & caches
+    // Camera
     // ---------------------------------------------------------------------------------------------
 
-    private fun ensureLayout(world: World): BoardLayout? {
-        if (surfaceWidth <= 0 || surfaceHeight <= 0) return null
-        val grid = world.grid
-        val current = layout
-        if (current != null && current.columns == grid.width && current.rows == grid.height) {
-            if (renderedGrid !== grid) {
-                renderedGrid = grid
-                renderedVersion = -1
-            }
-            return current
-        }
-
-        val l = BoardLayout.compute(surfaceWidth, surfaceHeight, density, grid.width, grid.height)
-        layout = l
-        boardDst.set(l.left, l.top, l.right, l.bottom)
-
-        val existing = cellBitmap
-        if (existing == null || existing.width != grid.width || existing.height != grid.height) {
-            existing?.recycle()
-            cellBitmap = Bitmap.createBitmap(grid.width, grid.height, Bitmap.Config.ARGB_8888)
-            cellPixels = IntArray(grid.cellCount)
-        }
-        maskBitmap?.recycle()
-        maskBitmap = buildTileMask(l)
-
-        renderedGrid = grid
-        renderedVersion = -1
-        return l
-    }
-
-    /** Board-sized overlay: opaque plate colour with a rounded transparent "window" per cell. */
-    private fun buildTileMask(l: BoardLayout): Bitmap {
-        val bitmap = Bitmap.createBitmap(l.boardWidth, l.boardHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(palette.boardPlate)
-        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        }
-        val cs = l.cellSize.toFloat()
-        val inset = max(0.75f, cs * 0.08f)
-        val radius = cs * 0.26f
-        for (row in 0 until l.rows) {
-            val y = row * cs
-            for (col in 0 until l.columns) {
-                val x = col * cs
-                canvas.drawRoundRect(x + inset, y + inset, x + cs - inset, y + cs - inset, radius, radius, clear)
-            }
-        }
-        return bitmap
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Board
-    // ---------------------------------------------------------------------------------------------
-
-    private fun drawBoard(canvas: Canvas, world: World, l: BoardLayout, now: Float) {
-        val cs = l.cellSize.toFloat()
-        val pad = cs * 0.6f
-        val corner = cs * 0.9f
-        plateRect.set(l.left - pad, l.top - pad, l.right + pad, l.bottom + pad)
-        canvas.drawRoundRect(plateRect, corner, corner, platePaint)
-        outlinePaint.strokeWidth = max(1f, density)
-        canvas.drawRoundRect(plateRect, corner, corner, outlinePaint)
-
-        updateCellPixels(world, now)
-        cellBitmap?.let { canvas.drawBitmap(it, null, boardDst, pixelPaint) }
-        maskBitmap?.let { canvas.drawBitmap(it, l.left.toFloat(), l.top.toFloat(), null) }
-    }
-
-    private fun updateCellPixels(world: World, now: Float) {
-        val grid = world.grid
-        val bitmap = cellBitmap ?: return
-        if (grid.version == renderedVersion && !animating) return
-        renderedVersion = grid.version
-
-        val owner = grid.owner
-        val trail = grid.trail
-        val previous = grid.previousOwner
-        val changeTick = grid.changeTick
-        var stillAnimating = false
-        for (i in 0 until grid.cellCount) {
-            val elapsed = now - changeTick[i]
-            var color = if (elapsed < CAPTURE_ANIM_TICKS) {
-                stillAnimating = true
-                animatedColor(previous[i], owner[i], elapsed)
-            } else {
-                palette.territoryColor(owner[i])
-            }
-            val trailOwner = trail[i]
-            if (trailOwner >= 0) color = ColorMath.lerp(color, palette.player[trailOwner], TRAIL_TINT)
-            cellPixels[i] = color
-        }
-        animating = stillAnimating
-        bitmap.setPixels(cellPixels, 0, grid.width, 0, 0, grid.width, grid.height)
-    }
-
-    /** Captured cells flash bright then settle. Released cells simply fade back to neutral. */
-    private fun animatedColor(previousOwner: Int, owner: Int, elapsed: Float): Int {
-        val from = palette.territoryColor(previousOwner)
-        if (elapsed < 0f) return from // the ripple has not reached this cell yet
-        val t = elapsed / CAPTURE_ANIM_TICKS
-        if (owner < 0) return ColorMath.lerp(from, palette.neutralTile, t)
-        return if (t < FLASH_PEAK) {
-            ColorMath.lerp(from, palette.flash[owner], t / FLASH_PEAK)
-        } else {
-            ColorMath.lerp(palette.flash[owner], palette.territory[owner], (t - FLASH_PEAK) / (1f - FLASH_PEAK))
+    /** True while the camera should stay with the local player rather than show the whole page. */
+    private fun following(world: World, localPlayerId: Int): Boolean {
+        val me = world.players.getOrNull(localPlayerId) ?: return false
+        return me.alive && when (world.phase) {
+            // A look at the whole page first, then swoop down to the player.
+            MatchPhase.COUNTDOWN -> world.countdownTicksLeft < SWOOP_SECONDS * world.config.ticksPerSecond
+            MatchPhase.PLAYING -> true
+            MatchPhase.FINISHED -> false
         }
     }
+
+    private fun moveCamera(world: World, alpha: Float, dt: Float, localPlayerId: Int) {
+        if (!following(world, localPlayerId)) {
+            camera.moveTowards(world.grid.center, world.grid.center, ArenaCamera.overviewCells(world.grid.size), dt, quickness = 2.5f)
+            return
+        }
+        val me = world.players[localPlayerId]
+        val h = headingOf(me, alpha)
+        camera.moveTowards(
+            // A little ahead of the player, to see what is coming.
+            targetX = headX(me, alpha) + cos(h) * LOOK_AHEAD,
+            targetY = headY(me, alpha) + sin(h) * LOOK_AHEAD,
+            cellsAcross = ArenaCamera.followCells(world.grid.ownedPercent(localPlayerId)),
+            dt = dt,
+            quickness = if (world.phase == MatchPhase.COUNTDOWN) 3f else 5f,
+        )
+    }
+
+    private fun headX(p: Player, alpha: Float) = if (p.alive) p.prevX + (p.x - p.prevX) * alpha else p.x
+    private fun headY(p: Player, alpha: Float) = if (p.alive) p.prevY + (p.y - p.prevY) * alpha else p.y
+    private fun headingOf(p: Player, alpha: Float) = p.prevHeading + Heading.delta(p.prevHeading, p.heading) * alpha
 
     // ---------------------------------------------------------------------------------------------
     // Trails
     // ---------------------------------------------------------------------------------------------
 
-    private fun drawTrails(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float, localPlayerId: Int) {
-        val grid = world.grid
-        val cs = l.cellSize.toFloat()
+    private fun drawTrails(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         val danger = trailDanger(world, localPlayerId)
         for (p in world.players) {
-            if (!p.alive || p.trailLength == 0) continue
-
-            trailPath.rewind()
-            val first = p.trail[0]
-            val firstX = l.centerX(grid.xOf(first).toFloat())
-            val firstY = l.centerY(grid.yOf(first).toFloat())
-            if (p.trailAnchor >= 0) {
-                // Start at the territory edge, halfway between the home cell and the first trail cell.
-                val ax = (grid.xOf(p.trailAnchor) + grid.xOf(first)) * 0.5f
-                val ay = (grid.yOf(p.trailAnchor) + grid.yOf(first)) * 0.5f
-                trailPath.moveTo(l.centerX(ax), l.centerY(ay))
-                trailPath.lineTo(firstX, firstY)
-            } else {
-                trailPath.moveTo(firstX, firstY)
-            }
-            for (k in 1 until p.trailLength) {
-                val c = p.trail[k]
-                trailPath.lineTo(l.centerX(grid.xOf(c).toFloat()), l.centerY(grid.yOf(c).toFloat()))
-            }
-            trailPath.lineTo(l.centerX(lerp(p.prevRenderX, p.renderX, alpha)), l.centerY(lerp(p.prevRenderY, p.renderY, alpha)))
+            if (!p.alive || !p.hasTrail) continue
+            buildTrailPath(p.trail, headX(p, alpha), headY(p, alpha))
 
             val baseGlow = palette.theme.board.trailGlowAlpha
-            var glowAlpha = baseGlow
+            var glow = baseGlow
             if (p.id == localPlayerId && danger > 0f) {
                 // Exposed and threatened: the glow pulses as a warning.
-                glowAlpha = (baseGlow + danger * (90 + 60 * sin(now * 0.45f))).toInt()
+                glow = (baseGlow + danger * (110 + 70 * sin(now * 0.45f))).toInt()
             }
-            trailGlowPaint.color = ColorMath.withAlpha(palette.player[p.id], glowAlpha)
-            trailGlowPaint.strokeWidth = cs * 0.95f
-            canvas.drawPath(trailPath, trailGlowPaint)
-
+            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], glow)
+            trailPaint.strokeWidth = TRAIL_WIDTH * 1.55f
+            canvas.drawPath(trailPath, trailPaint)
+            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], 215)
+            trailPaint.strokeWidth = TRAIL_WIDTH
+            canvas.drawPath(trailPath, trailPaint)
             trailPaint.color = palette.trailCore[p.id]
-            trailPaint.strokeWidth = max(1.5f, cs * 0.34f)
+            trailPaint.strokeWidth = TRAIL_WIDTH * 0.36f
             canvas.drawPath(trailPath, trailPaint)
         }
+    }
+
+    /** One smooth curve through the trail's points, ending at the player. */
+    private fun buildTrailPath(trail: Trail, headX: Float, headY: Float) {
+        trailPath.rewind()
+        val start = min(2, trail.size - 1) // its round end then just touches the border of home
+        trailPath.moveTo(trail.x(start), trail.y(start))
+        var k = start + 2
+        while (k + 2 < trail.size) {
+            trailPath.quadTo(trail.x(k), trail.y(k), (trail.x(k) + trail.x(k + 2)) / 2, (trail.y(k) + trail.y(k + 2)) / 2)
+            k += 2
+        }
+        val last = trail.size - 1
+        trailPath.quadTo(trail.x(last), trail.y(last), headX, headY)
     }
 
     /** 0 = safe, 1 = an enemy is touching distance from the local player's trail. */
     private fun trailDanger(world: World, localPlayerId: Int): Float {
         val me = world.players.getOrNull(localPlayerId) ?: return 0f
-        if (!me.alive || me.trailLength == 0) return 0f
-        val grid = world.grid
-        var best = Int.MAX_VALUE
+        if (!me.alive || !me.hasTrail) return 0f
+        var best = DANGER_RANGE
         for (e in world.players) {
-            if (e.id == localPlayerId || !e.alive) continue
-            for (k in 0 until me.trailLength) {
-                val c = me.trail[k]
-                val d = abs(e.x - grid.xOf(c)) + abs(e.y - grid.yOf(c))
-                if (d < best) best = d
-            }
+            if (e.id == localPlayerId || !e.alive || !me.trail.mayBeNear(e.x, e.y, DANGER_RANGE)) continue
+            for (k in 0 until me.trail.size) best = min(best, hypot(e.x - me.trail.x(k), e.y - me.trail.y(k)))
         }
-        return if (best >= DANGER_RANGE) 0f else 1f - best.toFloat() / DANGER_RANGE
+        return 1f - best / DANGER_RANGE
     }
 
     // ---------------------------------------------------------------------------------------------
     // Heads & effects
     // ---------------------------------------------------------------------------------------------
 
-    private fun drawHeads(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float, localPlayerId: Int) {
-        val cs = l.cellSize.toFloat()
+    private fun drawHeads(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         for (p in world.players) {
             if (!p.alive) continue
-            val hx = l.centerX(lerp(p.prevRenderX, p.renderX, alpha))
-            val hy = l.centerY(lerp(p.prevRenderY, p.renderY, alpha))
-            val color = palette.player[p.id]
-
-            fillPaint.color = ColorMath.withAlpha(color, 48)
-            canvas.drawCircle(hx, hy, cs * 1.05f, fillPaint)
-            fillPaint.color = color
-            canvas.drawCircle(hx, hy, cs * 0.58f, fillPaint)
-            // A small "eye" looking where the player is heading.
-            fillPaint.color = PlayerPalette.WHITE
-            canvas.drawCircle(hx + p.direction.dx * cs * 0.16f, hy + p.direction.dy * cs * 0.16f, cs * 0.2f, fillPaint)
-
-            if (p.id == localPlayerId) {
-                ringPaint.strokeWidth = max(1f, cs * 0.09f)
-                if (world.phase == MatchPhase.COUNTDOWN) {
-                    // "This is you": a beacon pulse while the countdown runs.
-                    val pulse = (now % 45f) / 45f
-                    ringPaint.color = ColorMath.withAlpha(color, ((1f - pulse) * 220).toInt())
-                    canvas.drawCircle(hx, hy, cs * (0.9f + pulse * 2.4f), ringPaint)
-                }
-                ringPaint.color = ColorMath.withAlpha(palette.marker, 150)
-                canvas.drawCircle(hx, hy, cs * 0.86f, ringPaint)
+            val x = headX(p, alpha)
+            val y = headY(p, alpha)
+            if (p.id == localPlayerId && world.phase == MatchPhase.COUNTDOWN) {
+                // "This is you": a beacon pulse while the countdown runs.
+                val pulse = (now % 45f) / 45f
+                ringPaint.strokeWidth = 0.8f
+                ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - pulse) * 220).toInt())
+                canvas.drawCircle(x, y, HEAD_RADIUS * (1.1f + pulse * 2.4f), ringPaint)
             }
+            drawHead(canvas, p.id, x, y, headingOf(p, alpha))
         }
     }
 
-    private fun drawEffects(canvas: Canvas, world: World, l: BoardLayout, alpha: Float, now: Float) {
-        val cs = l.cellSize.toFloat()
+    private fun drawHead(canvas: Canvas, id: Int, x: Float, y: Float, heading: Float) {
+        fillPaint.color = ColorMath.withAlpha(BLACK, 46)
+        canvas.drawOval(x - HEAD_RADIUS, y + HEAD_RADIUS * 0.3f, x + HEAD_RADIUS, y + HEAD_RADIUS * 1.35f, fillPaint)
+        fillPaint.color = palette.edge[id]
+        canvas.drawCircle(x, y + 0.5f, HEAD_RADIUS, fillPaint)
+        fillPaint.color = palette.player[id]
+        canvas.drawCircle(x, y, HEAD_RADIUS, fillPaint)
+        // Two eyes, looking where the player is going.
+        val lookX = cos(heading) * HEAD_RADIUS * 0.3f
+        val lookY = sin(heading) * HEAD_RADIUS * 0.3f
+        for (side in -1..1 step 2) {
+            val ex = x + side * HEAD_RADIUS * 0.38f + lookX * 0.7f
+            val ey = y - HEAD_RADIUS * 0.1f + lookY * 0.7f
+            fillPaint.color = PlayerPalette.WHITE
+            canvas.drawCircle(ex, ey, HEAD_RADIUS * 0.3f, fillPaint)
+            fillPaint.color = PUPIL
+            canvas.drawCircle(ex + lookX * 0.4f, ey + lookY * 0.4f, HEAD_RADIUS * 0.16f, fillPaint)
+        }
+    }
+
+    private fun drawEffects(canvas: Canvas, world: World, alpha: Float, now: Float) {
         for (p in world.players) {
-            // Elimination burst: an expanding, fading ring where the player fell.
             val sinceElimination = now - p.eliminatedAtTick
             if (!p.alive && sinceElimination >= 0f && sinceElimination < BURST_TICKS) {
-                val t = sinceElimination / BURST_TICKS
-                ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 255).toInt())
-                ringPaint.strokeWidth = cs * 0.4f * (1f - t) + 1f
-                canvas.drawCircle(l.centerX(p.renderX), l.centerY(p.renderY), cs * (0.6f + t * 3.4f), ringPaint)
+                drawBurst(canvas, p, sinceElimination / BURST_TICKS)
             }
-            // Broken trail: a quick ring on the head.
+            // Broken trail: a quick ring around the head.
             val sinceBreak = now - p.lastTrailBreakTick
             if (p.alive && sinceBreak >= 0f && sinceBreak < BREAK_TICKS) {
                 val t = sinceBreak / BREAK_TICKS
                 ringPaint.color = ColorMath.withAlpha(palette.marker, ((1f - t) * 210).toInt())
-                ringPaint.strokeWidth = cs * 0.25f * (1f - t) + 1f
-                val hx = l.centerX(lerp(p.prevRenderX, p.renderX, alpha))
-                val hy = l.centerY(lerp(p.prevRenderY, p.renderY, alpha))
-                canvas.drawCircle(hx, hy, cs * (0.7f + t * 1.8f), ringPaint)
+                ringPaint.strokeWidth = 1.2f * (1f - t) + 0.1f
+                canvas.drawCircle(headX(p, alpha), headY(p, alpha), HEAD_RADIUS * (1.1f + t * 1.6f), ringPaint)
             }
         }
     }
 
-    private fun strokePaint() = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+    /** An eliminated player bursts into scraps of paper. */
+    private fun drawBurst(canvas: Canvas, p: Player, t: Float) {
+        ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 200).toInt())
+        ringPaint.strokeWidth = 1.6f * (1f - t) + 0.1f
+        canvas.drawCircle(p.x, p.y, HEAD_RADIUS * (1f + t * 3.2f), ringPaint)
+        val slowing = 1f - (1f - t) * (1f - t)
+        for (i in 0 until SCRAPS) {
+            val angle = (i * 2 * PI / SCRAPS + i % 3 * 0.35).toFloat()
+            val reach = HEAD_RADIUS * (2.2f + (i * 7 % 5) * 0.75f) * slowing
+            val size = (0.8f + (i * 5 % 4) * 0.28f) * (1f - t * 0.6f)
+            fillPaint.color = ColorMath.withAlpha(if (i % 3 == 0) palette.trailCore[p.id] else palette.player[p.id], ((1f - t * t) * 255).toInt())
+            canvas.save()
+            canvas.translate(p.x + cos(angle) * reach, p.y + sin(angle) * reach)
+            canvas.rotate(i * 40f + t * 300f * if (i % 2 == 0) 1 else -1)
+            canvas.drawRect(-size, -size * 0.6f, size, size * 0.6f, fillPaint)
+            canvas.restore()
+        }
     }
 
-    private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+    // ---------------------------------------------------------------------------------------------
+    // Text and mini-map (in screen pixels, so they stay crisp)
+    // ---------------------------------------------------------------------------------------------
 
-    private companion object {
-        const val CAPTURE_ANIM_TICKS = 26f
-        const val FLASH_PEAK = 0.3f
-        const val TRAIL_TINT = 0.3f
-        const val BURST_TICKS = 40f
-        const val BREAK_TICKS = 24f
-        const val DANGER_RANGE = 7
+    private fun drawLabels(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
+        val above = HEAD_RADIUS * camera.scale + 9f * density
+        for (p in world.players) {
+            if (!p.alive || p.id == localPlayerId) continue
+            val name = names.getOrNull(p.id) ?: continue
+            drawText(canvas, name, camera.screenX(headX(p, alpha)), camera.screenY(headY(p, alpha)) - above, 12f * density, palette.ink[p.id], 255)
+        }
+
+        val me = world.players.getOrNull(localPlayerId) ?: return
+        if (me.capturedCells != seenCapturedCells) {
+            val percent = world.grid.percentOf(me.capturedCells - seenCapturedCells)
+            seenCapturedCells = me.capturedCells
+            if (percent >= MIN_GAIN_SHOWN) {
+                gainText = String.format(Locale.US, "+%.1f%%", percent)
+                gainStart = now
+            }
+        }
+        val t = (now - gainStart) / GAIN_TICKS
+        if (me.alive && t in 0f..1f) {
+            val y = camera.screenY(headY(me, alpha)) - above - t * 34f * density
+            drawText(canvas, gainText, camera.screenX(headX(me, alpha)), y, 20f * density, palette.ink[localPlayerId], ((1f - t * t) * 255).toInt())
+        }
+    }
+
+    /** Text with an outline in the page's colour, readable on top of anything. */
+    private fun drawText(canvas: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, alpha: Int) {
+        textPaint.textSize = size
+        textPaint.style = Paint.Style.STROKE
+        textPaint.strokeJoin = Paint.Join.ROUND
+        textPaint.strokeWidth = size * 0.28f
+        textPaint.color = ColorMath.withAlpha(palette.neutralTile, alpha * 9 / 10)
+        canvas.drawText(text, x, y, textPaint)
+        textPaint.style = Paint.Style.FILL
+        textPaint.color = ColorMath.withAlpha(color, alpha)
+        canvas.drawText(text, x, y, textPaint)
+    }
+
+    /** The whole page in the bottom right corner, with a dot for everyone. */
+    private fun drawMiniMap(canvas: Canvas, world: World, alpha: Float, localPlayerId: Int) {
+        val radius = MINI_MAP_RADIUS_DP * density
+        val cx = camera.viewWidth - radius - MINI_MAP_MARGIN_X_DP * density
+        val cy = camera.viewHeight - radius - MINI_MAP_MARGIN_Y_DP * density
+        val scale = radius / world.grid.radius
+        fillPaint.color = ColorMath.withAlpha(BLACK, 40)
+        canvas.drawCircle(cx, cy + 2f * density, radius + 3f * density, fillPaint)
+        fillPaint.color = palette.boardOutline
+        canvas.drawCircle(cx, cy, radius + 2.5f * density, fillPaint)
+
+        canvas.save()
+        canvas.translate(cx - radius, cy - radius)
+        canvas.scale(scale, scale)
+        land.drawMini(canvas, palette)
+        canvas.restore()
+
+        for (p in world.players) {
+            if (!p.alive) continue
+            val x = cx - radius + headX(p, alpha) * scale
+            val y = cy - radius + headY(p, alpha) * scale
+            val mine = p.id == localPlayerId
+            fillPaint.color = if (mine) palette.marker else PlayerPalette.WHITE
+            canvas.drawCircle(x, y, (if (mine) 4.4f else 3.4f) * density, fillPaint)
+            fillPaint.color = if (mine) PlayerPalette.WHITE else palette.edge[p.id]
+            canvas.drawCircle(x, y, 2.3f * density, fillPaint)
+        }
+    }
+
+    companion object {
+        /** Size of a player's head, in board cells. */
+        const val HEAD_RADIUS = 3.4f
+
+        private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
+        private const val LOOK_AHEAD = 7f
+        private const val SWOOP_SECONDS = 2f
+        private const val BURST_TICKS = 46f
+        private const val SCRAPS = 18
+        private const val BREAK_TICKS = 26f
+        private const val DANGER_RANGE = 24f
+        private const val GAIN_TICKS = 70f
+        private const val MIN_GAIN_SHOWN = 0.2f
+        private const val BLACK = 0xFF000000.toInt()
+        private const val PUPIL = 0xFF1B1730.toInt()
+
+        private const val MINI_MAP_RADIUS_DP = 42f
+        private const val MINI_MAP_MARGIN_X_DP = 30f
+        private const val MINI_MAP_MARGIN_Y_DP = 24f
     }
 }

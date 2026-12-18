@@ -4,11 +4,12 @@ import com.territoryconqueror.core.ai.AiController
 import com.territoryconqueror.core.ai.AiProfile
 import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.model.Difficulty
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.core.model.MatchRules
+import com.territoryconqueror.testutil.points
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -32,8 +33,8 @@ class ProtocolTest {
         roundTrip(ClientMessage.LeaveRoom)
         roundTrip(ClientMessage.UpdateSettings(settings))
         roundTrip(ClientMessage.StartMatch)
-        for (d in Direction.entries) roundTrip(ClientMessage.Input(d))
-        roundTrip(ClientMessage.Input(null))
+        for (step in 0 until 240) roundTrip(ClientMessage.Input(Protocol.headingOf(step)))
+        roundTrip(ClientMessage.Input(Heading.NONE))
         roundTrip(ClientMessage.Ping(-123456789))
     }
 
@@ -54,6 +55,16 @@ class ProtocolTest {
             rules = MatchRules.ROOM, captureEnemyTerritory = true, difficulty = Difficulty.EASY,
         )
         roundTrip(ServerMessage.MatchStart(config, listOf("Ana", "Bo", "Ember", "Saffron"), yourPlayerId = 1))
+    }
+
+    @Test
+    fun `headings keep their direction within a degree`() {
+        var h = -3.14f
+        while (h < 3.14f) {
+            val back = (Protocol.decodeClient(Protocol.encode(ClientMessage.Input(h))) as ClientMessage.Input).heading
+            assertEquals(0f, Heading.delta(h, back), 0.0175f)
+            h += 0.013f
+        }
     }
 
     @Test
@@ -105,14 +116,14 @@ class ProtocolTest {
     @Test
     fun `remote input latches a flick that ends between ticks`() {
         val input = RemoteInput()
-        input.onInput(Direction.UP)
-        input.onInput(null)
-        assertEquals(Direction.UP, input.currentDirection())
-        assertNull(input.currentDirection())
+        input.onInput(Heading.UP)
+        input.onInput(Heading.NONE)
+        assertEquals(Heading.UP, input.currentHeading(), 0f)
+        assertTrue(input.currentHeading().isNaN())
 
-        input.onInput(Direction.LEFT)
-        assertEquals(Direction.LEFT, input.currentDirection())
-        assertEquals(Direction.LEFT, input.currentDirection()) // still held
+        input.onInput(1f)
+        assertEquals(1f, input.currentHeading(), 0f)
+        assertEquals(1f, input.currentHeading(), 0f) // still held
     }
 
     /** Runs a full 4-bot match on a "server" world and mirrors it through encoded snapshots. */
@@ -191,25 +202,16 @@ class ProtocolTest {
         assertEquals(t, server.phase, mirror.phase)
         assertEquals(t, server.remainingTicks, mirror.remainingTicks)
         assertArrayEquals("$t owners", server.grid.owner, mirror.grid.owner)
-        assertArrayEquals("$t trails", server.grid.trail, mirror.grid.trail)
         for (id in server.players.indices) {
             assertEquals("$t owned $id", server.grid.ownedCount(id), mirror.grid.ownedCount(id))
             val s = server.players[id]
             val m = mirror.players[id]
-            assertEquals("$t x $id", s.x, m.x)
-            assertEquals("$t y $id", s.y, m.y)
-            assertEquals("$t dir $id", s.direction, m.direction)
+            assertEquals("$t x $id", s.x, m.x, 0.01f)
+            assertEquals("$t y $id", s.y, m.y, 0.01f)
+            assertEquals("$t heading $id", 0f, Heading.delta(s.heading, m.heading), 0.001f)
             assertEquals("$t alive $id", s.alive, m.alive)
-            assertEquals("$t progress $id", s.progress, m.progress, 1e-4f)
-            assertEquals("$t trail $id", s.trail.copyOf(s.trailLength).toList(), m.trail.copyOf(m.trailLength).toList())
-            assertEquals("$t anchor $id", s.trailAnchor, m.trailAnchor)
+            assertEquals("$t trail $id", s.trail.points(), m.trail.points())
             assertEquals("$t eliminated $id", s.eliminatedAtTick, m.eliminatedAtTick)
-        }
-        // Cells still animating must animate the same way.
-        for (i in 0 until server.grid.cellCount) {
-            if (server.grid.changeTick[i] > server.tick - 60 && server.grid.owner[i] >= 0) {
-                assertEquals("$t changeTick $i", server.grid.changeTick[i], mirror.grid.changeTick[i])
-            }
         }
     }
 }

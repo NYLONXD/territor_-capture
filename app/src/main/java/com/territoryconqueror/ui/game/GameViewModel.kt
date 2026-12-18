@@ -9,8 +9,10 @@ import com.territoryconqueror.AppContainer
 import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.core.model.MatchResult
+import com.territoryconqueror.core.net.Protocol
 import com.territoryconqueror.data.CoinRewards
 import com.territoryconqueror.data.CoinReward
 import com.territoryconqueror.data.PlayerStats
@@ -24,6 +26,8 @@ import com.territoryconqueror.game.WorldDriver
 import com.territoryconqueror.online.NetworkMatch
 import com.territoryconqueror.theme.GameTheme
 import com.territoryconqueror.theme.GameThemes
+import android.os.SystemClock
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,7 +85,9 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         private set
 
     private var density = 1f
-    private var lastSentDirection: Direction? = null
+    private var lastSentStep = Protocol.headingStep(Heading.NONE)
+    private var lastSentAt = 0L
+    private var pendingSend: Job? = null
 
     /**
      * The theme the current match is drawn in, read from the settings when it starts. Volatile
@@ -115,7 +121,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     fun startOnline(density: Float, match: NetworkMatch) {
         val session = prepare(density, online = true)
         currentOnlineMatch = match
-        lastSentDirection = null
+        lastSentStep = Protocol.headingStep(Heading.NONE)
         session.startOnline(match, matchTheme, onDesync = online::resync)
     }
 
@@ -140,7 +146,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val session = _session.value ?: return
         if (_overlay.value != GameOverlay.None || _hud.value.phase == MatchPhase.FINISHED) return
         input.clear()
-        sendInputIfOnline()
+        sendInput()
         session.setPaused(true) // ignored online: the room keeps playing
         _overlay.value = GameOverlay.Paused
     }
@@ -159,31 +165,50 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     fun endSession() {
         matchToken++
         input.clear()
-        sendInputIfOnline()
+        sendInput()
+        pendingSend?.cancel()
         currentOnlineMatch = null
         _session.value?.release()
         _session.value = null
         _overlay.value = GameOverlay.None
     }
 
-    fun onJoystick(direction: Direction?) {
-        input.setStick(direction)
-        sendInputIfOnline()
+    /** The joystick points at [heading] now ([Heading.NONE] when let go). */
+    fun onJoystick(heading: Float) {
+        input.setStick(heading)
+        sendInputSoon()
     }
 
     fun onKey(direction: Direction, pressed: Boolean) {
         if (pressed) input.pressKey(direction) else input.releaseKey(direction)
-        sendInputIfOnline()
+        sendInputSoon()
     }
 
-    /** Online: the server steers us, so tell it whenever the held direction changes. */
-    private fun sendInputIfOnline() {
-        if (!_isOnline.value) return
-        val direction = input.currentDirection()
-        if (direction != lastSentDirection) {
-            lastSentDirection = direction
-            online.sendInput(direction)
+    /**
+     * Online, the server steers us, so it must know where the joystick points. A thumb moves it
+     * all the time: send at most every [SEND_INTERVAL_MS], always ending with the latest heading.
+     */
+    private fun sendInputSoon() {
+        if (!_isOnline.value || pendingSend?.isActive == true) return
+        val wait = lastSentAt + SEND_INTERVAL_MS - SystemClock.uptimeMillis()
+        if (wait <= 0) {
+            sendInput()
+        } else {
+            pendingSend = viewModelScope.launch {
+                delay(wait)
+                sendInput()
+            }
         }
+    }
+
+    private fun sendInput() {
+        if (!_isOnline.value) return
+        val heading = input.currentHeading()
+        val step = Protocol.headingStep(heading)
+        if (step == lastSentStep) return
+        lastSentStep = step
+        lastSentAt = SystemClock.uptimeMillis()
+        online.sendInput(heading)
     }
 
     // --- GameLoop.Listener (game thread) -----------------------------------------------------
@@ -222,7 +247,8 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     }
 
     companion object {
-        private const val GAME_OVER_DELAY_MS = 1200L
+        private const val GAME_OVER_DELAY_MS = 1700L // the camera pulls back and the last animations play
+        private const val SEND_INTERVAL_MS = 33L
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { GameViewModel(container) }

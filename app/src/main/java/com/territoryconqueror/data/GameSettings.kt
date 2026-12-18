@@ -12,7 +12,7 @@ data class GameSettings(
     val effectsVolume: Float = 0.8f,
     val matchDurationSeconds: Int = 180,
     /** Solo rule: closing a loop also takes rival territory. */
-    val captureEnemyTerritory: Boolean = false,
+    val captureEnemyTerritory: Boolean = true,
     /** Name shown to others in online rooms (empty until the player picks one). */
     val playerName: String = "",
     /** Online server address as typed by the player (empty = the build's default server). */

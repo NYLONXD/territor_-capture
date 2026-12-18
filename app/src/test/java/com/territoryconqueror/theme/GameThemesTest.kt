@@ -19,7 +19,6 @@ class GameThemesTest {
      */
     private object Original {
         const val SCREEN = 0xFF070A12.toInt()
-        const val BOARD_PLATE = 0xFF0B101B.toInt()
         const val BOARD_OUTLINE = 0xFF1C2538.toInt()
         const val NEUTRAL_TILE = 0xFF141B29.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()
@@ -45,7 +44,6 @@ class GameThemesTest {
     fun `Midnight board colours are exactly the original ones`() {
         val palette = PlayerPalette(GameThemes.Midnight)
         assertEquals(Original.SCREEN, palette.screen)
-        assertEquals(Original.BOARD_PLATE, palette.boardPlate)
         assertEquals(Original.BOARD_OUTLINE, palette.boardOutline)
         assertEquals(Original.NEUTRAL_TILE, palette.neutralTile)
         assertArrayEquals(Original.PLAYER, palette.player)
@@ -53,10 +51,6 @@ class GameThemesTest {
         assertArrayEquals(Original.FLASH, palette.flash)
         assertArrayEquals(Original.TRAIL_CORE, palette.trailCore)
         assertEquals(Original.TRAIL_GLOW_ALPHA, GameThemes.Midnight.board.trailGlowAlpha)
-        for (id in 0 until PlayerIds.MAX) {
-            assertEquals(Original.TERRITORY[id], palette.territoryColor(id))
-        }
-        assertEquals(Original.NEUTRAL_TILE, palette.territoryColor(PlayerIds.NEUTRAL))
     }
 
     @Test

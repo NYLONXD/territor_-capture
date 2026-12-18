@@ -2,25 +2,26 @@ package com.territoryconqueror.core.net
 
 import com.territoryconqueror.core.engine.Steering
 import com.territoryconqueror.core.engine.World
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.core.model.Trail
+import kotlin.math.PI
+import kotlin.math.roundToInt
 
 /** One player's state inside a [SnapshotFrame]. */
 class PlayerFrame(
-    val x: Int,
-    val y: Int,
-    val direction: Direction,
-    val progress: Float,
-    val isMoving: Boolean,
+    val x: Float,
+    val y: Float,
+    val heading: Float,
     val alive: Boolean,
-    val trailAnchor: Int,
-    /** Keep this many cells of the trail the client already has, then append [trailAppend]. */
+    /** Keep this many points of the trail the client already has, then append the new ones. */
     val trailKeep: Int,
-    val trailAppend: IntArray,
+    val trailX: FloatArray,
+    val trailY: FloatArray,
     val capturedCells: Int,
     val peakCells: Int,
     val eliminations: Int,
@@ -31,8 +32,16 @@ class PlayerFrame(
 )
 
 /**
- * A decoded snapshot. A delta frame lists only the cells whose owner changed since the previous
- * snapshot; a [full] frame lists every owned cell and replaces the client's board.
+ * Land that changed hands, as runs of neighbouring cells with the same new owner. A capture of
+ * thousands of cells is only a few runs per row.
+ */
+class CellRuns(val start: IntArray, val length: IntArray, val owner: IntArray) {
+    val count: Int get() = start.size
+}
+
+/**
+ * A decoded snapshot. A delta frame lists only the land whose owner changed since the previous
+ * snapshot; a [full] frame lists all owned land and replaces the client's page.
  */
 class SnapshotFrame(
     val full: Boolean,
@@ -43,10 +52,7 @@ class SnapshotFrame(
     val playingTicks: Int,
     val finishedAtTick: Int,
     val players: List<PlayerFrame>,
-    val cellCount: Int,
-    val cellIndex: IntArray,
-    val cellOwner: IntArray,
-    val cellChangeTick: IntArray,
+    val land: CellRuns,
     val events: List<GameEvent>,
     /** Present in full frames once the match is over (delta frames carry it as an event). */
     val result: MatchResult?,
@@ -55,18 +61,20 @@ class SnapshotFrame(
 /**
  * Server side: turns the authoritative [World] into snapshot messages.
  *
- * It remembers what it last sent (cell owners and trails), so a delta carries only changes. Every
+ * It remembers what it last sent (owners and trails), so a delta carries only changes. Every
  * client in a room receives the same delta bytes. A client that joins late or fell behind gets
  * one [encodeFull] and then continues with the shared deltas.
  */
 class SnapshotEncoder(private val world: World) {
     private val grid = world.grid
-    private val sentOwner = IntArray(grid.cellCount) { PlayerIds.NEUTRAL } // a fresh client board
-    private val sentTrail = Array(world.players.size) { IntArray(grid.cellCount) }
-    private val sentTrailLength = IntArray(world.players.size)
+    private val sentOwner = world.grid.owner.copyOf().also { owner -> // a fresh client page
+        for (i in owner.indices) if (owner[i] != PlayerIds.OUTSIDE) owner[i] = PlayerIds.NEUTRAL
+    }
+    private val sentTrail = Array(world.players.size) { Trail() }
     private val events = ArrayList<GameEvent>()
     private val writer = ByteWriter(4096)
-    private val changed = IntArray(grid.cellCount)
+    private val runStart = IntArray(grid.cellCount)
+    private val runLength = IntArray(grid.cellCount)
 
     /** Queue events produced by the world since the last snapshot. */
     fun addEvents(newEvents: List<GameEvent>) {
@@ -75,28 +83,19 @@ class SnapshotEncoder(private val world: World) {
 
     /** The next delta, shared by every synced client. Advances the baseline. */
     fun encodeDelta(): ByteArray {
-        var changes = 0
-        val owner = grid.owner
-        for (i in 0 until grid.cellCount) {
-            if (owner[i] != sentOwner[i]) {
-                changed[changes++] = i
-                sentOwner[i] = owner[i]
-            }
-        }
         val w = writer
         w.reset()
         writeHeader(w, full = false, hasResult = false)
         for (p in world.players) {
             val previous = sentTrail[p.id]
-            val previousLength = sentTrailLength[p.id]
-            var keep = 0
-            val max = minOf(previousLength, p.trailLength)
-            while (keep < max && previous[keep] == p.trail[keep]) keep++
+            val keep = commonPoints(previous, p.trail)
             writePlayer(w, p.id, keep)
-            p.trail.copyInto(previous, 0, 0, p.trailLength)
-            sentTrailLength[p.id] = p.trailLength
+            previous.truncate(keep)
+            for (k in keep until p.trail.size) previous.add(p.trail.x(k), p.trail.y(k))
         }
-        writeCells(w, changed, changes)
+        val owner = grid.owner
+        writeRuns(w) { owner[it] != sentOwner[it] }
+        owner.copyInto(sentOwner)
         w.varInt(events.size)
         for (e in events) Protocol.writeEvent(w, e)
         events.clear()
@@ -108,17 +107,23 @@ class SnapshotEncoder(private val world: World) {
      * [encodeDelta] in the same tick, so it matches the baseline the next delta builds on.
      */
     fun encodeFull(): ByteArray {
-        var count = 0
-        val owner = grid.owner
-        for (i in 0 until grid.cellCount) if (owner[i] != PlayerIds.NEUTRAL) changed[count++] = i
-        val w = ByteWriter(1024 + count * 4)
+        val w = ByteWriter(4096)
         val result = world.result
         writeHeader(w, full = true, hasResult = result != null)
         for (p in world.players) writePlayer(w, p.id, keep = 0)
-        writeCells(w, changed, count)
+        val owner = grid.owner
+        writeRuns(w) { owner[it] >= 0 }
         w.varInt(0) // events are not replayed
         if (result != null) Protocol.writeResult(w, result)
         return w.toByteArray()
+    }
+
+    /** How many points at the start of both trails are the same. */
+    private fun commonPoints(a: Trail, b: Trail): Int {
+        val max = minOf(a.size, b.size)
+        var k = 0
+        while (k < max && a.x(k) == b.x(k) && a.y(k) == b.y(k)) k++
+        return k
     }
 
     private fun writeHeader(w: ByteWriter, full: Boolean, hasResult: Boolean) {
@@ -136,14 +141,16 @@ class SnapshotEncoder(private val world: World) {
     private fun writePlayer(w: ByteWriter, id: Int, keep: Int) {
         val p = world.players[id]
         val tick = world.tick
-        w.byte(p.x)
-        w.byte(p.y)
-        w.byte(p.direction.ordinal or (if (p.isMoving) 4 else 0) or (if (p.alive) 8 else 0))
-        w.u16((p.progress.coerceIn(0f, 1f) * 65535f).toInt())
-        w.varInt(p.trailAnchor + 1)
+        w.position(p.x)
+        w.position(p.y)
+        w.u16((p.heading / (2 * PI) * 65536).roundToInt().mod(65536))
+        w.bool(p.alive)
         w.varInt(keep)
-        w.varInt(p.trailLength - keep)
-        for (k in keep until p.trailLength) w.u16(p.trail[k])
+        w.varInt(p.trail.size - keep)
+        for (k in keep until p.trail.size) {
+            w.position(p.trail.x(k))
+            w.position(p.trail.y(k))
+        }
         w.varInt(p.capturedCells)
         w.varInt(p.peakCells)
         w.varInt(p.eliminations)
@@ -153,17 +160,34 @@ class SnapshotEncoder(private val world: World) {
         w.zigZag(p.lastTrailBreakTick - tick)
     }
 
-    private fun writeCells(w: ByteWriter, cells: IntArray, count: Int) {
-        val tick = world.tick
-        w.varInt(count)
-        for (k in 0 until count) {
-            val i = cells[k]
-            w.u16(i)
-            w.byte(grid.owner[i])
-            w.zigZag(grid.changeTick[i] - tick)
+    /** Writes the owners of all cells that are [included], as runs: gap, length, owner. */
+    private inline fun writeRuns(w: ByteWriter, included: (Int) -> Boolean) {
+        val owner = grid.owner
+        var runs = 0
+        var i = 0
+        while (i < grid.cellCount) {
+            if (!included(i)) {
+                i++
+                continue
+            }
+            val start = i
+            while (i < grid.cellCount && owner[i] == owner[start] && included(i)) i++
+            runStart[runs] = start
+            runLength[runs++] = i - start
+        }
+        w.varInt(runs)
+        var end = 0
+        for (k in 0 until runs) {
+            w.varInt(runStart[k] - end)
+            w.varInt(runLength[k])
+            w.byte(owner[runStart[k]])
+            end = runStart[k] + runLength[k]
         }
     }
 }
+
+private fun ByteWriter.position(value: Float) = u16((value * Trail.PRECISION).roundToInt().coerceIn(0, 0xFFFF))
+private fun ByteReader.position(): Float = u16() / Trail.PRECISION
 
 internal object SnapshotCodec {
     fun decode(r: ByteReader): SnapshotFrame {
@@ -180,23 +204,26 @@ internal object SnapshotCodec {
         val playerCount = r.uByte()
         if (playerCount !in 2..PlayerIds.MAX) throw ProtocolException("Bad player count")
         val players = List(playerCount) {
-            val x = r.uByte()
-            val y = r.uByte()
-            val bits = r.uByte()
-            if (bits and 0xF0 != 0) throw ProtocolException("Bad player flags")
-            val progress = r.u16() / 65535f
-            val anchor = r.varInt() - 1
+            val x = r.position()
+            val y = r.position()
+            val heading = Heading.normalize((r.u16() * 2 * PI / 65536).toFloat())
+            val alive = r.bool()
             val keep = r.varInt()
-            val append = IntArray(r.count(MAX_CELLS)) { r.u16() }
+            val points = r.count(MAX_TRAIL_POINTS)
+            if (points * 4 > r.remaining) throw ProtocolException("Message truncated")
+            val trailX = FloatArray(points)
+            val trailY = FloatArray(points)
+            for (k in 0 until points) {
+                trailX[k] = r.position()
+                trailY[k] = r.position()
+            }
             PlayerFrame(
                 x = x, y = y,
-                direction = Direction.entries[bits and 3],
-                progress = progress,
-                isMoving = bits and 4 != 0,
-                alive = bits and 8 != 0,
-                trailAnchor = anchor,
+                heading = heading,
+                alive = alive,
                 trailKeep = keep,
-                trailAppend = append,
+                trailX = trailX,
+                trailY = trailY,
                 capturedCells = r.varInt(),
                 peakCells = r.varInt(),
                 eliminations = r.varInt(),
@@ -206,27 +233,34 @@ internal object SnapshotCodec {
                 lastTrailBreakTick = r.zigZag() + tick,
             )
         }
-        val cellCount = r.count(MAX_CELLS)
-        val index = IntArray(cellCount)
-        val owner = IntArray(cellCount)
-        val changeTick = IntArray(cellCount)
-        for (k in 0 until cellCount) {
-            index[k] = r.u16()
-            owner[k] = r.byte()
-            if (owner[k] < PlayerIds.NEUTRAL || owner[k] >= playerCount) throw ProtocolException("Bad owner")
-            changeTick[k] = r.zigZag() + tick
-        }
+        val land = readRuns(r, playerCount)
         val eventCount = r.count(MAX_EVENTS)
         val events = List(eventCount) { Protocol.readEvent(r, playerCount) }
         val result = if (hasResult) Protocol.readResult(r, playerCount) else null
         r.requireEnd()
-        return SnapshotFrame(
-            full, tick, phase, countdown, remaining, playing, finishedAt, players,
-            cellCount, index, owner, changeTick, events, result,
-        )
+        return SnapshotFrame(full, tick, phase, countdown, remaining, playing, finishedAt, players, land, events, result)
+    }
+
+    private fun readRuns(r: ByteReader, playerCount: Int): CellRuns {
+        val runs = r.count(MAX_CELLS)
+        if (runs * 3 > r.remaining) throw ProtocolException("Message truncated") // at least 3 bytes each
+        val start = IntArray(runs)
+        val length = IntArray(runs)
+        val owner = IntArray(runs)
+        var end = 0
+        for (k in 0 until runs) {
+            start[k] = end + r.count(MAX_CELLS)
+            length[k] = r.count(MAX_CELLS)
+            owner[k] = r.byte()
+            end = start[k] + length[k]
+            if (end > MAX_CELLS) throw ProtocolException("Land off the page")
+            if (owner[k] < PlayerIds.NEUTRAL || owner[k] >= playerCount) throw ProtocolException("Bad owner")
+        }
+        return CellRuns(start, length, owner)
     }
 
     private const val MAX_CELLS = 255 * 255
+    private const val MAX_TRAIL_POINTS = 20_000
     private const val MAX_EVENTS = 4096
 }
 
@@ -256,24 +290,17 @@ class SnapshotApplier(val config: GameConfig) {
 
         previousTick = if (snap) frame.tick else world.tick
 
-        // 1. Players (positions; interpolation runs from the previous snapshot to this one).
+        // 1. Players (drawing interpolates from the previous snapshot to this one).
         for ((id, f) in frame.players.withIndex()) {
             val p = world.players[id]
-            if (snap) {
-                p.prevRenderX = f.x + f.direction.dx * f.progress
-                p.prevRenderY = f.y + f.direction.dy * f.progress
-            } else {
-                p.prevRenderX = p.renderX
-                p.prevRenderY = p.renderY
-            }
-            if (f.x >= grid.width || f.y >= grid.height) throw ProtocolException("Player off the board")
+            if (f.x > grid.size || f.y > grid.size) throw ProtocolException("Player off the page")
+            p.prevX = if (snap) f.x else p.x
+            p.prevY = if (snap) f.y else p.y
+            p.prevHeading = if (snap) f.heading else p.heading
             p.x = f.x
             p.y = f.y
-            p.direction = f.direction
-            p.progress = f.progress
-            p.isMoving = f.isMoving
+            p.heading = f.heading
             p.alive = f.alive
-            p.trailAnchor = f.trailAnchor
             p.capturedCells = f.capturedCells
             p.peakCells = f.peakCells
             p.eliminations = f.eliminations
@@ -281,40 +308,22 @@ class SnapshotApplier(val config: GameConfig) {
             p.eliminatedAtTick = f.eliminatedAtTick
             p.cellsAtElimination = f.cellsAtElimination
             p.lastTrailBreakTick = f.lastTrailBreakTick
+
+            if (frame.full) p.trail.clear()
+            if (f.trailKeep > p.trail.size) throw ProtocolException("Trail out of sync")
+            p.trail.truncate(f.trailKeep)
+            for (k in f.trailX.indices) p.trail.add(f.trailX[k], f.trailY[k])
         }
 
-        // 2. Board.
-        if (frame.full) {
-            grid.clear()
-            for (p in world.players) p.trailLength = 0
-        }
-        for (k in 0 until frame.cellCount) {
-            val i = frame.cellIndex[k]
-            if (i >= grid.cellCount) throw ProtocolException("Cell off the board")
-            grid.setOwner(i, frame.cellOwner[k], frame.cellChangeTick[k])
+        // 2. Land.
+        if (frame.full) grid.clear()
+        val land = frame.land
+        for (k in 0 until land.count) {
+            if (land.start[k] + land.length[k] > grid.cellCount) throw ProtocolException("Land off the page")
+            for (i in land.start[k] until land.start[k] + land.length[k]) grid.setOwner(i, land.owner[k])
         }
 
-        // 3. Trails: remove everyone's dropped cells first, then append (a cell can change hands).
-        for ((id, f) in frame.players.withIndex()) {
-            val p = world.players[id]
-            if (f.trailKeep > p.trailLength) throw ProtocolException("Trail out of sync")
-            for (k in f.trailKeep until p.trailLength) {
-                val c = p.trail[k]
-                if (grid.trail[c] == id) grid.setTrail(c, PlayerIds.NONE)
-            }
-            p.trailLength = f.trailKeep
-        }
-        for ((id, f) in frame.players.withIndex()) {
-            val p = world.players[id]
-            if (p.trailLength + f.trailAppend.size > p.trail.size) throw ProtocolException("Trail too long")
-            for (c in f.trailAppend) {
-                if (c >= grid.cellCount) throw ProtocolException("Trail off the board")
-                p.trail[p.trailLength++] = c
-                grid.setTrail(c, id)
-            }
-        }
-
-        // 4. Match state.
+        // 3. Match state.
         world.tick = frame.tick
         world.phase = frame.phase
         world.countdownTicksLeft = frame.countdownTicksLeft
@@ -330,6 +339,6 @@ class SnapshotApplier(val config: GameConfig) {
     }
 
     private companion object {
-        val NO_STEERING = Steering { _, _ -> null }
+        val NO_STEERING = Steering { _, _ -> Heading.NONE }
     }
 }

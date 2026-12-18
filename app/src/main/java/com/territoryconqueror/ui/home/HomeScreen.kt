@@ -102,8 +102,8 @@ fun HomeScreen(
                 PrimaryButton("Play", onPlay, Modifier.fillMaxWidth(), glyph = Glyph.PLAY)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Classic Conquest  ·  ${difficultyLabel(settings.difficulty)}  ·  ${settings.matchDurationSeconds / 60} min" +
-                        if (settings.captureEnemyTerritory) "  ·  Enemy capture" else "",
+                    "${difficultyLabel(settings.difficulty)}  ·  ${settings.matchDurationSeconds / 60} min" +
+                        if (settings.captureEnemyTerritory) "" else "  ·  Peaceful",
                     style = TcType.Small,
                     color = TcColors.TextMuted,
                     modifier = Modifier.align(Alignment.CenterHorizontally),

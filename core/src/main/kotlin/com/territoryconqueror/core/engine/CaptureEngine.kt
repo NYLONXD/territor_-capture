@@ -2,25 +2,31 @@ package com.territoryconqueror.core.engine
 
 import com.territoryconqueror.core.model.Grid
 import com.territoryconqueror.core.model.PlayerIds
+import com.territoryconqueror.core.model.Trail
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 /**
- * Territory capture using breadth-first flood fill.
+ * Turns a finished loop into territory.
  *
- * When a player closes a trail (re-enters their own territory):
- * 1. Every trail cell becomes the player's territory.
- * 2. The player's territory now acts as a barrier. Every connected region (4-neighbourhood) of
- *    the remaining cells is flood-filled. The board edge bounds regions too.
- * 3. Which regions are enclosed depends on the rule:
- *    - **Classic** ([captureEnemyTerritory] = false): a region that contains any opponent-owned
- *      cell is preserved; a region without opponent territory is captured.
- *    - **Capture enemy territory**: the single largest region is the open board and is preserved
- *      (ties: every region of that size); every other region is captured, rival land included.
- *      Rivals left without territory are eliminated by the World.
- * 4. Opponents whose exposed trail lies inside a captured region are reported in
- *    [Result.swallowedTrail] so the World can eliminate them.
+ * When a player closes a trail (comes back into their own territory):
+ * 1. The line itself becomes the player's territory, [LINE_RADIUS] cells to either side.
+ * 2. The line has now cut the page into regions, which are flood-filled. The edge of the page
+ *    bounds regions too.
+ * 3. The single largest region is the open page and stays as it is (ties: every region of that
+ *    size). Every other region was enclosed and is captured.
  *
- * The cost is O(cells) per capture. All buffers are allocated once, and visited flags use a stamp counter
- * so they never need clearing. The engine is deterministic because it scans regions in index order.
+ * What happens to rival land depends on the rule:
+ * - **Capture enemy territory** ([captureEnemyTerritory] = true): it is taken like any other land,
+ *   under the line and inside the loop. Rivals left without territory are eliminated by the World.
+ * - **Peaceful** (false): it stays theirs. The line only claims neutral ground, and only neutral
+ *   pockets that the line itself closed off are captured.
+ *
+ * The cost is O(cells) per capture. All buffers are allocated once, and visited flags use a stamp
+ * counter so they never need clearing. The engine is deterministic: it scans in index order.
  */
 class CaptureEngine(
     private val grid: Grid,
@@ -28,8 +34,9 @@ class CaptureEngine(
 ) {
 
     /** Reused result object: read it immediately after [closeTrail], do not keep it. */
-    class Result {
-        var trailCellsConverted = 0
+    inner class Result {
+        /** Cells gained under the line itself. */
+        var lineCells = 0
             internal set
         var enclosedCells = 0
             internal set
@@ -40,146 +47,151 @@ class CaptureEngine(
             internal set
         var regionsPreserved = 0
             internal set
-        val swallowedTrail = BooleanArray(PlayerIds.MAX)
 
-        val cellsGained: Int get() = trailCellsConverted + enclosedCells
+        val cellsGained: Int get() = lineCells + enclosedCells
+
+        /** True if this capture enclosed the spot at (x, y). */
+        fun encloses(x: Float, y: Float): Boolean {
+            if (x < 0f || y < 0f || x >= grid.size || y >= grid.size) return false
+            return enclosedStamp[grid.index(x.toInt(), y.toInt())] == captureNumber
+        }
 
         internal fun reset() {
-            trailCellsConverted = 0
+            lineCells = 0
             enclosedCells = 0
             stolenCells = 0
             regionsCaptured = 0
             regionsPreserved = 0
-            swallowedTrail.fill(false)
         }
     }
 
     private val result = Result()
+    private val enclosedStamp = IntArray(grid.cellCount)
+    private var captureNumber = 0
     private val visitStamp = IntArray(grid.cellCount)
     private var stamp = 0
     private val queue = IntArray(grid.cellCount)
-    private var regionHasOpponent = false
 
-    // Capture-enemy mode: regions are measured first, then all but the largest are captured.
-    private val regionStart = if (captureEnemyTerritory) IntArray(grid.cellCount) else IntArray(0)
-    private val regionSize = if (captureEnemyTerritory) IntArray(grid.cellCount) else IntArray(0)
+    // Regions are measured first, then all but the largest are captured.
+    private val regionStart = IntArray(grid.cellCount)
+    private val regionSize = IntArray(grid.cellCount)
 
-    /**
-     * Converts the trail and captures enclosed regions for [playerId].
-     * @param originCell the cell where the loop was closed (only used for the ripple animation).
-     * @param tick current simulation tick (animation timing).
-     */
-    fun closeTrail(playerId: Int, trail: IntArray, trailLength: Int, originCell: Int, tick: Int): Result {
+    /** The cells gained under the current line. */
+    private val line = IntArray(grid.cellCount)
+
+    /** Gives [playerId] the line [trail] and everything it encloses together with their territory. */
+    fun closeTrail(playerId: Int, trail: Trail): Result {
         result.reset()
-        val originX = grid.xOf(originCell)
-        val originY = grid.yOf(originCell)
-
-        // 1. The completed trail becomes permanent territory (visible immediately).
-        for (k in 0 until trailLength) {
-            val cell = trail[k]
-            if (grid.trail[cell] == playerId) grid.setTrail(cell, PlayerIds.NONE)
-            if (grid.owner[cell] != playerId) {
-                grid.setOwner(cell, playerId, tick)
-                result.trailCellsConverted++
-            }
+        captureNumber++
+        for (k in 1 until trail.size) {
+            stampLine(playerId, trail.x(k - 1), trail.y(k - 1), trail.x(k), trail.y(k))
         }
+        if (trail.size == 1) stampLine(playerId, trail.x(0), trail.y(0), trail.x(0), trail.y(0))
 
-        // 2-3. Flood-fill every region not owned by the player and capture the enclosed ones.
-        if (captureEnemyTerritory) {
-            captureAllButLargest(playerId, tick, originX, originY)
-        } else {
-            captureRegionsWithoutOpponents(playerId, tick, originX, originY)
-        }
+        captureAllButLargest(playerId)
         return result
     }
 
-    private fun captureRegionsWithoutOpponents(playerId: Int, tick: Int, originX: Int, originY: Int) {
-        nextStamp()
-        val owner = grid.owner
-        for (start in 0 until grid.cellCount) {
-            if (owner[start] == playerId || visitStamp[start] == stamp) continue
-            val size = floodRegion(start, playerId)
-            if (regionHasOpponent) {
-                result.regionsPreserved++
-            } else {
-                captureRegion(size, playerId, tick, originX, originY)
-                result.regionsCaptured++
+    /** Gives [playerId] every cell whose centre is within the line's radius of the segment a-b. */
+    private fun stampLine(playerId: Int, ax: Float, ay: Float, bx: Float, by: Float) {
+        // A line along the rim also takes the sliver between it and the edge of the page.
+        val nearRim = hypot(bx - grid.center, by - grid.center) > grid.radius - RIM_ZONE
+        val r = if (nearRim) RIM_RADIUS else LINE_RADIUS
+        val x0 = max(0, floor(min(ax, bx) - r).toInt())
+        val x1 = min(grid.size - 1, ceil(max(ax, bx) + r).toInt())
+        val y0 = max(0, floor(min(ay, by) - r).toInt())
+        val y1 = min(grid.size - 1, ceil(max(ay, by) + r).toInt())
+        for (y in y0..y1) {
+            for (x in x0..x1) {
+                val cell = grid.index(x, y)
+                if (isBarrier(cell, playerId)) continue
+                if (Geometry.distanceSquaredToSegment(x + 0.5f, y + 0.5f, ax, ay, bx, by) > r * r) continue
+                grid.setOwner(cell, playerId)
+                line[result.lineCells++] = cell
             }
         }
     }
 
-    private fun captureAllButLargest(playerId: Int, tick: Int, originX: Int, originY: Int) {
-        // Pass 1: measure every region.
+    private fun captureAllButLargest(playerId: Int) {
+        // Pass 1: measure every region the line may have cut off.
         nextStamp()
-        val owner = grid.owner
         var regions = 0
         var largest = 0
-        for (start in 0 until grid.cellCount) {
-            if (owner[start] == playerId || visitStamp[start] == stamp) continue
+        fun measure(start: Int) {
+            if (isBarrier(start, playerId) || visitStamp[start] == stamp) return
             val size = floodRegion(start, playerId)
             regionStart[regions] = start
             regionSize[regions] = size
             regions++
             if (size > largest) largest = size
         }
+        if (captureEnemyTerritory) {
+            for (start in 0 until grid.cellCount) measure(start)
+        } else {
+            // Neutral pockets between rivals exist all the time: only the ones along the line count.
+            for (k in 0 until result.lineCells) {
+                val cell = line[k]
+                val x = grid.xOf(cell)
+                val y = grid.yOf(cell)
+                if (x > 0) measure(cell - 1)
+                if (x < grid.size - 1) measure(cell + 1)
+                if (y > 0) measure(cell - grid.size)
+                if (y < grid.size - 1) measure(cell + grid.size)
+            }
+        }
 
-        // Pass 2: capture all but the largest. Regions are separated by the player's own cells, so
-        // capturing one never changes the shape of another, and re-flooding from its start
-        // collects exactly the same cells.
+        // Pass 2: capture all but the largest. Regions never touch each other, so capturing one
+        // never changes the shape of another, and re-flooding from its start collects exactly the
+        // same cells.
         nextStamp()
         for (r in 0 until regions) {
             if (regionSize[r] == largest) {
                 result.regionsPreserved++
                 continue
             }
-            val size = floodRegion(regionStart[r], playerId)
-            captureRegion(size, playerId, tick, originX, originY)
+            captureRegion(floodRegion(regionStart[r], playerId), playerId)
             result.regionsCaptured++
         }
     }
 
-    /** BFS from [start] over cells not owned by [playerId]. Region cells end up in queue[0 until size]. */
+    /** Land that cannot be captured and that separates regions. */
+    private fun isBarrier(cell: Int, playerId: Int): Boolean {
+        val owner = grid.owner[cell]
+        return owner == playerId || owner == PlayerIds.OUTSIDE || (owner != PlayerIds.NEUTRAL && !captureEnemyTerritory)
+    }
+
+    /** BFS from [start] over everything that is not a barrier. Region cells end up in queue[0 until size]. */
     private fun floodRegion(start: Int, playerId: Int): Int {
-        val width = grid.width
-        val height = grid.height
-        val owner = grid.owner
+        val size = grid.size
         var head = 0
         var tail = 0
-        var hasOpponent = false
-
         queue[tail++] = start
         visitStamp[start] = stamp
         while (head < tail) {
             val cell = queue[head++]
-            val cellOwner = owner[cell]
-            if (cellOwner != PlayerIds.NEUTRAL && cellOwner != playerId) hasOpponent = true
-            val x = cell % width
-            val y = cell / width
+            val x = cell % size
+            val y = cell / size
             if (x > 0) tail = visit(cell - 1, playerId, tail)
-            if (x < width - 1) tail = visit(cell + 1, playerId, tail)
-            if (y > 0) tail = visit(cell - width, playerId, tail)
-            if (y < height - 1) tail = visit(cell + width, playerId, tail)
+            if (x < size - 1) tail = visit(cell + 1, playerId, tail)
+            if (y > 0) tail = visit(cell - size, playerId, tail)
+            if (y < size - 1) tail = visit(cell + size, playerId, tail)
         }
-        regionHasOpponent = hasOpponent
         return tail
     }
 
     private fun visit(cell: Int, playerId: Int, tail: Int): Int {
-        if (grid.owner[cell] == playerId || visitStamp[cell] == stamp) return tail
+        if (visitStamp[cell] == stamp || isBarrier(cell, playerId)) return tail
         visitStamp[cell] = stamp
         queue[tail] = cell
         return tail + 1
     }
 
-    private fun captureRegion(size: Int, playerId: Int, tick: Int, originX: Int, originY: Int) {
+    private fun captureRegion(size: Int, playerId: Int) {
         for (k in 0 until size) {
             val cell = queue[k]
-            val trailOwner = grid.trail[cell]
-            if (trailOwner != PlayerIds.NONE && trailOwner != playerId) {
-                result.swallowedTrail[trailOwner] = true
-            }
             if (grid.owner[cell] != PlayerIds.NEUTRAL) result.stolenCells++
-            grid.setOwner(cell, playerId, Reveal.tickFor(tick, cell, originX, originY, grid.width))
+            grid.setOwner(cell, playerId)
+            enclosedStamp[cell] = captureNumber
             result.enclosedCells++
         }
     }
@@ -190,5 +202,14 @@ class CaptureEngine(
             stamp = 0
         }
         stamp++
+    }
+
+    companion object {
+        /** Half the width of the land a finished line leaves behind. */
+        const val LINE_RADIUS = 1.6f
+
+        /** Within this distance of the edge of the page, lines reach all the way to the edge. */
+        private const val RIM_ZONE = 4f
+        private const val RIM_RADIUS = 3.2f
     }
 }

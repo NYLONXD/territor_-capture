@@ -1,6 +1,6 @@
 # Territory Conqueror: Architecture
 
-A landscape territory-capture arcade game for Android on a fixed 60×60 grid. Solo, you play
+A landscape territory-capture arcade game for Android on a round page. Solo, you play
 against two rule-based AI opponents, fully offline. Online, up to four players share a room on a
 small authoritative server that runs the same engine.
 
@@ -48,8 +48,8 @@ Key decisions:
 | **Compose only for UI chrome** (HUD, joystick, menus) | Modern typography and transitions. The HUD is throttled to about 10 updates/s through a `StateFlow`. |
 | **One immutable `GameTheme`** holds every colour | Compose reads it from `LocalGameTheme`; the renderer is handed its own copy when a match starts, so a theme change never reaches a running match and the renderer never reads Compose state. |
 | **Coins and purchases change only inside `dataStore.edit`** | Each change reads and writes the profile in one step, one at a time, so a double tap on "Buy" can't spend the same coins twice. The rules (prices, rewards, levels) are pure functions with plain unit tests. |
-| **`Steering` interface** for both the human and the AI | The AI only *chooses a direction*. Movement, collisions and capture rules are shared and enforced in one place. |
-| **Primitive `IntArray` grid** | 3,600 cells, no per-cell objects. Breadth-first search (BFS) uses pre-allocated queues, so nothing is allocated per tick. |
+| **`Steering` interface** for both the human and the AI | The AI only *chooses a heading*. Movement, collisions and capture rules are shared and enforced in one place. |
+| **Free movement over a fine ownership grid** | Players move with fractional positions in any direction. Who owns what is kept on a 200×200 `IntArray` underneath, which makes captures simple, exact and cheap. Nobody sees those cells: `TerritoryOutline` draws smooth curves around them. |
 
 ---
 
@@ -57,13 +57,15 @@ Key decisions:
 
 ```
 core/src/main/kotlin/com/territoryconqueror/core/   PURE KOTLIN: engine + protocol (unit-tested)
-├── model/                       Grid, Player, Direction, GameConfig, GameEvent, MatchResult, PlayerIds
+├── model/                       Grid, Player, Trail, Heading, Direction (keys), GameConfig,
+│                                GameEvent, MatchResult, PlayerIds
 ├── engine/                      World (tick pipeline), CaptureEngine (BFS), Steering,
-│                                HumanSteering, MatchFactory, Reveal (animation timing)
+│                                HumanSteering, MatchFactory, Geometry
 ├── ai/                          AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK),
-│                                AiProfile (Easy/Medium), DistanceField (BFS maps)
-├── input/                       DirectionInput, JoystickMath (normalise, dead zone, hysteresis)
-├── layout/                      BoardLayout (shared by renderer + HUD)
+│                                AiProfile (Easy/Medium), HomeField (the way home)
+├── geometry/                    TerritoryOutline (ownership → smooth curves)
+├── input/                       HeadingInput, JoystickMath (dead zone)
+├── layout/                      ArenaCamera (follows the player)
 └── net/                         Protocol, Wire (ByteWriter/ByteReader), Snapshot (encoder,
                                  frame, applier), RemoteInput, SeatSteering
 
@@ -84,10 +86,11 @@ app/src/main/java/com/territoryconqueror/
 │   ├── NetworkDriver.kt         Shows the server's world from snapshots (online)
 │   ├── GameSession.kt           Owns loop + renderer; starts solo or online matches
 │   ├── GameSurfaceView.kt       SurfaceView that hands its Surface to the loop
-│   ├── InputState.kt            Thread-safe joystick/keyboard direction
+│   ├── InputState.kt            Thread-safe joystick/keyboard heading
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
-│   └── render/                  GameRenderer, PlayerPalette, ColorMath
+│   └── render/                  GameRenderer (camera, trails, heads, mini-map),
+│                                LandPainter (page + land), PlayerPalette, ColorMath
 │
 ├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
 │                                NetworkMatch, ServerAddress
@@ -117,25 +120,19 @@ core/src/test, server/src/test, app/src/test   JVM unit and integration tests
 ## 3. Game-state design
 
 ### Grid (`core/model/Grid.kt`)
-Parallel primitive arrays indexed by `index = y * width + x`:
+The page is a circle 200 cells across. `owner: IntArray` (`index = y * size + x`) holds a player id,
+`-1` for neutral ground, or `-2` for the corners beyond the circle, which nobody can own or enter.
 
-| Array | Meaning |
-| --- | --- |
-| `owner: IntArray` | `-1` neutral, `0` human, `1` AI one, `2` AI two |
-| `trail: IntArray` | `-1` none, otherwise the id of the player whose exposed trail covers the cell |
-| `previousOwner: IntArray` | Owner before the last change (animation only) |
-| `changeTick: IntArray` | Tick at which the last ownership change becomes visible (drives the capture ripple) |
-
-`Grid` keeps per-player owned-cell counts up to date in `setOwner`, so territory percentages cost O(1).
-A `version` counter tells the renderer when cached pixels are stale.
+`Grid` keeps per-player owned-cell counts up to date in `setOwner`, so territory percentages cost
+O(1); 100% means every cell inside the circle. A `version` counter tells the renderer when land
+changed hands.
 
 ### Player (`core/model/Player.kt`)
-* Position: `x, y` is the logical cell (the last cell centre reached). `direction` and `progress`
-  (how far towards the next cell, between 0 and 1) give the continuous position:
-  `renderX = x + dx * progress`.
-* `prevRenderX/Y` is the position at the start of the tick, used for render interpolation.
-* Trail: `trail: IntArray` (ordered cell indices) + `trailLength`, plus `trailAnchor`
-  (the home cell it left from, so the glowing line starts at the territory edge).
+* Position: `x, y` in cells, with fractions, and `heading` in radians (0 = right, clockwise).
+  Players never stand still. `prevX/prevY/prevHeading` are the values at the start of the tick,
+  used for render interpolation.
+* `trail: Trail`: the line drawn since leaving home, a point every cell. Points are stored in steps
+  of 1/256 cell, the network's precision, so a phone's copy is exactly the server's.
 * Match statistics: captured cells, peak cells, eliminations, eliminated by or at.
 
 ### World (`core/engine/World.kt`)
@@ -145,7 +142,7 @@ A `version` counter tells the renderer when cached pixels are stale.
 * `result: MatchResult` once finished.
 
 ### UI state
-* `HudState`: phase, countdown, seconds remaining, a per-player percentage, cells, and whether they are still alive.
+* `HudState`: phase, countdown, seconds remaining, a per-player percentage, and whether they are still alive.
 * `GameOverlay`: `None | Paused | GameOver(result, stats, reward)`.
 * `GameSettings`, `PlayerStats` and `PlayerProfile` are persisted with DataStore and exposed as `StateFlow`.
 
@@ -156,77 +153,76 @@ A `version` counter tells the renderer when cached pixels are stale.
 ### 4.1 Tick pipeline (deterministic, players processed in id order)
 ```
 step():
-  1. Steering + movement: each living player asks its Steering for a direction,
-     turns if legal, then advances `speed / 60` cells. Crossing progress ≥ 1 enters
-     the next cell. Speed < 1 cell per tick is enforced, so no cell is ever skipped
-     (each entry is processed, which works as a swept collision check).
+  1. Steering + movement: each living player asks its Steering for a heading, turns
+     towards it (at most 9 rad/s) and moves `speed / 60` cells.
   2. Collisions, resolved simultaneously against the trails as they were BEFORE this tick:
-       entered a cell holding an opponent's trail → that opponent is eliminated
-       entered a cell holding your own trail        → capture attempt invalidated
-                                                      (or elimination, by rule)
-       two players entered the same cell this tick  → whoever is not standing in their
-                                                      own territory is eliminated
+       within 2 cells of an opponent's trail  → that opponent is eliminated
+       crossed your own trail                 → capture attempt invalidated
+                                                (or elimination, by rule)
+       two players within 4 cells             → whoever is not standing in their
+                                                own territory is eliminated
      All eliminations are applied together, so mutual trail cuts eliminate both players.
+     A step is always shorter than a cell, so nobody can jump over a trail.
   3. Trails + captures for survivors:
        in own territory with a trail → close the trail (CaptureEngine)
-       outside own territory         → append the cell to the trail
+       outside own territory         → extend the trail
   4. Match end: human eliminated → defeat; both AIs eliminated → early victory;
      timer at zero → the highest territory wins (a tie is a draw).
 ```
 
 ### 4.2 Movement and turning
-* A turn is accepted when the target cell is in bounds and the player is within the
-  *turn window* (`progress ≤ 0.3`) of the current cell centre. The player then snaps back
-  to the centre, so the drift is at most 0.3 of a cell and the turn feels immediate.
-  Otherwise the input is buffered by `HumanSteering` and applied at the next cell.
-* Reversing 180° is only allowed with no active trail, because it would immediately hit your own trail.
-* A player that faces the board edge stops at the edge cell until it is steered away.
+* The heading follows the joystick at a limited turn rate, so a turn is a tight curve (about 3 cells
+  in radius at full speed) and turning around draws a small U instead of reversing on the spot.
+* A flick that is released early is still finished: `HumanSteering` keeps it for 0.4 s.
+* At the edge of the page a player who heads outwards glides along the rim.
+* Only *crossing* your own trail counts, not running beside it, and the first steps from home are
+  forgiven, so a loop may come back in over the spot where it went out.
 
 ### 4.3 Territory capture (`CaptureEngine.closeTrail`), O(cells)
 ```
-1. Convert every trail cell to the player's territory.
-2. Barrier := all cells owned by the player (now including the old trail).
-3. Flood-fill (BFS, 4-connected, pre-allocated IntArray queue) every connected
-   component of non-barrier cells. The board edge also bounds components.
-4. Classic rule: a component that contains a cell owned by an opponent is preserved.
-   A component without opponent territory is enclosed: all of its cells are captured.
-   Capture-enemy rule (GameConfig.captureEnemyTerritory): measure every component first;
-   the largest one (the open board; ties all kept) is preserved and every other component
-   is captured, rival cells included.
-5. An opponent whose exposed trail lies inside a captured region is eliminated
-   ("enclosed"), and so is an opponent left with zero territory.
+1. Every cell within 1.6 cells of the line becomes the player's territory.
+2. Flood-fill (BFS, 4-connected, pre-allocated IntArray queue) the regions that are left. The
+   player's own land and the edge of the page separate them.
+3. The largest region is the open page and stays as it is (ties: all kept). Every other region
+   was enclosed: all of its cells are captured.
+4. An opponent whose trail lies inside a captured region is eliminated ("enclosed"), and so is
+   an opponent left with (almost) no territory.
 ```
-"Largest component" is what makes the capture-enemy rule well-defined: a loop always splits the
-board into an outside (big) and inside (small) part, and the outside is never yours to take.
-Components are separated by the player's own cells, so capturing one never changes another.
+"Largest region" is what makes this well-defined: a loop always splits the page into an outside
+(big) and an inside (small) part, and the outside is never yours to take.
+
+With `GameConfig.captureEnemyTerritory` (the default) rival land is taken like any other. Without it
+rival land is left alone: the line claims neutral ground only, rival land separates regions too, and
+only neutral pockets along the line are considered.
+
 Visited flags use a *stamp* counter, so there is no clearing between runs and no allocation.
-Every captured cell gets a `changeTick` delayed by its Manhattan distance from the
-closing point. The renderer turns this into a ripple that spreads out from where you closed the loop.
 
 ### 4.4 Rule-based AI (`AiController`)
-Decisions are made once per cell. The AI only returns a direction.
+Decisions are made ten times a second. The AI only returns a heading.
 
 | State | Behaviour |
 | --- | --- |
-| **EXPLORE** | Inside its own territory. It wanders briefly (randomised, so the AI doesn't repeat itself), then plans a sortie. If its territory border is far, it walks towards the nearest border using a BFS *frontier field*. |
-| **CAPTURE** | Follows a planned rectangular loop: exit, go out *depth* cells, turn, go *width* cells. Candidate rectangles in 4 directions × 2 sides are scored by `(neutral + 0.6·enemy cells) / trail length`, are penalised near enemy heads, and get a random factor. |
-| **RETURN** | Descends a BFS *home field*: the distance to its own territory, which never passes through its own trail. |
+| **EXPLORE** | Inside its own territory. It wanders briefly (randomised, so the AI doesn't repeat itself), then plans a sortie. If every border is far, it walks towards the nearest one. |
+| **CAPTURE** | Follows a planned rounded loop through four waypoints: out, over the top, and back beside the way out. Candidate loops in 12 directions × 2 sides are scored by the value of the land inside divided by the trail length, penalised near enemies, with a random factor. |
+| **RETURN** | Follows the *home field*: BFS distances to its own territory on coarse 4-cell squares, never through its own trail. |
 | **ESCAPE** | Triggered when `enemy distance to my trail (speed-scaled) ≤ my distance home + margin`. Goes straight home. |
 | **ATTACK** | Chases a nearby exposed enemy trail (Medium is aggressive, Easy rarely attacks). |
 
-Safety filters on every move: the AI stays in bounds, never steps on its own trail, never reverses
-while it has a trail, never enters a pocket from which home is unreachable, and avoids head-on cells.
+Before it turns, the AI looks 9 cells ahead: if that would cross its own trail, it bears off by the
+smallest angle that does not.
 
 ### 4.5 Rendering (`GameRenderer`)
-* The territory is a **60×60 bitmap (1 px = 1 cell)** drawn scaled with nearest-neighbour
-  filtering. It is updated with a single `setPixels` call only when the grid version changes or
-  an animation is running.
-* The rounded-tile look comes from a **static mask bitmap**: board-sized, opaque gaps with
-  anti-aliased rounded holes. It is built once per surface size and drawn over the colour bitmap.
-* Trails are polylines through cell centres, ending at the *interpolated* head. They are drawn
-  twice: a wide translucent stroke for the glow, then a bright core.
-* Heads, elimination bursts and a danger pulse on your trail are drawn on top.
-  All `Paint`, `Path` and `Rect` objects are pre-allocated, so nothing is allocated per frame.
+* **Land** (`LandPainter`): `TerritoryOutline` softens the ownership grid with a small blur, traces the
+  outline with marching squares, smooths it and hands it over as curves. This runs only when land
+  changes hands, and only for the players involved. Shapes are drawn twice, first a darker copy
+  slightly lower, which makes land look like thick paper.
+* A change **spreads like ink**: inside a growing circle around the closing point the new shapes are
+  drawn, outside it the old ones.
+* **Camera** (`ArenaCamera`): glides after the local player and zooms out a little as their land grows.
+  Before and after the match, and while watching, it shows the whole page.
+* **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
+  Heads, names, elimination scraps and a danger pulse on your trail are drawn on top, then the
+  mini-map. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.
 * Colours come from a `PlayerPalette` built from the match's `GameTheme` when the match starts
   (`GameLoop.setDriver`), so drawing only reads ready-made colour arrays.
 
@@ -243,7 +239,8 @@ while it has a trail, never enters a pocket from which home is unreachable, and 
 | 4 | Visual polish: capture ripple, glow trails, logo and app icon, transitions | ✅ (first pass) |
 | 5 | Capture-enemy-territory rule; 2–4 players; online rooms (protocol, Ktor server, lobby UI) | ✅ |
 | 6 | Themes (five), a store paid in coins earned by playing, player profile and levels | ✅ |
-| 7 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
+| 7 | Round page, free steering, smooth territory, follow camera and mini-map (protocol version 2) | ✅ |
+| 8 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
 
 ---
 
@@ -260,16 +257,16 @@ while it has a trail, never enters a pocket from which home is unreachable, and 
 
 **Authoritative server, same engine.** The server runs `World` exactly as the phone does in solo
 play. Human seats are steered by `HumanSteering(RemoteInput)`, bots by `AiController`. A phone only
-sends its held direction when it changes (`Input`). `RemoteInput` latches a press, so a quick
+sends the heading of its joystick when it changes, at most 30 times a second (`Input`, one byte). `RemoteInput` latches a press, so a quick
 flick that starts and ends between two ticks still turns the player. When a phone disconnects,
 `SeatSteering` hands its player to a fresh bot until the phone rejoins with its token.
 
 **Snapshots.** Every 2 ticks (30 Hz) the room encodes one delta that every in-sync member
 receives byte for byte:
 - the match clock and phase;
-- every player's position, flags and stats, plus its trail as "keep the first *k* cells, append
+- every player's position, flags and stats, plus its trail as "keep the first *k* points, append
   these";
-- the cells whose owner changed, with their `changeTick`, so capture ripples animate identically;
+- the land whose owner changed, as runs of neighbouring cells (a big capture is a few runs per row);
 - the events since the last snapshot (sounds, eliminations, the result).
 
 A typical delta is well under 600 bytes. A member who joins mid-match, or whose send queue backs up

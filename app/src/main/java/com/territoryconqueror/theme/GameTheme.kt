@@ -32,14 +32,10 @@ data class GameTheme(
 data class BoardColors(
     /** Behind everything, around the board. */
     val screen: Int,
-    /** The rounded slab under the board; it also shows in the gaps between tiles. */
-    val plate: Int,
-    /** Thin line around the plate. */
+    /** The cut edge of the round page, and the ring around the mini-map. */
     val outline: Int,
-    /** A cell nobody owns. */
+    /** The page itself: land nobody owns. */
     val neutralTile: Int,
-    /** Faint grid lines or dots on the board. */
-    val gridLine: Int,
     /** Captured land briefly brightens towards this colour... */
     val flash: Int,
     /** ...by this much (0 = no flash, 1 = all the way to [flash]). */
@@ -63,7 +59,7 @@ data class PlayerShades(
     val light: Int,
     /** Shadows and the raised edge under owned land. */
     val dark: Int,
-    /** Owned land on the board: [base] blended into the empty tile colour. */
+    /** Owned land on the board: [base] blended into the colour of the page. */
     val land: Int,
     /**
      * The player's colour for text and small marks on the UI background: [base] or a touch

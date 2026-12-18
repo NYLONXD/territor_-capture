@@ -99,7 +99,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
                 Spacer(Modifier.height(12.dp))
                 SettingSwitchRow(
                     "Capture enemy territory",
-                    "Your loops can take rival land too, not just open ground",
+                    "Your loops take rival land too. Off: rival land is safe",
                     settings.captureEnemyTerritory,
                     viewModel::setCaptureEnemyTerritory,
                 )

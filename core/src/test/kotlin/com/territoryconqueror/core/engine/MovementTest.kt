@@ -1,127 +1,95 @@
 package com.territoryconqueror.core.engine
 
-import com.territoryconqueror.core.model.Direction
-import com.territoryconqueror.core.model.GameEvent
+import com.territoryconqueror.core.model.Heading
 import com.territoryconqueror.core.model.PlayerIds.AI_ONE
 import com.territoryconqueror.core.model.PlayerIds.AI_TWO
 import com.territoryconqueror.core.model.PlayerIds.HUMAN
 import com.territoryconqueror.testutil.Scenario
-import com.territoryconqueror.testutil.TICKS_PER_CELL
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
 
 class MovementTest {
 
-    private lateinit var s: Scenario
-
-    @Before
-    fun setUp() {
-        s = Scenario()
-        s.park(AI_ONE, 19, 0)
-        s.park(AI_TWO, 19, 19)
-        s.own(HUMAN, 2, 2, 8, 8)
-        s.place(HUMAN, 5, 5, Direction.RIGHT)
+    private fun scenario() = Scenario().apply {
+        park(AI_ONE, 75, 25)
+        park(AI_TWO, 75, 75)
+        own(HUMAN, 20, 20, 60, 70)
+        place(HUMAN, 30f, 50f, Heading.RIGHT)
     }
 
     @Test
-    fun `moves one cell every 8 ticks at 7_5 cells per second`() {
-        s.steps(TICKS_PER_CELL - 1)
-        assertEquals(5, s.player(HUMAN).x)
-        s.steps(1)
-        assertEquals(6, s.player(HUMAN).x)
-        s.cells(1)
-        assertEquals(7, s.player(HUMAN).x)
-        assertEquals(5, s.player(HUMAN).y)
+    fun `moves at its speed in a straight line`() {
+        val s = scenario()
+        s.steps(60) // one second at 30 cells per second
+        assertEquals(60f, s.player(HUMAN).x, 0.01f)
+        assertEquals(50f, s.player(HUMAN).y, 0.01f)
     }
 
     @Test
-    fun `movement speed does not depend on rendering - only on ticks`() {
-        s.steps(4)
-        assertEquals(0.5f, s.player(HUMAN).progress, 1e-6f)
-        assertEquals(5.5f, s.player(HUMAN).renderX, 1e-6f)
-    }
-
-    @Test
-    fun `perpendicular turn near the cell centre is immediate`() {
-        s.cells(1)                         // now exactly at the centre of (6,5)
-        s.steer[HUMAN].next = Direction.DOWN
-        s.steps(1)
-        assertEquals(Direction.DOWN, s.player(HUMAN).direction)
-        s.steps(TICKS_PER_CELL - 1)
-        assertEquals(6, s.player(HUMAN).x)
-        assertEquals(6, s.player(HUMAN).y)
-    }
-
-    @Test
-    fun `turn requested mid-cell waits for the next centre`() {
-        s.steps(4)                         // half way between cells
-        s.steer[HUMAN].next = Direction.DOWN
-        s.steps(1)
-        assertEquals(Direction.RIGHT, s.player(HUMAN).direction)
-        s.steps(TICKS_PER_CELL - 4)        // reach (6,5) and turn on the following tick
-        assertEquals(Direction.DOWN, s.player(HUMAN).direction)
-        assertEquals(6, s.player(HUMAN).x)
-    }
-
-    @Test
-    fun `reversing is allowed at home and keeps the position continuous`() {
-        s.steps(3)
-        val before = s.player(HUMAN).renderX
-        s.steer[HUMAN].next = Direction.LEFT
-        s.steps(1)
+    fun `moves in any direction, at the same speed`() {
+        val s = scenario()
+        s.place(HUMAN, 30f, 50f, 0.5f)
+        s.steps(20)
         val p = s.player(HUMAN)
-        assertEquals(Direction.LEFT, p.direction)
-        // Moved one tick (0.125 cells) back towards the left from where it was.
-        assertEquals(before - 0.125f, p.renderX, 1e-5f)
+        assertEquals(10f, hypot(p.x - 30f, p.y - 50f), 0.01f)
+        assertEquals(0.5f, Heading.of(p.x - 30f, p.y - 50f), 0.001f)
     }
 
     @Test
-    fun `reversing is refused while a trail is exposed`() {
-        s.place(HUMAN, 8, 5, Direction.RIGHT)
-        s.cells(2)                         // now outside at (10,5) with a trail
-        assertTrue(s.player(HUMAN).hasTrail)
-        s.steer[HUMAN].next = Direction.LEFT
-        s.steps(1)
-        assertEquals(Direction.RIGHT, s.player(HUMAN).direction)
-    }
-
-    @Test
-    fun `player stops at the board edge and never leaves the board`() {
-        s.place(HUMAN, 17, 10, Direction.RIGHT)
-        s.cells(10)
+    fun `turns smoothly, the short way around`() {
+        val s = scenario()
+        s.steer[HUMAN].next = Heading.UP
         val p = s.player(HUMAN)
-        assertEquals(19, p.x)
-        assertFalse(p.isMoving)
-        s.steer[HUMAN].next = Direction.UP
-        s.cells(1)
-        assertTrue(p.isMoving)
-        assertEquals(9, p.y)
+        var previous = p.heading
+        val perTick = s.config.turnRate / s.config.ticksPerSecond
+        repeat(30) {
+            s.steps(1)
+            val turned = Heading.delta(previous, p.heading)
+            assertTrue("turns left, towards up", turned <= 0f)
+            assertTrue("no faster than the turn rate", abs(turned) <= perTick + 0.0001f)
+            previous = p.heading
+        }
+        assertEquals(Heading.UP, p.heading, 0.0001f)
     }
 
     @Test
-    fun `turning into the wall is ignored`() {
-        s.place(HUMAN, 10, 0, Direction.RIGHT)
-        s.steer[HUMAN].next = Direction.UP
-        s.steps(1)
-        assertEquals(Direction.RIGHT, s.player(HUMAN).direction)
-    }
-
-    @Test
-    fun `human turns emit a turn event`() {
-        s.events()
-        s.steer[HUMAN].next = Direction.UP
-        s.steps(1)
-        assertTrue(s.events().any { it is GameEvent.TurnTaken })
-    }
-
-    @Test
-    fun `interpolation endpoints bracket the current tick`() {
-        s.steps(3)
+    fun `turning around draws a tight curve instead of reversing on the spot`() {
+        val s = scenario()
+        s.place(HUMAN, 40f, 50f, Heading.RIGHT)
+        s.steer[HUMAN].next = Heading.LEFT
+        s.steps(40)
         val p = s.player(HUMAN)
-        assertEquals(5.25f, p.prevRenderX, 1e-6f)
-        assertEquals(5.375f, p.renderX, 1e-6f)
+        assertEquals(Heading.LEFT, abs(p.heading), 0.001f)
+        val sideways = abs(p.y - 50f)
+        assertTrue("a curve about seven cells wide, was $sideways", sideways in 4f..9f)
+    }
+
+    @Test
+    fun `heading straight for the edge glides along it and never leaves the page`() {
+        val s = scenario()
+        s.own(HUMAN, 5, 5, 60, 95)
+        s.place(HUMAN, 20f, 50f, Heading.LEFT)
+        s.steer[HUMAN].next = Heading.LEFT // keeps pushing against the edge
+        val p = s.player(HUMAN)
+        repeat(120) {
+            s.steps(1)
+            val r = hypot(p.x - 50f, p.y - 50f)
+            assertTrue("on the page, r = $r", r <= s.world.maxRadius + 0.001f)
+            val moved = hypot(p.x - p.prevX, p.y - p.prevY)
+            assertTrue("keeps moving, moved $moved", moved > 0.2f || s.world.tick < 80)
+        }
+        assertTrue("slid away from the leftmost point", abs(p.y - 50f) > 10f)
+    }
+
+    @Test
+    fun `previous position is where the tick started`() {
+        val s = scenario()
+        s.steps(7)
+        val x = s.player(HUMAN).x
+        s.steps(1)
+        assertEquals(x, s.player(HUMAN).prevX, 0f)
     }
 }

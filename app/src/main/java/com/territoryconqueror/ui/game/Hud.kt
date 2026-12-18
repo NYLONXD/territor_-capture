@@ -20,18 +20,15 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -43,13 +40,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.territoryconqueror.core.layout.BoardLayout
-import com.territoryconqueror.core.model.Direction
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.game.HudState
 import com.territoryconqueror.game.PlayerHud
@@ -61,85 +56,60 @@ import com.territoryconqueror.ui.theme.TcType
 import java.util.Locale
 
 /**
- * Minimal HUD around the board. Landscape: your score and the joystick on the left, timer, pause
- * and scoreboard on the right. Portrait (large screens only): HUD on top, joystick at the bottom.
+ * Minimal HUD floating over the page: your score at the top left, timer, pause and scoreboard at the
+ * top right, and the joystick on the left half of the screen. The renderer draws the mini-map in
+ * the bottom right corner.
  */
 @Composable
 fun BoxScope.GameHud(
-    layout: BoardLayout,
     hud: HudState,
     onPause: () -> Unit,
-    onDirection: (Direction?) -> Unit,
+    onHeading: (Float) -> Unit,
 ) {
-    val density = LocalDensity.current
-    if (layout.isLandscape) {
-        val panelWidth = with(density) { layout.left.toDp() }
-        Box(
+    if (!hud.spectating) {
+        JoystickArea(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.5f), onHeading)
+    }
+    YourScore(
+        hud,
+        Modifier
+            .align(Alignment.TopStart)
+            .displayCutoutPadding()
+            .padding(start = 20.dp, top = 16.dp)
+            .hudCard()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+    Column(
+        Modifier
+            .align(Alignment.TopEnd)
+            .displayCutoutPadding()
+            .padding(end = 20.dp, top = 16.dp)
+            .width(188.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MatchTimer(hud, Modifier.weight(1f).hudCard().padding(horizontal = 16.dp, vertical = 6.dp))
+            Spacer(Modifier.width(10.dp))
+            CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus.hudCard(CircleShape), size = 46.dp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Scoreboard(hud.players, Modifier.hudCard().padding(horizontal = 14.dp, vertical = 12.dp))
+    }
+    if (hud.spectating) {
+        SpectatorNote(
             Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxHeight()
-                .width(panelWidth),
-        ) {
-            if (hud.spectating) {
-                SpectatorNote(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 16.dp, bottom = 28.dp))
-            } else {
-                JoystickArea(Modifier.fillMaxSize(), onDirection)
-            }
-            YourScore(
-                hud,
-                Modifier
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
-                    .padding(start = 24.dp, top = 22.dp),
-            )
-        }
-        Column(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(panelWidth)
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                MatchTimer(hud, Modifier.weight(1f))
-                CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus, size = 46.dp)
-            }
-            Spacer(Modifier.height(22.dp))
-            SectionLabel("Territory")
-            Spacer(Modifier.height(10.dp))
-            Scoreboard(hud.players)
-        }
-    } else {
-        val topHeight = with(density) { layout.top.toDp() }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(topHeight)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                YourScore(hud, Modifier.weight(1f))
-                MatchTimer(hud, Modifier.padding(end = 16.dp))
-                CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus, size = 46.dp)
-            }
-            Spacer(Modifier.height(12.dp))
-            Scoreboard(hud.players)
-        }
-        if (hud.spectating) {
-            SpectatorNote(Modifier.align(Alignment.BottomCenter).padding(horizontal = 32.dp, vertical = 40.dp))
-        } else {
-            JoystickArea(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(topHeight),
-                onDirection,
-            )
-        }
+                .align(Alignment.BottomStart)
+                .displayCutoutPadding()
+                .padding(start = 20.dp, bottom = 20.dp)
+                .widthIn(max = 260.dp)
+                .hudCard()
+                .padding(16.dp),
+        )
     }
 }
+
+/** A see-through card, so text stays readable over any colour on the page. */
+@Composable
+private fun Modifier.hudCard(shape: Shape = RoundedCornerShape(18.dp)): Modifier =
+    clip(shape).background(TcColors.Surface.copy(alpha = 0.82f))
 
 /** Replaces the joystick once you are out of an online match that the others play on. */
 @Composable
@@ -163,14 +133,14 @@ private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
         val out = me != null && !me.alive
         Text(
             if (out) "Out" else formatPercent(me?.percent ?: 0f),
-            style = TcType.Display,
+            style = TcType.Title,
             color = if (out) TcColors.TextMuted else TcColors.TextPrimary,
             maxLines = 1,
         )
         Text(
             when {
                 out && hud.eliminatedBy != null -> "Taken down by ${hud.eliminatedBy}"
-                else -> "${hud.capturedCells} cells captured"
+                else -> "${formatPercent(hud.capturedPercent)} captured so far"
             },
             style = TcType.Small,
             color = TcColors.TextMuted,
@@ -203,10 +173,11 @@ private fun MatchTimer(hud: HudState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Scoreboard(players: List<PlayerHud>) {
+private fun Scoreboard(players: List<PlayerHud>, modifier: Modifier = Modifier) {
     val leader = players.maxOfOrNull { it.percent }?.takeIf { it > 0f } ?: 1f
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (p in players) ScoreRow(p, leader)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        // Best first, so the order itself tells you where you stand.
+        for (p in players.sortedWith(compareByDescending<PlayerHud> { it.alive }.thenByDescending { it.percent })) ScoreRow(p, leader)
     }
 }
 
@@ -237,7 +208,7 @@ private fun ScoreRow(player: PlayerHud, leaderPercent: Float) {
                 color = if (player.alive) TcColors.TextPrimary else TcColors.TextMuted,
             )
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(4.dp))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -265,7 +236,7 @@ fun BoxScope.CountdownOverlay(hud: HudState) {
                 (fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.7f)))
                 .using(SizeTransform(clip = false)) // let the scaled-up digit overflow its bounds
         },
-        modifier = Modifier.align(Alignment.Center),
+        modifier = Modifier.align(Alignment.Center).offset(y = (-84).dp), // above the player, not on top of them
         label = "countdown",
     ) { text ->
         if (text != null) {
@@ -277,9 +248,10 @@ fun BoxScope.CountdownOverlay(hud: HudState) {
                 )
                 if (hud.phase == MatchPhase.COUNTDOWN) {
                     Text(
-                        "Drag on the left side to steer",
+                        "Drag on the left side to steer, in any direction",
                         style = TcType.BodyStrong,
-                        color = TcColors.TextSecondary,
+                        color = TcColors.TextPrimary,
+                        modifier = Modifier.hudCard().padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
