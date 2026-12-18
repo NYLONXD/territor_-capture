@@ -45,6 +45,7 @@ import com.territoryconqueror.core.net.Protocol
 import com.territoryconqueror.core.net.RoomInfo
 import com.territoryconqueror.core.net.RoomSettings
 import com.territoryconqueror.online.OnlineRepository
+import com.territoryconqueror.ui.components.CharacterImage
 import com.territoryconqueror.ui.components.CircleIconButton
 import com.territoryconqueror.ui.components.Glyph
 import com.territoryconqueror.ui.components.Panel
@@ -196,12 +197,16 @@ private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
             .clip(shape)
             .background(if (isMe) color.copy(alpha = 0.12f) else TcColors.Tint.copy(alpha = 0.03f))
             .border(1.dp, if (member == null) TcColors.Stroke else Color.Transparent, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
             .alpha(if (member == null || !member.connected) 0.6f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(12.dp))
+        when {
+            member != null -> CharacterImage(member.character, Modifier.size(30.dp), playerId ?: seat)
+            isBot -> CharacterImage(Protocol.BOT_CHARACTERS[playerId], Modifier.size(30.dp), playerId)
+            else -> Box(Modifier.size(30.dp).padding(9.dp).clip(CircleShape).background(color))
+        }
+        Spacer(Modifier.width(10.dp))
         Text(
             when {
                 member != null -> member.name

@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.territoryconqueror.AppContainer
 import com.territoryconqueror.audio.SoundEffect
+import com.territoryconqueror.character.LocalCharacters
 import com.territoryconqueror.core.net.RoomState
 import com.territoryconqueror.online.OnlineRepository
 import com.territoryconqueror.theme.GameThemes
@@ -155,7 +156,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             }
         }
 
-        CompositionLocalProvider(LocalClickSound provides clickSound) {
+        CompositionLocalProvider(LocalClickSound provides clickSound, LocalCharacters provides container.characters) {
             Box(Modifier.fillMaxSize().background(TcColors.Background)) {
                 AnimatedContent(
                     targetState = screen,

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.game.HudState
 import com.territoryconqueror.game.PlayerHud
+import com.territoryconqueror.ui.components.CharacterImage
 import com.territoryconqueror.ui.components.CircleIconButton
 import com.territoryconqueror.ui.components.Glyph
 import com.territoryconqueror.ui.components.SectionLabel
@@ -191,8 +192,8 @@ private fun ScoreRow(player: PlayerHud, leaderPercent: Float) {
     )
     Column(Modifier.fillMaxWidth().alpha(if (player.alive) 1f else 0.4f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(10.dp))
+            CharacterImage(player.characterId, Modifier.size(24.dp), player.id)
+            Spacer(Modifier.width(8.dp))
             Text(
                 player.name,
                 style = TcType.BodyStrong,

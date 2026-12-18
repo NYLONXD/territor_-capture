@@ -44,6 +44,8 @@ sealed interface GameOverlay {
         val result: MatchResult,
         /** Display names by player id. */
         val names: List<String>,
+        /** Character ids by player id. */
+        val characters: List<String>,
         val localPlayerId: Int,
         val online: Boolean,
         /** Lifetime stats after this match (solo only; online matches are not recorded). */
@@ -114,7 +116,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         )
         val session = prepare(density, online = false)
         currentOnlineMatch = null
-        session.startMatch(config, matchTheme)
+        session.startMatch(config, matchTheme, settings.characterId)
     }
 
     /** Shows an online match streamed from the server. */
@@ -127,7 +129,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
 
     private fun prepare(density: Float, online: Boolean): GameSession {
         this.density = density
-        val session = _session.value ?: GameSession(input, density, this).also { _session.value = it }
+        val session = _session.value ?: GameSession(input, density, container.characters, this).also { _session.value = it }
         matchToken++
         matchTheme = GameThemes.byId(container.settingsRepository.current.themeId)
         input.clear()
@@ -228,6 +230,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val token = matchToken
         val isOnline = driver is NetworkDriver
         val names = driver.names
+        val characters = driver.characters
         val localId = driver.localPlayerId
         viewModelScope.launch {
             val update = if (isOnline) null else container.statsRepository.recordMatch(result)
@@ -236,7 +239,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
             container.profileRepository.award(reward.total)
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {
-                _overlay.value = GameOverlay.GameOver(result, names, localId, isOnline, update?.stats, update?.isNewBest == true, reward)
+                _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward)
             }
         }
     }

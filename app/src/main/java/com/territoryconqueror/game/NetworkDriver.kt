@@ -27,6 +27,7 @@ class NetworkDriver(private val match: NetworkMatch) : WorldDriver {
 
     override val world: World get() = applier.world
     override val names: List<String> get() = match.names
+    override val characters: List<String> get() = match.characters
     override val localPlayerId: Int get() = match.localPlayerId
     override val canPause: Boolean = false
 

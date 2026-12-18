@@ -4,6 +4,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import com.territoryconqueror.character.CharacterLibrary
+import com.territoryconqueror.character.CharacterSprite
 import com.territoryconqueror.core.engine.World
 import com.territoryconqueror.core.layout.ArenaCamera
 import com.territoryconqueror.core.model.Grid
@@ -34,13 +36,16 @@ import kotlin.math.sin
  * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
  * land changes hands.
  *
- * Colours come from [palette], which [applyTheme] replaces when a match starts. The renderer never
+ * Colours come from [palette], which [startMatch] replaces. The renderer never
  * reads Compose state, so the theme stays fixed for the whole match.
  */
-class GameRenderer(private val density: Float) {
+class GameRenderer(private val density: Float, private val characters: CharacterLibrary) {
 
     /** Colour tables of the current theme. Only touched on the game thread. */
     private var palette = PlayerPalette(GameThemes.Default)
+
+    /** Everyone's character, by player id. */
+    private var sprites: List<CharacterSprite> = emptyList()
 
     private val camera = ArenaCamera()
     private val land = LandPainter()
@@ -66,9 +71,13 @@ class GameRenderer(private val density: Float) {
     private var gainText = ""
     private var gainStart = Float.NEGATIVE_INFINITY
 
-    /** Switches to [theme]'s colours. Called on the game thread when a match starts, never during one. */
-    fun applyTheme(theme: GameTheme) {
+    /**
+     * Gets ready for a match drawn in [theme]. Called on the game thread when a match starts, never
+     * during one. [characterIds] are indexed by player id.
+     */
+    fun startMatch(theme: GameTheme, characterIds: List<String>) {
         if (theme != palette.theme) palette = PlayerPalette(theme)
+        sprites = characterIds.map(characters::sprite)
     }
 
     /** Called on the game thread whenever the surface size changes. */
@@ -177,7 +186,7 @@ class GameRenderer(private val density: Float) {
     /** One smooth curve through the trail's points, ending at the player. */
     private fun buildTrailPath(trail: Trail, headX: Float, headY: Float) {
         trailPath.rewind()
-        val start = min(2, trail.size - 1) // its round end then just touches the border of home
+        val start = min(1, trail.size - 1) // its round end then just reaches over the border of home
         trailPath.moveTo(trail.x(start), trail.y(start))
         var k = start + 2
         while (k + 2 < trail.size) {
@@ -216,27 +225,13 @@ class GameRenderer(private val density: Float) {
                 ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - pulse) * 220).toInt())
                 canvas.drawCircle(x, y, HEAD_RADIUS * (1.1f + pulse * 2.4f), ringPaint)
             }
-            drawHead(canvas, p.id, x, y, headingOf(p, alpha))
-        }
-    }
-
-    private fun drawHead(canvas: Canvas, id: Int, x: Float, y: Float, heading: Float) {
-        fillPaint.color = ColorMath.withAlpha(BLACK, 46)
-        canvas.drawOval(x - HEAD_RADIUS, y + HEAD_RADIUS * 0.3f, x + HEAD_RADIUS, y + HEAD_RADIUS * 1.35f, fillPaint)
-        fillPaint.color = palette.edge[id]
-        canvas.drawCircle(x, y + 0.5f, HEAD_RADIUS, fillPaint)
-        fillPaint.color = palette.player[id]
-        canvas.drawCircle(x, y, HEAD_RADIUS, fillPaint)
-        // Two eyes, looking where the player is going.
-        val lookX = cos(heading) * HEAD_RADIUS * 0.3f
-        val lookY = sin(heading) * HEAD_RADIUS * 0.3f
-        for (side in -1..1 step 2) {
-            val ex = x + side * HEAD_RADIUS * 0.38f + lookX * 0.7f
-            val ey = y - HEAD_RADIUS * 0.1f + lookY * 0.7f
-            fillPaint.color = PlayerPalette.WHITE
-            canvas.drawCircle(ex, ey, HEAD_RADIUS * 0.3f, fillPaint)
-            fillPaint.color = PUPIL
-            canvas.drawCircle(ex + lookX * 0.4f, ey + lookY * 0.4f, HEAD_RADIUS * 0.16f, fillPaint)
+            fillPaint.color = ColorMath.withAlpha(BLACK, 40)
+            canvas.drawOval(x - HEAD_RADIUS, y + HEAD_RADIUS * 0.75f, x + HEAD_RADIUS, y + HEAD_RADIUS * 1.45f, fillPaint)
+            sprites.getOrNull(p.id)?.draw(
+                canvas, x, y, SPRITE_SIZE, palette.theme.players[p.id],
+                heading = headingOf(p, alpha),
+                tilt = sin(now * 0.3f + p.id) * 6f, // a little waddle
+            )
         }
     }
 
@@ -281,7 +276,7 @@ class GameRenderer(private val density: Float) {
     // ---------------------------------------------------------------------------------------------
 
     private fun drawLabels(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
-        val above = HEAD_RADIUS * camera.scale + 9f * density
+        val above = SPRITE_SIZE * 0.5f * camera.scale + 5f * density
         for (p in world.players) {
             if (!p.alive || p.id == localPlayerId) continue
             val name = names.getOrNull(p.id) ?: continue
@@ -348,7 +343,10 @@ class GameRenderer(private val density: Float) {
 
     companion object {
         /** Size of a player's head, in board cells. */
-        const val HEAD_RADIUS = 3.4f
+        const val HEAD_RADIUS = 3.6f
+
+        /** The characters are drawn on a square this large; most of them fill three quarters of it. */
+        private const val SPRITE_SIZE = 10f
 
         private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
         private const val LOOK_AHEAD = 7f
@@ -360,7 +358,6 @@ class GameRenderer(private val density: Float) {
         private const val GAIN_TICKS = 70f
         private const val MIN_GAIN_SHOWN = 0.2f
         private const val BLACK = 0xFF000000.toInt()
-        private const val PUPIL = 0xFF1B1730.toInt()
 
         private const val MINI_MAP_RADIUS_DP = 42f
         private const val MINI_MAP_MARGIN_X_DP = 30f

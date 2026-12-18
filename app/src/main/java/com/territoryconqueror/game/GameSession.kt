@@ -1,5 +1,7 @@
 package com.territoryconqueror.game
 
+import com.territoryconqueror.character.CharacterLibrary
+import com.territoryconqueror.character.GameCharacters
 import com.territoryconqueror.core.engine.MatchFactory
 import com.territoryconqueror.core.model.GameConfig
 import com.territoryconqueror.game.render.GameRenderer
@@ -16,14 +18,17 @@ import com.territoryconqueror.theme.GameTheme
 class GameSession(
     private val input: InputState,
     density: Float,
+    private val characters: CharacterLibrary,
     listener: GameLoop.Listener,
 ) {
-    val loop = GameLoop(GameRenderer(density), listener)
+    val loop = GameLoop(GameRenderer(density, characters), listener)
 
-    fun startMatch(config: GameConfig, theme: GameTheme) {
+    /** @param character id of the player's own character; every rival gets a different one. */
+    fun startMatch(config: GameConfig, theme: GameTheme, character: String) {
         input.clear()
         loop.setPaused(false)
-        loop.setDriver(LocalDriver(MatchFactory.create(config, input), PlayerPalette.SOLO_NAMES), theme)
+        val lineup = GameCharacters.lineup(character, config.playerCount, config.seed)
+        loop.setDriver(LocalDriver(MatchFactory.create(config, input), PlayerPalette.SOLO_NAMES, lineup), theme)
     }
 
     fun startOnline(match: NetworkMatch, theme: GameTheme, onDesync: () -> Unit) {

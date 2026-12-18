@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 116 116" stroke-linecap="round" stroke-linejoin="round">
+  <g id="sticker">
+    <circle cx="50" cy="52" r="37" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+  </g>
+  <circle cx="50" cy="52" r="37" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <circle cx="50" cy="52" r="37" fill="#36A9F7"/>
+  <ellipse cx="34" cy="29" rx="10" ry="6" fill="#FFFFFF" opacity="0.4"/>
+  <ellipse cx="25" cy="64" rx="5" ry="3.5999999999999996" fill="#FF8FA3" opacity="0.75"/>
+  <ellipse cx="75" cy="64" rx="5" ry="3.5999999999999996" fill="#FF8FA3" opacity="0.75"/>
+  <path d="M42 68 Q50 76 58 68" fill="none" stroke="#1B1730" stroke-width="4"/>
+  <g id="eyes">
+    <circle cx="36" cy="50" r="11.5" fill="#FFFFFF"/>
+    <circle cx="64" cy="50" r="11.5" fill="#FFFFFF"/>
+    <g id="pupils">
+      <circle cx="36" cy="50" r="6.4" fill="#1B1730"/>
+      <circle cx="38.3" cy="47.4" r="2.2" fill="#FFFFFF"/>
+      <circle cx="64" cy="50" r="6.4" fill="#1B1730"/>
+      <circle cx="66.3" cy="47.4" r="2.2" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

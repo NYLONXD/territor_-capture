@@ -17,6 +17,9 @@ interface WorldDriver {
     /** Display names, indexed by player id. */
     val names: List<String>
 
+    /** Character ids, indexed by player id. */
+    val characters: List<String>
+
     /** The player this phone controls (highlighted head, danger pulse, sounds, result). */
     val localPlayerId: Int
 
@@ -40,6 +43,7 @@ interface WorldDriver {
 class LocalDriver(
     override val world: World,
     override val names: List<String>,
+    override val characters: List<String>,
 ) : WorldDriver {
     override val localPlayerId: Int = PlayerIds.HUMAN
     override val canPause: Boolean = true

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -46,6 +48,7 @@ import com.territoryconqueror.store.StoreCatalog
 import com.territoryconqueror.store.StoreCategory
 import com.territoryconqueror.store.StoreItem
 import com.territoryconqueror.theme.GameThemes
+import com.territoryconqueror.ui.components.CharacterImage
 import com.territoryconqueror.ui.components.CoinBadge
 import com.territoryconqueror.ui.components.CoinIcon
 import com.territoryconqueror.ui.components.Glyph
@@ -58,13 +61,14 @@ import com.territoryconqueror.ui.components.SectionLabel
 import com.territoryconqueror.ui.components.ThemePreview
 import com.territoryconqueror.ui.components.formatCoins
 import com.territoryconqueror.ui.home.ScreenHeader
+import com.territoryconqueror.ui.theme.LocalGameTheme
 import com.territoryconqueror.ui.theme.TcColors
 import com.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.delay
 
 /**
- * The store: the coin balance, then one row of cards per category (only themes for now). Buying
- * asks for confirmation first; a bought theme is put to use straight away.
+ * The store: the coin balance, then one row of cards per category. Buying asks for
+ * confirmation first; what you buy is put to use straight away.
  */
 @Composable
 fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
@@ -120,7 +124,8 @@ fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                         StoreItemCard(
                             item = item,
                             profile = profile,
-                            inUse = item.themeId != null && item.themeId == settings.themeId,
+                            inUse = (item.themeId != null && item.themeId == settings.themeId) ||
+                                (item.characterId != null && item.characterId == settings.characterId),
                             onBuy = { confirmingId = item.id },
                             onUse = { viewModel.use(item) },
                         )
@@ -177,7 +182,11 @@ private fun StoreItemCard(
 ) {
     val owned = profile.owns(item)
     val theme = item.themeId?.let(GameThemes::byIdOrNull)
-    Panel(Modifier.width(250.dp), padding = 16.dp) {
+    Panel(Modifier.width(if (item.characterId != null) 190.dp else 250.dp), padding = 16.dp) {
+        if (item.characterId != null) {
+            CharacterTile(item.characterId, Modifier.fillMaxWidth().aspectRatio(1.35f))
+            Spacer(Modifier.height(10.dp))
+        }
         if (theme != null) {
             ThemePreview(theme, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(10.dp))
@@ -213,6 +222,14 @@ private fun StoreItemCard(
                 }
             }
         }
+    }
+}
+
+/** A character on a patch of your land. */
+@Composable
+private fun CharacterTile(characterId: String, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(Color(LocalGameTheme.current.players[0].land)), contentAlignment = Alignment.Center) {
+        CharacterImage(characterId, Modifier.fillMaxHeight(0.9f).aspectRatio(1f))
     }
 }
 
@@ -253,6 +270,10 @@ private fun ConfirmPurchase(item: StoreItem, coins: Int, onConfirm: () -> Unit, 
         Spacer(Modifier.height(4.dp))
         Text("Unlock ${item.name}?", style = TcType.Title, color = TcColors.TextPrimary)
         Spacer(Modifier.height(14.dp))
+        if (item.characterId != null) {
+            CharacterTile(item.characterId, Modifier.fillMaxWidth().aspectRatio(2.4f))
+            Spacer(Modifier.height(14.dp))
+        }
         if (theme != null) {
             ThemePreview(theme, Modifier.fillMaxWidth().aspectRatio(2.4f).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(14.dp))
@@ -265,7 +286,7 @@ private fun ConfirmPurchase(item: StoreItem, coins: Int, onConfirm: () -> Unit, 
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PrimaryButton(
-                if (item.themeId != null) "Buy and use" else "Buy",
+                "Buy and use",
                 onConfirm,
                 Modifier.weight(1f).focusRequester(confirmFocus),
                 glyph = Glyph.STORE,

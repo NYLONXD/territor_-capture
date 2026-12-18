@@ -49,7 +49,7 @@ class NetworkDriverTest {
 
     @Test
     fun `follows the server a little behind and ends with its result`() {
-        val match = NetworkMatch(config, List(4) { "P$it" }, localPlayerId = 2)
+        val match = NetworkMatch(config, List(4) { "P$it" }, List(4) { "dot" }, localPlayerId = 2)
         val server = Server(config, match)
         val driver = NetworkDriver(match)
         val events = ArrayList<GameEvent>()
@@ -78,7 +78,7 @@ class NetworkDriverTest {
 
     @Test
     fun `after a long pause it jumps to the present without a burst of sounds`() {
-        val match = NetworkMatch(config, List(4) { "P$it" }, localPlayerId = 0)
+        val match = NetworkMatch(config, List(4) { "P$it" }, List(4) { "dot" }, localPlayerId = 0)
         val server = Server(config, match)
         val driver = NetworkDriver(match)
         val events = ArrayList<GameEvent>()

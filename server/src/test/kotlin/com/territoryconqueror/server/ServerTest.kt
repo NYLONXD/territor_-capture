@@ -77,11 +77,11 @@ class ServerTest {
     fun `bad joins get clear errors`() = testApplication {
         val client = setUp()
         val s = client.webSocketSession("/ws")
-        s.send(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "ZZZZZ"))
+        s.send(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "cat", "ZZZZZ"))
         assertEquals(ErrorCode.ROOM_NOT_FOUND, s.expect<ServerMessage.Error>().code)
-        s.send(ClientMessage.CreateRoom(Protocol.VERSION + 1, "Sam", RoomSettings()))
+        s.send(ClientMessage.CreateRoom(Protocol.VERSION + 1, "Sam", "cat", RoomSettings()))
         assertEquals(ErrorCode.VERSION_MISMATCH, s.expect<ServerMessage.Error>().code)
-        s.send(ClientMessage.CreateRoom(Protocol.VERSION, "   ", RoomSettings()))
+        s.send(ClientMessage.CreateRoom(Protocol.VERSION, "   ", "cat", RoomSettings()))
         assertEquals(ErrorCode.BAD_NAME, s.expect<ServerMessage.Error>().code)
         s.send(ClientMessage.StartMatch)
         assertEquals(ErrorCode.BAD_REQUEST, s.expect<ServerMessage.Error>().code)
@@ -92,7 +92,7 @@ class ServerTest {
     fun `a fifth player is turned away and a lone host needs bots`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Host", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Host", "cat", RoomSettings(fillWithBots = false)))
         val code = host.expect<ServerMessage.RoomUpdate>().room.code
 
         host.send(ClientMessage.StartMatch)
@@ -100,12 +100,12 @@ class ServerTest {
 
         val guests = List(3) { n ->
             client.webSocketSession("/ws").also {
-                it.send(ClientMessage.JoinRoom(Protocol.VERSION, "Guest", code))
+                it.send(ClientMessage.JoinRoom(Protocol.VERSION, "Guest", "cat", code))
                 it.expect<ServerMessage.RoomUpdate>()
             }
         }
         val extra = client.webSocketSession("/ws")
-        extra.send(ClientMessage.JoinRoom(Protocol.VERSION, "Late", code))
+        extra.send(ClientMessage.JoinRoom(Protocol.VERSION, "Late", "cat", code))
         assertEquals(ErrorCode.ROOM_FULL, extra.expect<ServerMessage.Error>().code)
 
         // Duplicate names are made unique.
@@ -123,13 +123,13 @@ class ServerTest {
     fun `two friends play a whole match and return to the lobby`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", RoomSettings(fillWithBots = true, matchDurationSeconds = 120, captureEnemyTerritory = true)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = true, matchDurationSeconds = 120, captureEnemyTerritory = true)))
         val created = host.expect<ServerMessage.RoomUpdate>()
         assertEquals(0, created.yourSeat)
         assertEquals(5, created.room.code.length)
 
         val guest = client.webSocketSession("/ws")
-        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", created.room.code.lowercase()))
+        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", "cat", created.room.code.lowercase()))
         val joined = guest.expect<ServerMessage.RoomUpdate>()
         assertEquals(1, joined.yourSeat)
         assertEquals(2, joined.room.members.size)
@@ -159,10 +159,10 @@ class ServerTest {
     fun `a dropped player rejoins the running match with their token`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = false)))
         val code = host.expect<ServerMessage.RoomUpdate>().room.code
         val guest = client.webSocketSession("/ws")
-        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", code))
+        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", "cat", code))
         val token = guest.expect<ServerMessage.RoomUpdate>().rejoinToken
 
         host.send(ClientMessage.StartMatch)
@@ -171,7 +171,7 @@ class ServerTest {
         guest.close()
 
         val back = client.webSocketSession("/ws")
-        back.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", code, rejoinToken = token))
+        back.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", "cat", code, rejoinToken = token))
         val again = back.expect<ServerMessage.MatchStart>()
         assertEquals(start.yourPlayerId, again.yourPlayerId)
         assertEquals(start.config, again.config)
@@ -190,11 +190,11 @@ class ServerTest {
         val manager = RoomManager(scope = scope, tickNanos = 500_000L, clock = { System.nanoTime() + skew.get() })
         val client = setUp(manager)
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = false)))
         val created = host.expect<ServerMessage.RoomUpdate>()
         val code = created.room.code
         val guest = client.webSocketSession("/ws")
-        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", code))
+        guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", "cat", code))
         guest.expect<ServerMessage.RoomUpdate>()
 
         suspend fun guestSeesHostDropped(): ServerMessage.RoomUpdate {
@@ -207,7 +207,7 @@ class ServerTest {
         host.close()
         assertEquals(0, guestSeesHostDropped().room.hostSeat)
         val back = client.webSocketSession("/ws")
-        back.send(ClientMessage.JoinRoom(Protocol.VERSION, "Ana", code, rejoinToken = created.rejoinToken))
+        back.send(ClientMessage.JoinRoom(Protocol.VERSION, "Ana", "cat", code, rejoinToken = created.rejoinToken))
         assertEquals(0, back.expect<ServerMessage.RoomUpdate>().room.hostSeat)
 
         // A long one: once the grace period is over (housekeeping runs every second), Bo is host.

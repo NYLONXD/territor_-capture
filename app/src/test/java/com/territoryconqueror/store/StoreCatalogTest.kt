@@ -1,5 +1,6 @@
 package com.territoryconqueror.store
 
+import com.territoryconqueror.character.GameCharacters
 import com.territoryconqueror.theme.GameThemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -31,6 +32,18 @@ class StoreCatalogTest {
         // who were using it keep it.
         assertTrue(StoreCatalog.forTheme(GameThemes.DEFAULT_ID)!!.isFree)
         assertTrue(StoreCatalog.forTheme(GameThemes.Midnight.id)!!.isFree)
+    }
+
+    @Test
+    fun `every character can be found in the store, and a few are free`() {
+        for (character in GameCharacters.all) {
+            val item = StoreCatalog.forCharacter(character.id)
+            assertNotNull("${character.id} has no store listing", item)
+            assertEquals(character.id, item!!.characterId)
+        }
+        assertTrue(StoreCatalog.forCharacter(GameCharacters.DEFAULT_ID)!!.isFree)
+        assertTrue(StoreCatalog.characters.count { it.isFree } >= 3)
+        assertTrue(StoreCatalog.characters.any { !it.isFree })
     }
 
     @Test

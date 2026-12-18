@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import com.territoryconqueror.core.model.MatchOutcome
 import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.model.PlayerStanding
 import com.territoryconqueror.data.CoinReward
+import com.territoryconqueror.ui.components.CharacterImage
 import com.territoryconqueror.ui.components.CoinIcon
 import com.territoryconqueror.ui.components.formatCoins
 import com.territoryconqueror.ui.components.Glyph
@@ -105,7 +105,7 @@ fun GameOverOverlay(
                     Spacer(Modifier.height(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ranked.forEachIndexed { rank, standing ->
-                            StandingRow(rank + 1, standing, state.names, isLocal = standing.playerId == me, tagYou = state.online)
+                            StandingRow(rank + 1, standing, state.names, state.characters, isLocal = standing.playerId == me, tagYou = state.online)
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -132,7 +132,14 @@ fun GameOverOverlay(
 }
 
 @Composable
-private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>, isLocal: Boolean, tagYou: Boolean) {
+private fun StandingRow(
+    rank: Int,
+    standing: PlayerStanding,
+    names: List<String>,
+    characters: List<String>,
+    isLocal: Boolean,
+    tagYou: Boolean,
+) {
     val color = TcColors.player(standing.playerId)
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -145,7 +152,7 @@ private fun StandingRow(rank: Int, standing: PlayerStanding, names: List<String>
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("$rank", style = TcType.Number, color = TcColors.TextMuted, modifier = Modifier.width(20.dp))
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        CharacterImage(characters.getOrElse(standing.playerId) { "" }, Modifier.size(28.dp), standing.playerId)
         Spacer(Modifier.width(10.dp))
         Text(
             nameOf(standing.playerId, names),

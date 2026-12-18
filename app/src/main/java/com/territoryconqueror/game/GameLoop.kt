@@ -61,7 +61,7 @@ class GameLoop(
      * game thread, and stays the same until the next match starts.
      */
     fun setDriver(newDriver: WorldDriver, theme: GameTheme) = post {
-        renderer.applyTheme(theme)
+        renderer.startMatch(theme, newDriver.characters)
         driver = newDriver
         lastFrameNanos = 0L
         lastPhase = null

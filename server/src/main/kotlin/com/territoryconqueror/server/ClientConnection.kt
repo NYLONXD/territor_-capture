@@ -141,7 +141,7 @@ class ClientConnection(
                 if (message.protocolVersion != Protocol.VERSION) return versionMismatch()
                 val name = Protocol.cleanName(message.name) ?: return error(ErrorCode.BAD_NAME, "Choose a name first")
                 val created = rooms.create() ?: return error(ErrorCode.SERVER_FULL, "The server is full, try again later")
-                enter(created, name, rejoinToken = null, settings = message.settings)
+                enter(created, name, message.character, rejoinToken = null, settings = message.settings)
             }
 
             is ClientMessage.JoinRoom -> {
@@ -150,7 +150,7 @@ class ClientConnection(
                 val name = Protocol.cleanName(message.name) ?: return error(ErrorCode.BAD_NAME, "Choose a name first")
                 val code = Protocol.cleanRoomCode(message.code)
                 val target = code?.let(rooms::find) ?: return error(ErrorCode.ROOM_NOT_FOUND, "No room with that code")
-                enter(target, name, message.rejoinToken, settings = null)
+                enter(target, name, message.character, message.rejoinToken, settings = null)
             }
 
             ClientMessage.LeaveRoom -> {
@@ -165,9 +165,9 @@ class ClientConnection(
         }
     }
 
-    private suspend fun enter(target: Room, name: String, rejoinToken: String?, settings: RoomSettings?) {
+    private suspend fun enter(target: Room, name: String, character: String, rejoinToken: String?, settings: RoomSettings?) {
         val reply = CompletableDeferred<ServerMessage.Error?>()
-        if (!target.post(RoomCommand.Join(this, name, rejoinToken, settings, reply))) {
+        if (!target.post(RoomCommand.Join(this, name, character, rejoinToken, settings, reply))) {
             return error(ErrorCode.ROOM_NOT_FOUND, "That room has closed")
         }
         val failure = reply.await()

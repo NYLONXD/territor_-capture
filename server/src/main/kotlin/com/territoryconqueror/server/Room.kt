@@ -32,6 +32,7 @@ internal sealed interface RoomCommand {
     class Join(
         val connection: ClientConnection,
         val name: String,
+        val character: String,
         val rejoinToken: String?,
         /** Set by the creator: the room's initial settings. */
         val settings: RoomSettings?,
@@ -54,7 +55,7 @@ class Room internal constructor(
     val code: String,
     private val manager: RoomManager,
 ) {
-    private class Seat(val index: Int, var name: String, val token: String) {
+    private class Seat(val index: Int, var name: String, val character: String, val token: String) {
         var connection: ClientConnection? = null
         var disconnectedAt = 0L
         /** Player id in the current match, or -1. */
@@ -67,6 +68,7 @@ class Room internal constructor(
         val world: World,
         val encoder: SnapshotEncoder,
         val names: List<String>,
+        val characters: List<String>,
         val inputs: Array<RemoteInput?>,
         val seats: Array<SeatSteering?>,
         var nextTickAt: Long,
@@ -169,7 +171,7 @@ class Room internal constructor(
             if (m != null && returning.playerId >= 0) {
                 m.inputs[returning.playerId]?.clear()
                 m.seats[returning.playerId]?.useHuman()
-                connection.send(ServerMessage.MatchStart(m.world.config, m.names, returning.playerId))
+                connection.send(ServerMessage.MatchStart(m.world.config, m.names, m.characters, returning.playerId))
                 returning.needsFull = true
             }
             if (returning.index != hostSeat && hostAway(manager.clock())) hostSeat = returning.index
@@ -184,7 +186,7 @@ class Room internal constructor(
 
         val firstMember = seats.all { it == null }
         if (firstMember && command.settings != null) settings = command.settings
-        val seat = Seat(free, uniqueName(command.name), manager.newToken())
+        val seat = Seat(free, uniqueName(command.name), Protocol.cleanCharacter(command.character), manager.newToken())
         seat.connection = connection
         seats[free] = seat
         if (firstMember || hostAway(manager.clock())) hostSeat = free
@@ -345,15 +347,16 @@ class Room internal constructor(
             }
         }
         val names = List(playerCount) { id -> if (id < humans) players[id].name else Protocol.BOT_NAMES[id] }
+        val characters = List(playerCount) { id -> if (id < humans) players[id].character else Protocol.BOT_CHARACTERS[id] }
         val world = World(config, steerings)
-        val m = Match(world, SnapshotEncoder(world), names, inputs, seatSteerings, manager.clock() + manager.tickNanos)
+        val m = Match(world, SnapshotEncoder(world), names, characters, inputs, seatSteerings, manager.clock() + manager.tickNanos)
         match = m
         log.info("Room {}: match started ({} humans, {} players, capture enemy {})", code, humans, playerCount, settings.captureEnemyTerritory)
 
         broadcastRoom()
         for (seat in players) {
             seat.needsFull = false
-            seat.connection?.send(ServerMessage.MatchStart(config, names, seat.playerId))
+            seat.connection?.send(ServerMessage.MatchStart(config, names, characters, seat.playerId))
         }
         broadcastSnapshot(m) // tick 0: the starting territories, so the board shows during the countdown
     }
@@ -405,7 +408,7 @@ class Room internal constructor(
         state = if (match != null) RoomState.PLAYING else RoomState.LOBBY,
         hostSeat = hostSeat,
         settings = settings,
-        members = seats.filterNotNull().map { Member(it.index, it.name, it.connection != null) },
+        members = seats.filterNotNull().map { Member(it.index, it.name, it.connection != null, it.character) },
     )
 
     private fun broadcastRoom() {

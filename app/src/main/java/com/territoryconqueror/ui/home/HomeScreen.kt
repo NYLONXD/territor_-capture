@@ -88,7 +88,7 @@ fun HomeScreen(
                     color = TcColors.TextSecondary,
                 )
                 Spacer(Modifier.height(28.dp))
-                ProfileChip(displayName(settings, account), profile, onProfile)
+                ProfileChip(displayName(settings, account), settings.characterId, profile, onProfile)
             }
 
             // Actions + stats
@@ -142,7 +142,7 @@ fun HomeScreen(
  * Who is playing: avatar, name, level and coins. Opens the profile (name, record, account).
  */
 @Composable
-private fun ProfileChip(name: String, profile: PlayerProfile, onClick: () -> Unit) {
+private fun ProfileChip(name: String, characterId: String, profile: PlayerProfile, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     val level = profile.level.level
     Row(
@@ -156,7 +156,7 @@ private fun ProfileChip(name: String, profile: PlayerProfile, onClick: () -> Uni
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayerAvatar(name, size = 44.dp)
+        PlayerAvatar(characterId, size = 44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.widthIn(max = 180.dp)) {
             Text(name, style = TcType.BodyStrong, color = TcColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -98,7 +98,10 @@ app/src/main/java/com/territoryconqueror/
 ├── feedback/                    Haptics
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
 │                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards
-├── store/                       StoreCatalog: what is for sale and the prices (themes so far)
+├── character/                   CharacterArt (reads the SVG files in assets/characters),
+│                                CharacterSprite (draws one in any player's colours),
+│                                CharacterLibrary, GameCharacters (the list)
+├── store/                       StoreCatalog: what is for sale and the prices
 ├── theme/                       GameTheme (all colours, immutable) + GameThemes (the themes, lookup by id)
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
@@ -221,8 +224,11 @@ smallest angle that does not.
 * **Camera** (`ArenaCamera`): glides after the local player and zooms out a little as their land grows.
   Before and after the match, and while watching, it shows the whole page.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
-  Heads, names, elimination scraps and a danger pulse on your trail are drawn on top, then the
-  mini-map. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.
+  Characters, names, elimination scraps and a danger pulse on your trail are drawn on top, then the
+  mini-map.
+* **Characters** are SVG files parsed once into paths. Three marker blues in a file are swapped for the
+  player's own shades, and the groups `eyes` and `pupils` move towards the heading; characters drawn
+  from above (`data-turns`) rotate instead. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.
 * Colours come from a `PlayerPalette` built from the match's `GameTheme` when the match starts
   (`GameLoop.setDriver`), so drawing only reads ready-made colour arrays.
 
@@ -240,7 +246,8 @@ smallest angle that does not.
 | 5 | Capture-enemy-territory rule; 2–4 players; online rooms (protocol, Ktor server, lobby UI) | ✅ |
 | 6 | Themes (five), a store paid in coins earned by playing, player profile and levels | ✅ |
 | 7 | Round page, free steering, smooth territory, follow camera and mini-map (protocol version 2) | ✅ |
-| 8 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
+| 8 | Characters drawn as SVG files, sold in the store and shown to friends online | ✅ |
+| 9 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
 
 ---
 

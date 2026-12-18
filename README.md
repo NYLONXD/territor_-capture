@@ -10,8 +10,11 @@ outside, your trail is your weak spot.
   5-character code; friends join with the code. The host can fill empty seats with bots.
 - **Capture enemy territory** (on by default, solo and online): your loops take rival land too. Switch
   it off and everyone's land is safe.
+- **Characters:** twelve of them, from a cat to a UFO, drawn as plain SVG files in
+  `app/src/main/assets/characters`. Yours takes on your colour, looks where you steer, and is what
+  friends see online. Three are free, the rest cost coins.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
-  Forest). Every match earns coins, which buy themes in the store. The profile shows your level,
+  Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
   record and name. Coins are in-game only (no real money) and are saved on the phone.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
   MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, and JUnit.
@@ -170,6 +173,7 @@ app/       the Android game
 | Page size, speeds, turn rate, match length, countdown, self-trail rule, early victory | `core/.../model/GameConfig.kt` |
 | AI behaviour per difficulty: loop sizes, caution, aggression, appetite for rival land | `core/.../ai/AiProfile.kt` |
 | Colours (board, players and UI, per theme) | `app/.../theme/GameThemes.kt` (the board and the UI both follow) |
+| Add or redraw a character | an SVG in `app/src/main/assets/characters` (the rules are in `app/.../character/CharacterArt.kt`), its name in `GameCharacters.kt`, its price in `StoreCatalog.kt` |
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
 | Store items and prices | `app/.../store/StoreCatalog.kt` |
 | Coins per match (played, territory, takedowns, win, new best) | `app/.../data/CoinRewards.kt` |
@@ -194,7 +198,7 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (41 tests):** the themes (Midnight keeps the original colours exactly; in every theme the
+- **app (48 tests):** every character's SVG file, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases at the same moment on a real DataStore),
   the store catalogue, the online display driver (smoothing, catching up after the app was in the

@@ -74,26 +74,29 @@ class OnlineRepository(private val scope: CoroutineScope) {
     private var generation = 0
     private var url = ""
     private var name = ""
+    private var character = ""
     private var roomCode: String? = null
     private var token: String? = null
     private var reconnectJob: Job? = null
     private var reconnectAttempt = 0
     private var pingJob: Job? = null
 
-    fun createRoom(serverUrl: String, playerName: String, settings: RoomSettings) = synchronized(lock) {
+    fun createRoom(serverUrl: String, playerName: String, characterId: String, settings: RoomSettings) = synchronized(lock) {
         resetRoomLocked()
         url = serverUrl
         name = playerName
+        character = characterId
         _match.value = null
-        open(ClientMessage.CreateRoom(Protocol.VERSION, playerName, settings), Status.CONNECTING)
+        open(ClientMessage.CreateRoom(Protocol.VERSION, playerName, characterId, settings), Status.CONNECTING)
     }
 
-    fun joinRoom(serverUrl: String, playerName: String, code: String) = synchronized(lock) {
+    fun joinRoom(serverUrl: String, playerName: String, characterId: String, code: String) = synchronized(lock) {
         resetRoomLocked()
         url = serverUrl
         name = playerName
+        character = characterId
         _match.value = null
-        open(ClientMessage.JoinRoom(Protocol.VERSION, playerName, code), Status.CONNECTING)
+        open(ClientMessage.JoinRoom(Protocol.VERSION, playerName, characterId, code), Status.CONNECTING)
     }
 
     fun leaveRoom() {
@@ -167,7 +170,7 @@ class OnlineRepository(private val scope: CoroutineScope) {
             delay(wait)
             synchronized(lock) {
                 val code = roomCode ?: return@launch
-                open(ClientMessage.JoinRoom(Protocol.VERSION, name, code, token), Status.RECONNECTING)
+                open(ClientMessage.JoinRoom(Protocol.VERSION, name, character, code, token), Status.RECONNECTING)
             }
         }
     }
@@ -201,7 +204,7 @@ class OnlineRepository(private val scope: CoroutineScope) {
             }
 
             is ServerMessage.MatchStart -> {
-                if (gen == generation) _match.value = NetworkMatch(message.config, message.names, message.yourPlayerId)
+                if (gen == generation) _match.value = NetworkMatch(message.config, message.names, message.characters, message.yourPlayerId)
             }
 
             is ServerMessage.Pong -> _state.update { it.copy(pingMs = (nowMillis() - message.nonce).coerceAtLeast(0)) }

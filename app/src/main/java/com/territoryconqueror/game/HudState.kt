@@ -1,5 +1,6 @@
 package com.territoryconqueror.game
 
+import com.territoryconqueror.character.GameCharacters
 import com.territoryconqueror.core.model.MatchPhase
 import com.territoryconqueror.theme.GameTheme
 
@@ -7,6 +8,7 @@ import com.territoryconqueror.theme.GameTheme
 data class PlayerHud(
     val id: Int,
     val name: String,
+    val characterId: String,
     val color: Int,
     val percent: Float,
     val alive: Boolean,
@@ -43,6 +45,7 @@ data class HudState(
                 PlayerHud(
                     id = p.id,
                     name = driver.names.getOrElse(p.id) { "Player ${p.id + 1}" },
+                    characterId = driver.characters.getOrElse(p.id) { GameCharacters.DEFAULT_ID },
                     color = theme.players[p.id].base,
                     percent = world.grid.ownedPercent(p.id),
                     alive = p.alive,

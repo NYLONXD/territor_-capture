@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The store: buying items with coins, and putting owned themes to use. */
+/** The store: buying items with coins, and putting owned themes and characters to use. */
 class StoreViewModel(
     private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
@@ -31,29 +31,33 @@ class StoreViewModel(
     /** A short confirmation or problem to show (and announce to screen readers), or null. */
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    /** Buys [item] and, for a theme, switches to it straight away. */
+    /** Buys [item] and switches to it straight away. */
     fun buyAndUse(item: StoreItem) {
         viewModelScope.launch {
             when (val result = profiles.purchase(item)) {
                 is PurchaseResult.Purchased -> {
-                    item.themeId?.let { settingsRepository.setThemeId(it) }
-                    _message.value = "${item.name} unlocked" + if (item.themeId != null) " and in use." else "."
+                    putToUse(item)
+                    _message.value = "${item.name} unlocked and in use."
                 }
 
-                PurchaseResult.AlreadyOwned -> item.themeId?.let { settingsRepository.setThemeId(it) }
+                PurchaseResult.AlreadyOwned -> putToUse(item)
                 is PurchaseResult.NotEnoughCoins -> _message.value = "You need ${result.missing} more coins for ${item.name}."
             }
         }
     }
 
-    /** Switches to an owned theme. */
+    /** Switches to an owned item. */
     fun use(item: StoreItem) {
-        val themeId = item.themeId ?: return
         if (!profile.value.owns(item)) return
         viewModelScope.launch {
-            settingsRepository.setThemeId(themeId)
+            putToUse(item)
             _message.value = "${item.name} is now in use."
         }
+    }
+
+    private suspend fun putToUse(item: StoreItem) {
+        item.themeId?.let { settingsRepository.setThemeId(it) }
+        item.characterId?.let { settingsRepository.setCharacterId(it) }
     }
 
     fun dismissMessage() {

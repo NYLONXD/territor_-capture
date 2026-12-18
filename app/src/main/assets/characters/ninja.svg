@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 116 116" stroke-linecap="round" stroke-linejoin="round">
+  <g id="sticker">
+    <path d="M82 40 L97 30 L94 46 L99 60 L82 54 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+    <circle cx="50" cy="52" r="37" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+  </g>
+  <path d="M82 40 L97 30 L94 46 L99 60 L82 54 Z" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <circle cx="50" cy="52" r="37" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <path d="M82 40 L97 30 L94 46 L99 60 L82 54 Z" fill="#2A74B0"/>
+  <circle cx="50" cy="52" r="37" fill="#36A9F7"/>
+  <rect x="17" y="38" width="66" height="27" rx="13.5" fill="#FFD9B5"/>
+  <path d="M15 39 Q50 22 85 39 L82 27 Q50 9 18 27 Z" fill="#2A74B0"/>
+  <circle cx="50" cy="24" r="5" fill="#FFC93C"/>
+  <g id="eyes">
+    <circle cx="36" cy="52" r="9" fill="#FFFFFF"/>
+    <circle cx="64" cy="52" r="9" fill="#FFFFFF"/>
+    <g id="pupils">
+      <circle cx="36" cy="52" r="5" fill="#1B1730"/>
+      <circle cx="37.8" cy="50" r="1.7" fill="#FFFFFF"/>
+      <circle cx="64" cy="52" r="5" fill="#1B1730"/>
+      <circle cx="65.8" cy="50" r="1.7" fill="#FFFFFF"/>
+    </g>
+  </g>
+  <path d="M25 41 L44 46 M75 41 L56 46" fill="none" stroke="#1B1730" stroke-width="5"/>
+</svg>

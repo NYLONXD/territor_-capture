@@ -3,6 +3,7 @@ package com.territoryconqueror
 import android.content.Context
 import com.territoryconqueror.audio.SoundEngine
 import com.territoryconqueror.auth.AccountRepository
+import com.territoryconqueror.character.CharacterLibrary
 import com.territoryconqueror.data.ProfileRepository
 import com.territoryconqueror.data.SettingsRepository
 import com.territoryconqueror.data.StatsRepository
@@ -31,6 +32,7 @@ class AppContainer(context: Context) {
     val profileRepository = ProfileRepository(appContext.profileDataStore, appScope)
     val soundEngine = SoundEngine(appContext, appScope)
     val haptics = Haptics(appContext)
+    val characters = CharacterLibrary(appContext.assets)
     val online = OnlineRepository(appScope)
     val accounts = AccountRepository(appContext)
 

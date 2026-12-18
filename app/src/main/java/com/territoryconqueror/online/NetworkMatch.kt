@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 class NetworkMatch(
     val config: GameConfig,
     val names: List<String>,
+    /** Character ids, indexed by player id. */
+    val characters: List<String>,
     val localPlayerId: Int,
 ) {
     val frames = ConcurrentLinkedQueue<SnapshotFrame>()

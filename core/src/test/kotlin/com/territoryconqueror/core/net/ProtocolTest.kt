@@ -27,9 +27,9 @@ class ProtocolTest {
     @Test
     fun `client messages survive a round trip`() {
         val settings = RoomSettings(fillWithBots = false, difficulty = Difficulty.EASY, matchDurationSeconds = 300, captureEnemyTerritory = true)
-        roundTrip(ClientMessage.CreateRoom(Protocol.VERSION, "Ünïcødé ✓", settings))
-        roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "AB2CD", rejoinToken = "f00dcafe"))
-        roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "AB2CD", rejoinToken = null))
+        roundTrip(ClientMessage.CreateRoom(Protocol.VERSION, "Ünïcødé ✓", "cat", settings))
+        roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "ufo", "AB2CD", rejoinToken = "f00dcafe"))
+        roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "", "AB2CD", rejoinToken = null))
         roundTrip(ClientMessage.LeaveRoom)
         roundTrip(ClientMessage.UpdateSettings(settings))
         roundTrip(ClientMessage.StartMatch)
@@ -47,14 +47,14 @@ class ProtocolTest {
             state = RoomState.PLAYING,
             hostSeat = 2,
             settings = RoomSettings(captureEnemyTerritory = true),
-            members = listOf(Member(0, "Ana", true), Member(2, "Bo", false)),
+            members = listOf(Member(0, "Ana", true, "cat"), Member(2, "Bo", false, "")),
         )
         roundTrip(ServerMessage.RoomUpdate(room, yourSeat = 2, rejoinToken = "0123456789abcdef"))
         val config = GameConfig(
             seed = -987654321012345L, playerCount = 4, humanCount = 2,
             rules = MatchRules.ROOM, captureEnemyTerritory = true, difficulty = Difficulty.EASY,
         )
-        roundTrip(ServerMessage.MatchStart(config, listOf("Ana", "Bo", "Ember", "Saffron"), yourPlayerId = 1))
+        roundTrip(ServerMessage.MatchStart(config, listOf("Ana", "Bo", "Ember", "Saffron"), listOf("cat", "", "robot", "ghost"), yourPlayerId = 1))
     }
 
     @Test
@@ -72,6 +72,9 @@ class ProtocolTest {
         assertEquals("Big Al", Protocol.cleanName("  Big\t\n  Al "))
         assertNull(Protocol.cleanName(" \u0000 "))
         assertEquals(Protocol.MAX_NAME_LENGTH, Protocol.cleanName("x".repeat(40))!!.length)
+        assertEquals("cat", Protocol.cleanCharacter("cat"))
+        assertEquals("", Protocol.cleanCharacter("../../etc/passwd"))
+        assertEquals("", Protocol.cleanCharacter("x".repeat(17)))
         assertEquals("ABCD3", Protocol.cleanRoomCode(" ab-cd3 "))
         assertNull(Protocol.cleanRoomCode("ABCD0"))  // 0 is not in the alphabet
         assertNull(Protocol.cleanRoomCode("ABC"))
@@ -80,7 +83,7 @@ class ProtocolTest {
     @Test
     fun `garbage never escapes as anything but a ProtocolException`() {
         val random = Random(7)
-        val valid = Protocol.encode(ClientMessage.CreateRoom(Protocol.VERSION, "Sam", RoomSettings()))
+        val valid = Protocol.encode(ClientMessage.CreateRoom(Protocol.VERSION, "Sam", "dot", RoomSettings()))
         repeat(20_000) { n ->
             val bytes = if (n % 2 == 0) {
                 ByteArray(random.nextInt(0, 40)) { random.nextInt().toByte() }

@@ -1,5 +1,6 @@
 package com.territoryconqueror.data
 
+import com.territoryconqueror.character.GameCharacters
 import com.territoryconqueror.core.model.Difficulty
 import com.territoryconqueror.theme.GameThemes
 
@@ -21,6 +22,8 @@ data class GameSettings(
     val signInPromptShown: Boolean = false,
     /** Id of the chosen look (see GameThemes). Applied to menus at once, to the board from the next match. */
     val themeId: String = GameThemes.DEFAULT_ID,
+    /** Id of the character you play as (see GameCharacters). */
+    val characterId: String = GameCharacters.DEFAULT_ID,
 ) {
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)

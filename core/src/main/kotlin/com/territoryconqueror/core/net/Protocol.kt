@@ -61,6 +61,18 @@ object Protocol {
     /** Bots in rooms are named after their colour (player ids 0-3: glacier, ember, saffron, iris). */
     val BOT_NAMES = listOf("Glacier bot", "Ember bot", "Saffron bot", "Iris bot")
 
+    /** The characters bots play as in rooms, by player id (see GameCharacters in the app). */
+    val BOT_CHARACTERS = listOf("robot", "ghost", "beetle", "octopus")
+
+    private const val MAX_CHARACTER_LENGTH = 16
+
+    /**
+     * A character id as sent by a client, or "" if it cannot be one. The server does not know the
+     * characters; an app that does not know an id shows its default character.
+     */
+    fun cleanCharacter(raw: String): String =
+        raw.takeIf { it.length <= MAX_CHARACTER_LENGTH && it.all { c -> c in 'a'..'z' || c in '0'..'9' || c == '-' } }.orEmpty()
+
     /** Trims and validates a player name. Returns null if nothing usable is left. */
     fun cleanName(raw: String): String? {
         val cleaned = raw.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
@@ -85,6 +97,7 @@ object Protocol {
                 w.byte(C_CREATE)
                 w.varInt(message.protocolVersion)
                 w.string(message.name, MAX_STRING_BYTES)
+                w.string(message.character, MAX_STRING_BYTES)
                 writeSettings(w, message.settings)
             }
 
@@ -92,6 +105,7 @@ object Protocol {
                 w.byte(C_JOIN)
                 w.varInt(message.protocolVersion)
                 w.string(message.name, MAX_STRING_BYTES)
+                w.string(message.character, MAX_STRING_BYTES)
                 w.string(message.code, MAX_STRING_BYTES)
                 w.string(message.rejoinToken ?: "", TOKEN_BYTES)
             }
@@ -120,10 +134,11 @@ object Protocol {
         if (bytes.size > MAX_CLIENT_FRAME) throw ProtocolException("Frame too large")
         val r = ByteReader(bytes)
         val message = when (val type = r.uByte()) {
-            C_CREATE -> ClientMessage.CreateRoom(r.varInt(), r.string(MAX_STRING_BYTES), readSettings(r))
+            C_CREATE -> ClientMessage.CreateRoom(r.varInt(), r.string(MAX_STRING_BYTES), r.string(MAX_STRING_BYTES), readSettings(r))
             C_JOIN -> ClientMessage.JoinRoom(
                 protocolVersion = r.varInt(),
                 name = r.string(MAX_STRING_BYTES),
+                character = r.string(MAX_STRING_BYTES),
                 code = r.string(MAX_STRING_BYTES),
                 rejoinToken = r.string(TOKEN_BYTES).ifEmpty { null },
             )
@@ -170,6 +185,7 @@ object Protocol {
                 writeConfig(w, message.config)
                 w.byte(message.names.size)
                 for (name in message.names) w.string(name, MAX_STRING_BYTES)
+                for (character in message.characters) w.string(character, MAX_STRING_BYTES)
                 w.byte(message.yourPlayerId)
             }
 
@@ -193,9 +209,10 @@ object Protocol {
                 val count = r.uByte()
                 if (count != config.playerCount) throw ProtocolException("Name count does not match players")
                 val names = List(count) { r.string(MAX_STRING_BYTES) }
+                val characters = List(count) { r.string(MAX_STRING_BYTES) }
                 val you = r.uByte()
                 if (you >= config.playerCount) throw ProtocolException("Bad player id")
-                ServerMessage.MatchStart(config, names, you)
+                ServerMessage.MatchStart(config, names, characters, you)
             }
 
             S_SNAPSHOT -> return ServerMessage.Snapshot(SnapshotCodec.decode(r), bytes)
@@ -252,6 +269,7 @@ object Protocol {
             w.byte(m.seat)
             w.string(m.name, MAX_STRING_BYTES)
             w.bool(m.connected)
+            w.string(m.character, MAX_STRING_BYTES)
         }
     }
 
@@ -265,7 +283,7 @@ object Protocol {
         val members = List(count) {
             val seat = r.uByte()
             if (seat >= RoomInfo.SEATS) throw ProtocolException("Bad seat")
-            Member(seat, r.string(MAX_STRING_BYTES), r.bool())
+            Member(seat, r.string(MAX_STRING_BYTES), r.bool(), r.string(MAX_STRING_BYTES))
         }
         return RoomInfo(code, state, host, settings, members)
     }
@@ -412,12 +430,19 @@ object Protocol {
 // -------------------------------------------------------------------------------------------------
 
 sealed interface ClientMessage {
-    data class CreateRoom(val protocolVersion: Int, val name: String, val settings: RoomSettings) : ClientMessage
+    data class CreateRoom(
+        val protocolVersion: Int,
+        val name: String,
+        /** Id of the character this player has chosen. */
+        val character: String,
+        val settings: RoomSettings,
+    ) : ClientMessage
 
     /** [rejoinToken] reclaims a seat after a dropped connection (from an earlier RoomUpdate). */
     data class JoinRoom(
         val protocolVersion: Int,
         val name: String,
+        val character: String,
         val code: String,
         val rejoinToken: String? = null,
     ) : ClientMessage
@@ -442,8 +467,13 @@ sealed interface ServerMessage {
     /** The room as it is now. [rejoinToken] lets this client reclaim [yourSeat] after a disconnect. */
     data class RoomUpdate(val room: RoomInfo, val yourSeat: Int, val rejoinToken: String) : ServerMessage
 
-    /** A match begins (or is in progress, for someone rejoining). [names] is indexed by player id. */
-    data class MatchStart(val config: GameConfig, val names: List<String>, val yourPlayerId: Int) : ServerMessage
+    /** A match begins (or is in progress, for someone rejoining). The lists are indexed by player id. */
+    data class MatchStart(
+        val config: GameConfig,
+        val names: List<String>,
+        val characters: List<String>,
+        val yourPlayerId: Int,
+    ) : ServerMessage
 
     /** World state from the server. [encoded] is the wire form (the server encodes once per room). */
     class Snapshot(val frame: SnapshotFrame, val encoded: ByteArray) : ServerMessage
@@ -482,7 +512,7 @@ data class RoomSettings(
     }
 }
 
-data class Member(val seat: Int, val name: String, val connected: Boolean)
+data class Member(val seat: Int, val name: String, val connected: Boolean, val character: String)
 
 data class RoomInfo(
     val code: String,

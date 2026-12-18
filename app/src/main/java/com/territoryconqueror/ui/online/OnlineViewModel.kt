@@ -45,6 +45,7 @@ class OnlineViewModel(private val container: AppContainer) : ViewModel() {
         online.createRoom(
             url,
             name,
+            s.characterId,
             RoomSettings(
                 fillWithBots = true,
                 difficulty = s.difficulty,
@@ -63,7 +64,7 @@ class OnlineViewModel(private val container: AppContainer) : ViewModel() {
         }
         val url = validServer(serverInput) ?: return
         remember(name, serverInput)
-        online.joinRoom(url, name, code)
+        online.joinRoom(url, name, container.settingsRepository.current.characterId, code)
     }
 
     /** The address actually used for [serverInput] (for display). */

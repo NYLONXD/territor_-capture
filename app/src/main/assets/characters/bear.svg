@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 116 116" stroke-linecap="round" stroke-linejoin="round">
+  <g id="sticker">
+    <circle cx="23" cy="25" r="13" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+    <circle cx="77" cy="25" r="13" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+    <circle cx="50" cy="54" r="36" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+  </g>
+  <circle cx="23" cy="25" r="13" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <circle cx="77" cy="25" r="13" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <circle cx="50" cy="54" r="36" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <circle cx="23" cy="25" r="13" fill="#36A9F7"/>
+  <circle cx="77" cy="25" r="13" fill="#36A9F7"/>
+  <circle cx="50" cy="54" r="36" fill="#36A9F7"/>
+  <circle cx="23" cy="25" r="6.5" fill="#9BD4FB"/>
+  <circle cx="77" cy="25" r="6.5" fill="#9BD4FB"/>
+  <ellipse cx="50" cy="69" rx="18" ry="14" fill="#9BD4FB"/>
+  <path d="M50 66 V73 M50 73 Q45 79 40 75 M50 73 Q55 79 60 75" fill="none" stroke="#1B1730" stroke-width="3.4"/>
+  <ellipse cx="50" cy="63" rx="7" ry="5" fill="#1B1730"/>
+  <ellipse cx="34" cy="33" rx="8" ry="5" fill="#FFFFFF" opacity="0.4"/>
+  <g id="eyes">
+    <circle cx="35" cy="48" r="9" fill="#FFFFFF"/>
+    <circle cx="65" cy="48" r="9" fill="#FFFFFF"/>
+    <g id="pupils">
+      <circle cx="35" cy="48" r="5" fill="#1B1730"/>
+      <circle cx="36.8" cy="46" r="1.7" fill="#FFFFFF"/>
+      <circle cx="65" cy="48" r="5" fill="#1B1730"/>
+      <circle cx="66.8" cy="46" r="1.7" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

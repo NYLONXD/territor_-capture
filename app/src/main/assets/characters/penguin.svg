@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 116 116" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M45 16 Q44 6 50 5 M53 16 Q55 9 61 9" fill="none" stroke="#2A74B0" stroke-width="5"/>
+  <g id="sticker">
+    <ellipse cx="50" cy="52" rx="37" ry="38" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="13"/>
+  </g>
+  <ellipse cx="50" cy="52" rx="37" ry="38" fill="#2A74B0" stroke="#2A74B0" stroke-width="5"/>
+  <ellipse cx="50" cy="52" rx="37" ry="38" fill="#36A9F7"/>
+  <path d="M50 34 Q37 20 25 35 Q15 53 31 69 Q50 84 69 69 Q85 53 75 35 Q63 20 50 34 Z" fill="#FFFFFF"/>
+  <ellipse cx="28" cy="63" rx="5" ry="3.5999999999999996" fill="#FF8FA3" opacity="0.75"/>
+  <ellipse cx="72" cy="63" rx="5" ry="3.5999999999999996" fill="#FF8FA3" opacity="0.75"/>
+  <path d="M40 57 Q50 50 60 57 Q50 71 40 57 Z" fill="#FF9F1C"/>
+  <g id="eyes">
+    <circle cx="36" cy="48" r="7" fill="#1B1730"/>
+    <circle cx="38.2" cy="45.4" r="2.4" fill="#FFFFFF"/>
+    <circle cx="64" cy="48" r="7" fill="#1B1730"/>
+    <circle cx="66.2" cy="45.4" r="2.4" fill="#FFFFFF"/>
+  </g>
+</svg>

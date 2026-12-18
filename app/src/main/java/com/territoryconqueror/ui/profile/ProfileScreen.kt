@@ -103,7 +103,7 @@ fun ProfileScreen(
             // Who you are
             Panel(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PlayerAvatar(name, size = 64.dp)
+                    PlayerAvatar(settings.characterId, size = 64.dp)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(name, style = TcType.Title, color = TcColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
