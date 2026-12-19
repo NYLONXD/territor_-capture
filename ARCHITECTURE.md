@@ -56,7 +56,7 @@ Key decisions:
 ## 2. Project directory structure
 
 ```
-core/src/main/kotlin/com/territoryconqueror/core/   PURE KOTLIN: engine + protocol (unit-tested)
+core/src/main/kotlin/com/genoma/territoryconqueror/core/   PURE KOTLIN: engine + protocol (unit-tested)
 ├── model/                       Grid, Player, Trail, Heading, Direction (keys), GameConfig,
 │                                GameEvent, MatchResult, PlayerIds
 ├── engine/                      World (tick pipeline), CaptureEngine (BFS), Steering,
@@ -69,13 +69,13 @@ core/src/main/kotlin/com/territoryconqueror/core/   PURE KOTLIN: engine + protoc
 └── net/                         Protocol, Wire (ByteWriter/ByteReader), Snapshot (encoder,
                                  frame, applier), RemoteInput, SeatSteering
 
-server/src/main/kotlin/com/territoryconqueror/server/   Ktor online server
+server/src/main/kotlin/com/genoma/territoryconqueror/server/   Ktor online server
 ├── Main.kt                      Netty + WebSockets, /ws and /health
 ├── RoomManager.kt               Rooms by code, codes and tokens from SecureRandom
 ├── Room.kt                      One actor coroutine per room: seats, host, 60 Hz match loop
 └── ClientConnection.kt          One WebSocket: validation, rate limit, ordered send queue
 
-app/src/main/java/com/territoryconqueror/
+app/src/main/java/com/genoma/territoryconqueror/
 ├── TerritoryApplication.kt      Application: creates AppContainer
 ├── AppContainer.kt              Manual dependency injection (repositories, audio, haptics, online)
 ├── MainActivity.kt              Single activity: immersive landscape, key input, Compose host

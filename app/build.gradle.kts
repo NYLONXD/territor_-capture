@@ -13,13 +13,13 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.territoryconqueror"
+    namespace = "com.genoma.territoryconqueror"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.territoryconqueror"
+        applicationId = "com.genoma.territoryconqueror"
         minSdk = 26
         targetSdk = 37
         versionCode = 2
