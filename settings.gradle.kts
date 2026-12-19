@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Scribblands"
+rootProject.name = "TerritoryConqueror"
 
 // :core   - pure Kotlin game engine + network protocol, shared by the app and the server
 // :server - online room server (Ktor), runs the authoritative simulation

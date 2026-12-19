@@ -1,0 +1,393 @@
+package com.genoma.territoryconqueror.game.render
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import com.genoma.territoryconqueror.character.CharacterLibrary
+import com.genoma.territoryconqueror.character.CharacterSprite
+import com.genoma.territoryconqueror.core.engine.World
+import com.genoma.territoryconqueror.core.layout.ArenaCamera
+import com.genoma.territoryconqueror.core.model.Grid
+import com.genoma.territoryconqueror.core.model.Heading
+import com.genoma.territoryconqueror.core.model.MatchPhase
+import com.genoma.territoryconqueror.core.model.Player
+import com.genoma.territoryconqueror.core.model.PlayerIds
+import com.genoma.territoryconqueror.core.model.Trail
+import com.genoma.territoryconqueror.theme.GameTheme
+import com.genoma.territoryconqueror.theme.GameThemes
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Draws a [World] onto a canvas. It reads the world and never modifies it.
+ *
+ * Runs on the game thread between simulation steps, so it always sees a consistent snapshot.
+ *
+ * Layers, bottom to top: the round page with everyone's land ([LandPainter]), trails, effects, heads
+ * with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
+ * the match, and while watching, it shows the whole page.
+ *
+ * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
+ * land changes hands.
+ *
+ * Colours come from [palette], which [startMatch] replaces. The renderer never
+ * reads Compose state, so the theme stays fixed for the whole match.
+ */
+class GameRenderer(private val density: Float, private val characters: CharacterLibrary) {
+
+    /** Colour tables of the current theme. Only touched on the game thread. */
+    private var palette = PlayerPalette(GameThemes.Default)
+
+    /** Everyone's character, by player id. */
+    private var sprites: List<CharacterSprite> = emptyList()
+
+    private val camera = ArenaCamera()
+    private val land = LandPainter()
+
+    private var renderedGrid: Grid? = null
+    private var lastNow = 0f
+
+    private val trailPath = Path()
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+
+    // "+3.2%" floating up from the local player after a capture.
+    private var seenCapturedCells = 0
+    private var gainText = ""
+    private var gainStart = Float.NEGATIVE_INFINITY
+
+    /**
+     * Gets ready for a match drawn in [theme]. Called on the game thread when a match starts, never
+     * during one. [characterIds] are indexed by player id.
+     */
+    fun startMatch(theme: GameTheme, characterIds: List<String>) {
+        if (theme != palette.theme) palette = PlayerPalette(theme)
+        sprites = characterIds.map(characters::sprite)
+    }
+
+    /** Called on the game thread whenever the surface size changes. */
+    fun onSurfaceSize(width: Int, height: Int) = camera.setView(width.toFloat(), height.toFloat())
+
+    /**
+     * @param alpha interpolation between the previous and current player positions (0..1).
+     * @param now fractional tick for animations.
+     * @param localPlayerId the player this phone controls: the camera follows them.
+     * @param names display names by player id, shown above the rivals.
+     */
+    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
+        canvas.drawColor(palette.screen)
+        if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
+        val dt = timeSinceLastFrame(world, now, localPlayerId)
+        moveCamera(world, alpha, dt, localPlayerId)
+        drawPage(canvas, world, alpha, now, localPlayerId)
+        drawLabels(canvas, world, alpha, now, localPlayerId, names)
+        if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
+    }
+
+    /**
+     * The match as scenery for the menus: nobody to follow, no names, no mini-map. The camera
+     * wanders slowly around the page.
+     */
+    fun renderScenery(canvas: Canvas, world: World, alpha: Float, now: Float) {
+        canvas.drawColor(palette.screen)
+        if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
+        val dt = timeSinceLastFrame(world, now, PlayerIds.NONE)
+        val seconds = now / world.config.ticksPerSecond
+        camera.moveTowards(
+            targetX = world.grid.center + cos(seconds * 0.07f) * world.grid.radius * 0.3f,
+            targetY = world.grid.center + sin(seconds * 0.11f) * world.grid.radius * 0.35f,
+            cellsAcross = SCENERY_CELLS,
+            dt = dt,
+            quickness = 1f,
+        )
+        drawPage(canvas, world, alpha, now, PlayerIds.NONE)
+    }
+
+    /** In seconds. Also notices a new match and starts over. */
+    private fun timeSinceLastFrame(world: World, now: Float, localPlayerId: Int): Float {
+        if (world.grid !== renderedGrid) {
+            renderedGrid = world.grid
+            camera.reset()
+            lastNow = now
+            seenCapturedCells = world.players.getOrNull(localPlayerId)?.capturedCells ?: 0
+            gainStart = Float.NEGATIVE_INFINITY
+        }
+        val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
+        lastNow = now
+        return dt
+    }
+
+    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+        land.update(world, now)
+        canvas.save()
+        canvas.translate(camera.viewWidth / 2, camera.viewHeight / 2)
+        canvas.scale(camera.scale, camera.scale)
+        canvas.translate(-camera.x, -camera.y)
+        land.draw(canvas, palette, now)
+        drawTrails(canvas, world, alpha, now, localPlayerId)
+        drawEffects(canvas, world, alpha, now)
+        drawHeads(canvas, world, alpha, now, localPlayerId)
+        canvas.restore()
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Camera
+    // ---------------------------------------------------------------------------------------------
+
+    /** True while the camera should stay with the local player rather than show the whole page. */
+    private fun following(world: World, localPlayerId: Int): Boolean {
+        val me = world.players.getOrNull(localPlayerId) ?: return false
+        return me.alive && when (world.phase) {
+            // A look at the whole page first, then swoop down to the player.
+            MatchPhase.COUNTDOWN -> world.countdownTicksLeft < SWOOP_SECONDS * world.config.ticksPerSecond
+            MatchPhase.PLAYING -> true
+            MatchPhase.FINISHED -> false
+        }
+    }
+
+    private fun moveCamera(world: World, alpha: Float, dt: Float, localPlayerId: Int) {
+        if (!following(world, localPlayerId)) {
+            camera.moveTowards(world.grid.center, world.grid.center, ArenaCamera.overviewCells(world.grid.size), dt, quickness = 2.5f)
+            return
+        }
+        val me = world.players[localPlayerId]
+        val h = headingOf(me, alpha)
+        camera.moveTowards(
+            // A little ahead of the player, to see what is coming.
+            targetX = headX(me, alpha) + cos(h) * LOOK_AHEAD,
+            targetY = headY(me, alpha) + sin(h) * LOOK_AHEAD,
+            cellsAcross = ArenaCamera.followCells(world.grid.ownedPercent(localPlayerId)),
+            dt = dt,
+            quickness = if (world.phase == MatchPhase.COUNTDOWN) 3f else 5f,
+        )
+    }
+
+    private fun headX(p: Player, alpha: Float) = if (p.alive) p.prevX + (p.x - p.prevX) * alpha else p.x
+    private fun headY(p: Player, alpha: Float) = if (p.alive) p.prevY + (p.y - p.prevY) * alpha else p.y
+    private fun headingOf(p: Player, alpha: Float) = p.prevHeading + Heading.delta(p.prevHeading, p.heading) * alpha
+
+    // ---------------------------------------------------------------------------------------------
+    // Trails
+    // ---------------------------------------------------------------------------------------------
+
+    private fun drawTrails(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+        val danger = trailDanger(world, localPlayerId)
+        for (p in world.players) {
+            if (!p.alive || !p.hasTrail) continue
+            buildTrailPath(p.trail, headX(p, alpha), headY(p, alpha))
+
+            val baseGlow = palette.theme.board.trailGlowAlpha
+            var glow = baseGlow
+            if (p.id == localPlayerId && danger > 0f) {
+                // Exposed and threatened: the glow pulses as a warning.
+                glow = (baseGlow + danger * (110 + 70 * sin(now * 0.45f))).toInt()
+            }
+            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], glow)
+            trailPaint.strokeWidth = TRAIL_WIDTH * 1.55f
+            canvas.drawPath(trailPath, trailPaint)
+            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], 215)
+            trailPaint.strokeWidth = TRAIL_WIDTH
+            canvas.drawPath(trailPath, trailPaint)
+            trailPaint.color = palette.trailCore[p.id]
+            trailPaint.strokeWidth = TRAIL_WIDTH * 0.36f
+            canvas.drawPath(trailPath, trailPaint)
+        }
+    }
+
+    /** One smooth curve through the trail's points, ending at the player. */
+    private fun buildTrailPath(trail: Trail, headX: Float, headY: Float) {
+        trailPath.rewind()
+        val start = min(1, trail.size - 1) // its round end then just reaches over the border of home
+        trailPath.moveTo(trail.x(start), trail.y(start))
+        var k = start + 2
+        while (k + 2 < trail.size) {
+            trailPath.quadTo(trail.x(k), trail.y(k), (trail.x(k) + trail.x(k + 2)) / 2, (trail.y(k) + trail.y(k + 2)) / 2)
+            k += 2
+        }
+        val last = trail.size - 1
+        trailPath.quadTo(trail.x(last), trail.y(last), headX, headY)
+    }
+
+    /** 0 = safe, 1 = an enemy is touching distance from the local player's trail. */
+    private fun trailDanger(world: World, localPlayerId: Int): Float {
+        val me = world.players.getOrNull(localPlayerId) ?: return 0f
+        if (!me.alive || !me.hasTrail) return 0f
+        var best = DANGER_RANGE
+        for (e in world.players) {
+            if (e.id == localPlayerId || !e.alive || !me.trail.mayBeNear(e.x, e.y, DANGER_RANGE)) continue
+            for (k in 0 until me.trail.size) best = min(best, hypot(e.x - me.trail.x(k), e.y - me.trail.y(k)))
+        }
+        return 1f - best / DANGER_RANGE
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Heads & effects
+    // ---------------------------------------------------------------------------------------------
+
+    private fun drawHeads(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+        for (p in world.players) {
+            if (!p.alive) continue
+            val x = headX(p, alpha)
+            val y = headY(p, alpha)
+            if (p.id == localPlayerId && world.phase == MatchPhase.COUNTDOWN) {
+                // "This is you": a beacon pulse while the countdown runs.
+                val pulse = (now % 45f) / 45f
+                ringPaint.strokeWidth = 0.8f
+                ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - pulse) * 220).toInt())
+                canvas.drawCircle(x, y, HEAD_RADIUS * (1.1f + pulse * 2.4f), ringPaint)
+            }
+            fillPaint.color = ColorMath.withAlpha(BLACK, 40)
+            canvas.drawOval(x - HEAD_RADIUS, y + HEAD_RADIUS * 0.75f, x + HEAD_RADIUS, y + HEAD_RADIUS * 1.45f, fillPaint)
+            sprites.getOrNull(p.id)?.draw(
+                canvas, x, y, SPRITE_SIZE, palette.theme.players[p.id],
+                heading = headingOf(p, alpha),
+                tilt = sin(now * 0.3f + p.id) * 6f, // a little waddle
+            )
+        }
+    }
+
+    private fun drawEffects(canvas: Canvas, world: World, alpha: Float, now: Float) {
+        for (p in world.players) {
+            val sinceElimination = now - p.eliminatedAtTick
+            if (!p.alive && sinceElimination >= 0f && sinceElimination < BURST_TICKS) {
+                drawBurst(canvas, p, sinceElimination / BURST_TICKS)
+            }
+            // Broken trail: a quick ring around the head.
+            val sinceBreak = now - p.lastTrailBreakTick
+            if (p.alive && sinceBreak >= 0f && sinceBreak < BREAK_TICKS) {
+                val t = sinceBreak / BREAK_TICKS
+                ringPaint.color = ColorMath.withAlpha(palette.marker, ((1f - t) * 210).toInt())
+                ringPaint.strokeWidth = 1.2f * (1f - t) + 0.1f
+                canvas.drawCircle(headX(p, alpha), headY(p, alpha), HEAD_RADIUS * (1.1f + t * 1.6f), ringPaint)
+            }
+        }
+    }
+
+    /** An eliminated player bursts into scraps of paper. */
+    private fun drawBurst(canvas: Canvas, p: Player, t: Float) {
+        ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 200).toInt())
+        ringPaint.strokeWidth = 1.6f * (1f - t) + 0.1f
+        canvas.drawCircle(p.x, p.y, HEAD_RADIUS * (1f + t * 3.2f), ringPaint)
+        val slowing = 1f - (1f - t) * (1f - t)
+        for (i in 0 until SCRAPS) {
+            val angle = (i * 2 * PI / SCRAPS + i % 3 * 0.35).toFloat()
+            val reach = HEAD_RADIUS * (2.2f + (i * 7 % 5) * 0.75f) * slowing
+            val size = (0.8f + (i * 5 % 4) * 0.28f) * (1f - t * 0.6f)
+            fillPaint.color = ColorMath.withAlpha(if (i % 3 == 0) palette.trailCore[p.id] else palette.player[p.id], ((1f - t * t) * 255).toInt())
+            canvas.save()
+            canvas.translate(p.x + cos(angle) * reach, p.y + sin(angle) * reach)
+            canvas.rotate(i * 40f + t * 300f * if (i % 2 == 0) 1 else -1)
+            canvas.drawRect(-size, -size * 0.6f, size, size * 0.6f, fillPaint)
+            canvas.restore()
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Text and mini-map (in screen pixels, so they stay crisp)
+    // ---------------------------------------------------------------------------------------------
+
+    private fun drawLabels(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
+        val above = SPRITE_SIZE * 0.5f * camera.scale + 5f * density
+        for (p in world.players) {
+            if (!p.alive || p.id == localPlayerId) continue
+            val name = names.getOrNull(p.id) ?: continue
+            drawText(canvas, name, camera.screenX(headX(p, alpha)), camera.screenY(headY(p, alpha)) - above, 12f * density, palette.ink[p.id], 255)
+        }
+
+        val me = world.players.getOrNull(localPlayerId) ?: return
+        if (me.capturedCells != seenCapturedCells) {
+            val percent = world.grid.percentOf(me.capturedCells - seenCapturedCells)
+            seenCapturedCells = me.capturedCells
+            if (percent >= MIN_GAIN_SHOWN) {
+                gainText = String.format(Locale.US, "+%.1f%%", percent)
+                gainStart = now
+            }
+        }
+        val t = (now - gainStart) / GAIN_TICKS
+        if (me.alive && t in 0f..1f) {
+            val y = camera.screenY(headY(me, alpha)) - above - t * 34f * density
+            drawText(canvas, gainText, camera.screenX(headX(me, alpha)), y, 20f * density, palette.ink[localPlayerId], ((1f - t * t) * 255).toInt())
+        }
+    }
+
+    /** Text with an outline in the page's colour, readable on top of anything. */
+    private fun drawText(canvas: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, alpha: Int) {
+        textPaint.textSize = size
+        textPaint.style = Paint.Style.STROKE
+        textPaint.strokeJoin = Paint.Join.ROUND
+        textPaint.strokeWidth = size * 0.28f
+        textPaint.color = ColorMath.withAlpha(palette.neutralTile, alpha * 9 / 10)
+        canvas.drawText(text, x, y, textPaint)
+        textPaint.style = Paint.Style.FILL
+        textPaint.color = ColorMath.withAlpha(color, alpha)
+        canvas.drawText(text, x, y, textPaint)
+    }
+
+    /** The whole page in the bottom right corner, with a dot for everyone. */
+    private fun drawMiniMap(canvas: Canvas, world: World, alpha: Float, localPlayerId: Int) {
+        val radius = MINI_MAP_RADIUS_DP * density
+        val cx = camera.viewWidth - radius - MINI_MAP_MARGIN_X_DP * density
+        val cy = camera.viewHeight - radius - MINI_MAP_MARGIN_Y_DP * density
+        val scale = radius / world.grid.radius
+        fillPaint.color = ColorMath.withAlpha(BLACK, 40)
+        canvas.drawCircle(cx, cy + 2f * density, radius + 3f * density, fillPaint)
+        fillPaint.color = palette.boardOutline
+        canvas.drawCircle(cx, cy, radius + 2.5f * density, fillPaint)
+
+        canvas.save()
+        canvas.translate(cx - radius, cy - radius)
+        canvas.scale(scale, scale)
+        land.drawMini(canvas, palette)
+        canvas.restore()
+
+        for (p in world.players) {
+            if (!p.alive) continue
+            val x = cx - radius + headX(p, alpha) * scale
+            val y = cy - radius + headY(p, alpha) * scale
+            val mine = p.id == localPlayerId
+            fillPaint.color = if (mine) palette.marker else PlayerPalette.WHITE
+            canvas.drawCircle(x, y, (if (mine) 4.4f else 3.4f) * density, fillPaint)
+            fillPaint.color = if (mine) PlayerPalette.WHITE else palette.edge[p.id]
+            canvas.drawCircle(x, y, 2.3f * density, fillPaint)
+        }
+    }
+
+    companion object {
+        /** Size of a player's head, in board cells. */
+        const val HEAD_RADIUS = 3.6f
+
+        /** The characters are drawn on a square this large; most of them fill three quarters of it. */
+        private const val SPRITE_SIZE = 10f
+
+        private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
+        private const val LOOK_AHEAD = 7f
+        private const val SWOOP_SECONDS = 2f
+        private const val SCENERY_CELLS = 104f
+        private const val BURST_TICKS = 46f
+        private const val SCRAPS = 18
+        private const val BREAK_TICKS = 26f
+        private const val DANGER_RANGE = 24f
+        private const val GAIN_TICKS = 70f
+        private const val MIN_GAIN_SHOWN = 0.2f
+        private const val BLACK = 0xFF000000.toInt()
+
+        private const val MINI_MAP_RADIUS_DP = 42f
+        private const val MINI_MAP_MARGIN_X_DP = 30f
+        private const val MINI_MAP_MARGIN_Y_DP = 24f
+    }
+}

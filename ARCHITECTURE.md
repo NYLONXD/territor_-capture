@@ -1,4 +1,4 @@
-# Scribblands: Architecture
+# Territory Conqueror: Architecture
 
 A landscape territory-capture arcade game for Android on a round page. Solo, you play
 against two rule-based AI opponents, fully offline. Online, up to four players share a room on a
