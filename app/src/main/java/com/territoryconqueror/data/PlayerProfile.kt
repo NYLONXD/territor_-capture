@@ -1,5 +1,6 @@
 package com.territoryconqueror.data
 
+import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.store.StoreItem
 
 /**
@@ -13,6 +14,12 @@ data class PlayerProfile(
     val lifetimeCoins: Int = 0,
     /** Ids of the store items bought. Free items are owned without being listed here. */
     val ownedItemIds: Set<String> = emptySet(),
+    /** The day (since 1970) the last daily gift was collected, or [DailyReward.NEVER]. */
+    val lastDailyClaim: Long = DailyReward.NEVER,
+    /** Daily gifts collected in a row, up to that day. */
+    val dailyStreak: Int = 0,
+    /** What was done on the last day played, for the daily missions. */
+    val missions: MissionTally = MissionTally(),
 ) {
     fun owns(item: StoreItem): Boolean = item.isFree || item.id in ownedItemIds
 
@@ -22,6 +29,26 @@ data class PlayerProfile(
     fun withReward(amount: Int): PlayerProfile {
         if (amount <= 0) return this
         return copy(coins = coins + amount, lifetimeCoins = lifetimeCoins + amount)
+    }
+
+    fun daily(today: Long): DailyStatus = DailyReward.status(lastDailyClaim, dailyStreak, today)
+
+    /** After collecting today's gift. Unchanged if it was collected already. */
+    fun claimDaily(today: Long): PlayerProfile {
+        val status = daily(today)
+        if (!status.claimable) return this
+        return withReward(status.coins).copy(lastDailyClaim = today, dailyStreak = status.streak)
+    }
+
+    /** After a finished match that earned [coins]. */
+    fun withMatch(coins: Int, result: MatchResult, playerId: Int, today: Long): PlayerProfile =
+        withReward(coins).copy(missions = missions.on(today).plus(result, playerId))
+
+    /** After collecting the reward of one of today's missions. Unchanged if there is none to collect. */
+    fun claimMission(mission: Mission, today: Long): PlayerProfile {
+        val tally = missions.on(today)
+        if (mission !in Missions.forDay(today) || !tally.canCollect(mission)) return this
+        return withReward(mission.reward).copy(missions = tally.copy(collected = tally.collected + mission.id))
     }
 
     /** Pure function: what buying [item] would do. [ProfileRepository.purchase] saves the result. */

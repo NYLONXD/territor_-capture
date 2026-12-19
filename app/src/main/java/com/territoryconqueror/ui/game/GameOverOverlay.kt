@@ -35,6 +35,7 @@ import com.territoryconqueror.ui.components.CharacterImage
 import com.territoryconqueror.ui.components.CoinIcon
 import com.territoryconqueror.ui.components.formatCoins
 import com.territoryconqueror.ui.components.Glyph
+import com.territoryconqueror.ui.components.GlyphIcon
 import com.territoryconqueror.ui.components.blockTouches
 import com.territoryconqueror.ui.components.Panel
 import com.territoryconqueror.ui.components.PrimaryButton
@@ -89,6 +90,14 @@ fun GameOverOverlay(
                     Text(subtitleFor(result, me, state.names), style = TcType.Body, color = TcColors.TextSecondary)
                     Spacer(Modifier.height(18.dp))
                     RewardLine(state.reward)
+                    for (mission in state.completedMissions) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlyphIcon(Glyph.CHECK, TcColors.playerInk(0), size = 16.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Mission done: ${mission.title}. Collect ${mission.reward} coins on the home screen.", style = TcType.Small, color = TcColors.TextPrimary)
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                     if (state.online) {
                         PrimaryButton("Back to room", onPrimary, Modifier.fillMaxWidth(), color = accent, glyph = Glyph.PLAY)

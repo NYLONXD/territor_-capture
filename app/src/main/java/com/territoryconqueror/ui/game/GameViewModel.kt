@@ -15,6 +15,7 @@ import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.core.net.Protocol
 import com.territoryconqueror.data.CoinRewards
 import com.territoryconqueror.data.CoinReward
+import com.territoryconqueror.data.Mission
 import com.territoryconqueror.data.PlayerStats
 import com.territoryconqueror.game.FeedbackDispatcher
 import com.territoryconqueror.game.GameLoop
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 sealed interface GameOverlay {
     data object None : GameOverlay
@@ -53,6 +55,8 @@ sealed interface GameOverlay {
         val isNewBest: Boolean,
         /** Coins this match earned (already added to the profile). */
         val reward: CoinReward,
+        /** Daily missions this match completed; their rewards wait on the home screen. */
+        val completedMissions: List<Mission>,
     ) : GameOverlay
 }
 
@@ -236,10 +240,10 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
             val update = if (isOnline) null else container.statsRepository.recordMatch(result)
             // Coins for solo and online matches alike; saved now, shown on the game-over card.
             val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true)
-            container.profileRepository.award(reward.total)
+            val missions = container.profileRepository.recordMatch(reward.total, result, localId, LocalDate.now().toEpochDay())
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {
-                _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward)
+                _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward, missions)
             }
         }
     }

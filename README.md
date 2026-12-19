@@ -14,6 +14,8 @@ outside, your trail is your weak spot.
   `app/src/main/assets/characters`. Yours takes on your colour, looks where you steer, and is what
   friends see online. Three are free, the rest cost coins.
 - **A living menu:** behind the home screen bots play a real match, with your character up front.
+- **Reasons to come back:** a daily gift that grows over seven days in a row, and three daily
+  missions (solo and online matches count). Both pay coins.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
   Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
   record and name. Coins are in-game only (no real money) and are saved on the phone.
@@ -40,7 +42,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (138)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (149)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -178,6 +180,7 @@ app/       the Android game
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
 | Store items and prices | `app/.../store/StoreCatalog.kt` |
 | Coins per match (played, territory, takedowns, win, new best) | `app/.../data/CoinRewards.kt` |
+| Daily gifts, and the pool of daily missions with their rewards | `app/.../data/DailyReward.kt`, `app/.../data/Missions.kt` |
 | Starter coins and how fast levels come | `app/.../data/PlayerProfile.kt` (`STARTER_COINS`, `Levels`) |
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
@@ -199,9 +202,10 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (48 tests):** every character's SVG file, the themes (Midnight keeps the original colours exactly; in every theme the
+- **app (59 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+  missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
-  rewards, purchases and levels (including two purchases at the same moment on a real DataStore),
+  rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),
   the store catalogue, the online display driver (smoothing, catching up after the app was in the
   background), server address parsing, statistics, sound synthesis and the WAV cache.
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the

@@ -5,8 +5,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.territoryconqueror.core.model.MatchResult
 import com.territoryconqueror.store.StoreItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.io.IOException
 
 /**
- * Saves the [PlayerProfile] (coins and bought items) with DataStore, on this device only.
+ * Saves the [PlayerProfile] (coins, bought items, daily gifts and missions) with DataStore, on this device only.
  *
  * Every change goes through `dataStore.edit`, which runs one change at a time, so two quick taps
  * on "Buy" can never spend the same coins twice.
@@ -31,14 +34,28 @@ class ProfileRepository(
         .map { it.toProfile() }
         .stateIn(scope, SharingStarted.Eagerly, PlayerProfile())
 
-    /** Adds coins earned in a match. Returns the profile after the change. */
-    suspend fun award(coins: Int): PlayerProfile {
-        var after = PlayerProfile()
-        dataStore.edit { prefs ->
-            after = prefs.toProfile().withReward(coins)
-            prefs.write(after)
+    /**
+     * Adds a finished match: its [coins], and what it did for today's missions.
+     * @return the missions this match completed.
+     */
+    suspend fun recordMatch(coins: Int, result: MatchResult, playerId: Int, today: Long): List<Mission> {
+        var completed = emptyList<Mission>()
+        change { before ->
+            before.withMatch(coins, result, playerId, today).also { after ->
+                completed = Missions.forDay(today).filter { after.missions.isDone(it) && !before.missions.on(today).isDone(it) }
+            }
         }
-        return after
+        return completed
+    }
+
+    /** Collects today's gift. Does nothing if it was collected already. */
+    suspend fun claimDaily(today: Long) = change { it.claimDaily(today) }
+
+    /** Collects the reward of a finished mission, once. */
+    suspend fun claimMission(mission: Mission, today: Long) = change { it.claimMission(mission, today) }
+
+    private suspend fun change(transform: (PlayerProfile) -> PlayerProfile) {
+        dataStore.edit { prefs -> prefs.write(transform(prefs.toProfile())) }
     }
 
     /** Buys [item] if the player can afford it and doesn't own it yet. */
@@ -57,6 +74,18 @@ class ProfileRepository(
             coins = this[COINS] ?: defaults.coins, // a new player gets the starter coins
             lifetimeCoins = this[LIFETIME_COINS] ?: defaults.lifetimeCoins,
             ownedItemIds = this[OWNED] ?: defaults.ownedItemIds,
+            lastDailyClaim = this[DAILY_DAY] ?: defaults.lastDailyClaim,
+            dailyStreak = this[DAILY_STREAK] ?: defaults.dailyStreak,
+            missions = MissionTally(
+                day = this[MISSION_DAY] ?: DailyReward.NEVER,
+                matches = this[MISSION_MATCHES] ?: 0,
+                wins = this[MISSION_WINS] ?: 0,
+                takedowns = this[MISSION_TAKEDOWNS] ?: 0,
+                captured = this[MISSION_CAPTURED] ?: 0f,
+                held = this[MISSION_HELD] ?: 0f,
+                survived = this[MISSION_SURVIVED] ?: 0,
+                collected = this[MISSION_COLLECTED] ?: emptySet(),
+            ),
         )
     }
 
@@ -64,11 +93,32 @@ class ProfileRepository(
         this[COINS] = profile.coins
         this[LIFETIME_COINS] = profile.lifetimeCoins
         this[OWNED] = profile.ownedItemIds
+        this[DAILY_DAY] = profile.lastDailyClaim
+        this[DAILY_STREAK] = profile.dailyStreak
+        val tally = profile.missions
+        this[MISSION_DAY] = tally.day
+        this[MISSION_MATCHES] = tally.matches
+        this[MISSION_WINS] = tally.wins
+        this[MISSION_TAKEDOWNS] = tally.takedowns
+        this[MISSION_CAPTURED] = tally.captured
+        this[MISSION_HELD] = tally.held
+        this[MISSION_SURVIVED] = tally.survived
+        this[MISSION_COLLECTED] = tally.collected
     }
 
     private companion object {
         val COINS = intPreferencesKey("coins")
         val LIFETIME_COINS = intPreferencesKey("lifetime_coins")
         val OWNED = stringSetPreferencesKey("owned_items")
+        val DAILY_DAY = longPreferencesKey("daily_claim_day")
+        val DAILY_STREAK = intPreferencesKey("daily_streak")
+        val MISSION_DAY = longPreferencesKey("mission_day")
+        val MISSION_MATCHES = intPreferencesKey("mission_matches")
+        val MISSION_WINS = intPreferencesKey("mission_wins")
+        val MISSION_TAKEDOWNS = intPreferencesKey("mission_takedowns")
+        val MISSION_CAPTURED = floatPreferencesKey("mission_captured")
+        val MISSION_HELD = floatPreferencesKey("mission_held")
+        val MISSION_SURVIVED = intPreferencesKey("mission_survived")
+        val MISSION_COLLECTED = stringSetPreferencesKey("mission_collected")
     }
 }

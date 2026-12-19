@@ -98,7 +98,8 @@ app/src/main/java/com/territoryconqueror/
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
-│                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards
+│                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards,
+│                                DailyReward and Missions (both pure functions of the day)
 ├── character/                   CharacterArt (reads the SVG files in assets/characters),
 │                                CharacterSprite (draws one in any player's colours),
 │                                CharacterLibrary, GameCharacters (the list)
@@ -109,7 +110,8 @@ app/src/main/java/com/territoryconqueror/
     ├── theme/                   Colours, typography, theme
     ├── components/              Buttons, text input, logo mark, icons, panels, CharacterImage,
     │                            LiveBackdrop (the match behind the menus)
-    ├── home/                    HomeScreen + HomeViewModel
+    ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
+    │                            DailyCards (gift and missions)
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
@@ -253,7 +255,8 @@ smallest angle that does not.
 | 7 | Round page, free steering, smooth territory, follow camera and mini-map (protocol version 2) | ✅ |
 | 8 | Characters drawn as SVG files, sold in the store and shown to friends online | ✅ |
 | 9 | Living home screen: a bot match as backdrop, your character as the star | ✅ |
-| 10 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
+| 10 | Home screen with a curved bottom bar; daily reward and daily missions | ✅ |
+| 11 | Future: client-side prediction, more store items, more modes, localisation | ⏳ |
 
 ---
 

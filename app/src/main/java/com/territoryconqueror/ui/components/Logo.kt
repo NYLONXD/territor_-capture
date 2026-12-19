@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -46,8 +47,8 @@ private val LOGO_TRAIL = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 
 private val LOGO_PRIZE = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 10f), Offset(76f, 20f), Offset(84f, 44f), Offset(76f, 64f), Offset(56f, 72f))
 
 @Composable
-fun Wordmark(modifier: Modifier = Modifier, scale: Float = 1f) {
-    Column(modifier) {
+fun Wordmark(modifier: Modifier = Modifier, scale: Float = 1f, centered: Boolean = false) {
+    Column(modifier, horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         Text("TERRITORY", style = TcType.Label.copy(fontSize = 13.sp * scale, letterSpacing = 6.sp * scale), color = TcColors.TextSecondary)
         Text("Conqueror", style = TcType.Hero.copy(fontSize = TcType.Hero.fontSize * scale, lineHeight = TcType.Hero.lineHeight * scale), color = TcColors.TextPrimary)
     }

@@ -1,6 +1,9 @@
 package com.territoryconqueror.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.territoryconqueror.core.model.PlayerIds
 import com.territoryconqueror.store.StoreCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,60 +11,108 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
-/** The real repository, saving to a temporary file instead of the phone's storage. */
+/**
+ * Keeps preferences in memory and, like the real DataStore, runs one update at a time. (The real one
+ * cannot save twice to the same file in a unit test on Windows: it can't replace the old file there.)
+ */
+private class MemoryDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    private val lock = Mutex()
+    override val data: Flow<Preferences> = state
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        lock.withLock { transform(state.value).also { state.value = it } }
+}
+
 class ProfileRepositoryTest {
 
-    @get:Rule
-    val temp = TemporaryFolder()
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val repository by lazy {
-        val store = PreferenceDataStoreFactory.create(scope = scope) { File(temp.root, "profile.preferences_pb") }
-        ProfileRepository(store, scope)
-    }
+    private val store = MemoryDataStore()
+    private val repository = ProfileRepository(store, scope)
 
     private val candy = StoreCatalog.forTheme("candy")!! // 400 coins
     private val forest = StoreCatalog.forTheme("forest")!! // 400 coins
+    private val today = 20_000L
 
     @After
     fun tearDown() = scope.cancel()
 
+    private suspend fun earn(coins: Int) = repository.recordMatch(coins, testMatch(), PlayerIds.HUMAN, today)
+
+    /** What a fresh start of the app would read from the store. */
+    private suspend fun saved(): PlayerProfile {
+        val fresh = ProfileRepository(store, scope)
+        val expected = store.data.first() // the flow below starts with defaults until this has been read
+        return fresh.profile.first { it != PlayerProfile() || expected == emptyPreferences() }
+    }
+
     @Test
-    fun `rewards are added to the starter coins`() = runBlocking {
-        val after = repository.award(50)
+    fun `match coins are added to the starter coins and saved`() = runBlocking {
+        earn(50)
+        val after = saved()
         assertEquals(PlayerProfile.STARTER_COINS + 50, after.coins)
         assertEquals(50, after.lifetimeCoins)
+        assertEquals(1, after.missions.matches)
+        assertEquals(today, after.missions.day)
     }
 
     @Test
     fun `a purchase is saved and can't be repeated`() = runBlocking {
-        repository.award(400) // 100 starter + 400 = 500
+        earn(400) // 100 starter + 400 = 500
         val first = repository.purchase(candy)
         first as PurchaseResult.Purchased
         assertEquals(100, first.profile.coins)
         assertSame(PurchaseResult.AlreadyOwned, repository.purchase(candy))
+        assertTrue(saved().owns(candy))
     }
 
     @Test
     fun `two purchases at the same moment can't spend the same coins twice`() = runBlocking {
-        repository.award(300) // 400 coins: enough for one of the two themes, not both
+        earn(300) // 400 coins: enough for one of the two themes, not both
         val results = listOf(
             async { repository.purchase(candy) },
             async { repository.purchase(forest) },
         ).awaitAll()
         assertEquals(1, results.count { it is PurchaseResult.Purchased })
         assertTrue(results.any { it is PurchaseResult.NotEnoughCoins })
-        assertEquals(0, repository.award(0).coins)
+        assertEquals(0, saved().coins)
+    }
+
+    @Test
+    fun `tapping Collect twice pays once`() = runBlocking {
+        List(5) { async(Dispatchers.Default) { repository.claimDaily(today) } }.awaitAll()
+        val after = saved()
+        assertEquals(PlayerProfile.STARTER_COINS + DailyReward.COINS[0], after.coins)
+        assertEquals(1, after.dailyStreak)
+        assertEquals(today, after.lastDailyClaim)
+    }
+
+    @Test
+    fun `a match reports a mission once, and its reward is paid once`() = runBlocking {
+        // Find a day that asks for one victory.
+        val day = (today..today + 500).first { d -> Missions.forDay(d).any { it.id == "win1" } }
+        val win = Missions.forDay(day).first { it.id == "win1" }
+        val done = repository.recordMatch(10, testMatch(won = true), PlayerIds.HUMAN, day)
+        assertTrue(win in done)
+        assertTrue("already done", win !in repository.recordMatch(10, testMatch(won = true), PlayerIds.HUMAN, day))
+
+        val before = saved().coins
+        repository.claimMission(win, day)
+        repository.claimMission(win, day)
+        val after = saved()
+        assertEquals(before + win.reward, after.coins)
+        assertEquals(setOf("win1"), after.missions.collected)
+        assertEquals(2, after.missions.wins)
     }
 }

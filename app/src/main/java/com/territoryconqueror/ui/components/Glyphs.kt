@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
-enum class Glyph { PAUSE, PLAY, BACK, NEXT, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK }
+enum class Glyph { PAUSE, PLAY, BACK, NEXT, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK, GIFT, FLAG }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
@@ -141,6 +141,31 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: D
                 drawCircle(color, radius = w * 0.17f, center = Offset(w * 0.5f, w * 0.34f))
                 drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = true,
                     topLeft = Offset(w * 0.2f, w * 0.58f), size = Size(w * 0.6f, w * 0.5f))
+            }
+
+            Glyph.GIFT -> {
+                // A box with a ribbon and a bow.
+                drawRoundRect(color, Offset(w * 0.14f, w * 0.34f), Size(w * 0.32f, w * 0.16f), CornerRadius(w * 0.04f))
+                drawRoundRect(color, Offset(w * 0.54f, w * 0.34f), Size(w * 0.32f, w * 0.16f), CornerRadius(w * 0.04f))
+                drawRoundRect(color, Offset(w * 0.2f, w * 0.56f), Size(w * 0.26f, w * 0.3f), CornerRadius(w * 0.05f))
+                drawRoundRect(color, Offset(w * 0.54f, w * 0.56f), Size(w * 0.26f, w * 0.3f), CornerRadius(w * 0.05f))
+                val bow = Stroke(width = w * 0.09f, cap = StrokeCap.Round)
+                drawCircle(color, radius = w * 0.1f, center = Offset(w * 0.37f, w * 0.2f), style = bow)
+                drawCircle(color, radius = w * 0.1f, center = Offset(w * 0.63f, w * 0.2f), style = bow)
+            }
+
+            Glyph.FLAG -> {
+                drawLine(color, Offset(w * 0.26f, w * 0.14f), Offset(w * 0.26f, w * 0.88f), strokeWidth = w * 0.11f, cap = StrokeCap.Round)
+                val flag = Path().apply {
+                    moveTo(w * 0.26f, w * 0.16f)
+                    quadraticTo(w * 0.45f, w * 0.06f, w * 0.6f, w * 0.18f)
+                    quadraticTo(w * 0.72f, w * 0.27f, w * 0.88f, w * 0.18f)
+                    lineTo(w * 0.88f, w * 0.52f)
+                    quadraticTo(w * 0.72f, w * 0.62f, w * 0.58f, w * 0.52f)
+                    quadraticTo(w * 0.44f, w * 0.43f, w * 0.26f, w * 0.54f)
+                    close()
+                }
+                drawPath(flag, color)
             }
 
             Glyph.LOCK -> {
