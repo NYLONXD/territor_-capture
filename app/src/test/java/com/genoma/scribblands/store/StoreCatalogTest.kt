@@ -1,0 +1,53 @@
+package com.genoma.scribblands.store
+
+import com.genoma.scribblands.character.GameCharacters
+import com.genoma.scribblands.theme.GameThemes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StoreCatalogTest {
+
+    @Test
+    fun `every theme can be found in the store`() {
+        for (theme in GameThemes.all) {
+            val item = StoreCatalog.forTheme(theme.id)
+            assertNotNull("${theme.id} has no store listing", item)
+            assertEquals(theme.id, item!!.themeId)
+            assertEquals(StoreCategory.THEMES, item.category)
+        }
+        assertEquals(GameThemes.all.size, StoreCatalog.themes.size)
+    }
+
+    @Test
+    fun `item ids are unique and prices are never negative`() {
+        assertEquals(StoreCatalog.all.size, StoreCatalog.all.map { it.id }.toSet().size)
+        for (item in StoreCatalog.all) assertTrue("${item.id} has a negative price", item.price >= 0)
+    }
+
+    @Test
+    fun `the default theme and Midnight are free`() {
+        // Everyone starts on the default; Midnight was the only look before themes, so players
+        // who were using it keep it.
+        assertTrue(StoreCatalog.forTheme(GameThemes.DEFAULT_ID)!!.isFree)
+        assertTrue(StoreCatalog.forTheme(GameThemes.Midnight.id)!!.isFree)
+    }
+
+    @Test
+    fun `every character can be found in the store, and a few are free`() {
+        for (character in GameCharacters.all) {
+            val item = StoreCatalog.forCharacter(character.id)
+            assertNotNull("${character.id} has no store listing", item)
+            assertEquals(character.id, item!!.characterId)
+        }
+        assertTrue(StoreCatalog.forCharacter(GameCharacters.DEFAULT_ID)!!.isFree)
+        assertTrue(StoreCatalog.characters.count { it.isFree } >= 3)
+        assertTrue(StoreCatalog.characters.any { !it.isFree })
+    }
+
+    @Test
+    fun `at least one theme is for sale`() {
+        assertTrue(StoreCatalog.themes.any { !it.isFree })
+    }
+}

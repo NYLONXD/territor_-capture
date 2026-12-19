@@ -1,0 +1,31 @@
+package com.genoma.scribblands.data
+
+import com.genoma.scribblands.character.GameCharacters
+import com.genoma.scribblands.core.model.Difficulty
+import com.genoma.scribblands.theme.GameThemes
+
+/** User preferences, persisted with DataStore by [SettingsRepository]. */
+data class GameSettings(
+    val soundEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true,
+    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val musicVolume: Float = 0.45f,
+    val effectsVolume: Float = 0.8f,
+    val matchDurationSeconds: Int = 180,
+    /** Solo rule: closing a loop also takes rival territory. */
+    val captureEnemyTerritory: Boolean = true,
+    /** Name shown to others in online rooms (empty until the player picks one). */
+    val playerName: String = "",
+    /** Online server address as typed by the player (empty = the build's default server). */
+    val serverUrl: String = "",
+    /** The sign-in page has been offered once (signed in or chose to play offline). */
+    val signInPromptShown: Boolean = false,
+    /** Id of the chosen look (see GameThemes). Applied to menus at once, to the board from the next match. */
+    val themeId: String = GameThemes.DEFAULT_ID,
+    /** Id of the character you play as (see GameCharacters). */
+    val characterId: String = GameCharacters.DEFAULT_ID,
+) {
+    companion object {
+        val MATCH_DURATIONS = listOf(120, 180, 300)
+    }
+}

@@ -23,7 +23,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.genoma.territoryconqueror.server.MainKt")
+    mainClass.set("com.genoma.scribblands.server.MainKt")
 }
 
 dependencies {

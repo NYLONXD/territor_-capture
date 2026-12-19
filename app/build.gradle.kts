@@ -13,17 +13,17 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.genoma.territoryconqueror"
+    namespace = "com.genoma.scribblands"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.genoma.territoryconqueror"
+        applicationId = "com.genoma.scribblands"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "3.1.1"
 
         // Default online server. Override without code changes by adding to local.properties or
         // gradle.properties:  tc.serverUrl=wss://your-server.example.com/ws
