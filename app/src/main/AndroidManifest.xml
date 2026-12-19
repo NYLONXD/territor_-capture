@@ -17,11 +17,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TerritoryConqueror">
+        android:theme="@style/Theme.Scribblands">
 
         <activity
             android:name=".MainActivity"
-            android:theme="@style/Theme.TerritoryConqueror.Starting"
+            android:theme="@style/Theme.Scribblands.Starting"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"

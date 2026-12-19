@@ -22,7 +22,7 @@ import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
 /**
- * The Territory Conqueror mark: a patch of land, a trail that leaves it and swings around, and the
+ * The Scribblands mark: a patch of land, a trail that leaves it and swings around, and the
  * player about to close the loop. The land to be won shines through inside.
  */
 @Composable

@@ -84,7 +84,7 @@ fun LobbyScreen(viewModel: OnlineViewModel, onLeave: () -> Unit) {
         viewModel.resolvedServer(settings.serverUrl) != viewModel.resolvedServer("")
     fun share() {
         val text = buildString {
-            append("Join my Territory Conqueror room: ${room.code}")
+            append("Join my Scribblands room: ${room.code}")
             if (customServer) append("\nServer: ${viewModel.resolvedServer(settings.serverUrl)}")
         }
         val send = Intent(Intent.ACTION_SEND).apply {

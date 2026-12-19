@@ -1,4 +1,4 @@
-# Territory Conqueror online server.
+# Scribblands online server.
 #
 # Build from the project root (the server shares the :core module with the app):
 #   docker build -f server/Dockerfile -t territory-server .

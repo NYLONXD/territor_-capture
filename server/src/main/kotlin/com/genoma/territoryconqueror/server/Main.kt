@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Territory Conqueror online server.
+ * Scribblands online server.
  *
  * Environment:
  *   PORT       port to listen on (default 8080; most hosts set this)
@@ -42,7 +42,7 @@ fun Application.territoryServer(rooms: RoomManager) {
         masking = false
     }
     routing {
-        get("/") { call.respondText("Territory Conqueror server - protocol v${Protocol.VERSION}, ${rooms.roomCount} rooms\n") }
+        get("/") { call.respondText("Scribblands server - protocol v${Protocol.VERSION}, ${rooms.roomCount} rooms\n") }
         get("/health") { call.respondText("ok") }
         webSocket("/ws") { ClientConnection(this, rooms).run() }
     }

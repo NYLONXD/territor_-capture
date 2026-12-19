@@ -23,7 +23,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 2
-        versionName = "1.1.0"
+        versionName = "3.1.1"
 
         // Default online server. Override without code changes by adding to local.properties or
         // gradle.properties:  tc.serverUrl=wss://your-server.example.com/ws

@@ -1,4 +1,4 @@
-# Territory Conqueror
+# Scribblands
 
 A territory-capture game for Android, written in Kotlin. Leave your territory, draw a
 trail, close the loop, and everything you enclosed becomes yours. Watch out: while you are

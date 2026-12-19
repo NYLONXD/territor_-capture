@@ -176,7 +176,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "The address of a Territory Conqueror server (see the project README). Leave empty for the default.",
+                "The address of a Scribblands server (see the project README). Leave empty for the default.",
                 style = TcType.Small,
                 color = TcColors.TextMuted,
             )
