@@ -1,7 +1,8 @@
 # Scribblands: Architecture
 
 A landscape territory-capture arcade game for Android on a round page. Solo, you play
-against two rule-based AI opponents, fully offline. Online, up to four players share a room on a
+against two rule-based AI opponents, simulated on the phone (the game still asks for a connection, for
+the account and its cloud save). Online, up to four players share a room on a
 small authoritative server that runs the same engine.
 
 This document covers the architecture, the directory layout, the game-state design,
@@ -96,7 +97,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                LandPainter (page + land), PlayerPalette, ColorMath
 │
 ├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
-│                                NetworkMatch, ServerAddress
+│                                NetworkMatch, ServerAddress, InternetMonitor (is the phone online?)
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
 ├── auth/                        AccountRepository: Google sign-in (Credential Manager + Firebase Auth)

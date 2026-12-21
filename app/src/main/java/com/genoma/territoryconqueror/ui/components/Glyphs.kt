@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small geometric icons drawn in code (keeps dependencies minimal and the style consistent). */
-enum class Glyph { PAUSE, PLAY, BACK, NEXT, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK, GIFT, FLAG }
+enum class Glyph { PAUSE, PLAY, BACK, NEXT, RESTART, HOME, SLIDERS, HELP, PEOPLE, STORE, PROFILE, LOCK, CHECK, GIFT, FLAG, NO_SIGNAL, EYE, EYE_OFF, PENCIL }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
@@ -183,6 +183,43 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier, size: D
                     lineTo(w * 0.8f, w * 0.3f)
                 }
                 drawPath(path, color, style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+
+            Glyph.NO_SIGNAL -> {
+                // Wi-Fi waves, crossed out.
+                val center = Offset(w * 0.5f, w * 0.8f)
+                drawCircle(color, radius = w * 0.07f, center = center)
+                for (radius in floatArrayOf(0.25f, 0.45f)) {
+                    val r = w * radius
+                    drawArc(color, startAngle = 225f, sweepAngle = 90f, useCenter = false,
+                        topLeft = center - Offset(r, r), size = Size(r * 2, r * 2), style = stroke)
+                }
+                drawLine(color, Offset(w * 0.18f, w * 0.16f), Offset(w * 0.84f, w * 0.86f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+
+            Glyph.EYE, Glyph.EYE_OFF -> {
+                val eye = Path().apply {
+                    moveTo(w * 0.08f, w * 0.5f)
+                    quadraticTo(w * 0.5f, w * 0.06f, w * 0.92f, w * 0.5f)
+                    quadraticTo(w * 0.5f, w * 0.94f, w * 0.08f, w * 0.5f)
+                    close()
+                }
+                drawPath(eye, color, style = Stroke(width = w * 0.09f, join = StrokeJoin.Round))
+                drawCircle(color, radius = w * 0.13f, center = Offset(w * 0.5f, w * 0.5f))
+                if (glyph == Glyph.EYE_OFF) {
+                    drawLine(color, Offset(w * 0.16f, w * 0.14f), Offset(w * 0.84f, w * 0.86f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                }
+            }
+
+            Glyph.PENCIL -> {
+                drawLine(color, Offset(w * 0.34f, w * 0.66f), Offset(w * 0.76f, w * 0.24f), strokeWidth = w * 0.18f, cap = StrokeCap.Round)
+                val tip = Path().apply {
+                    moveTo(w * 0.16f, w * 0.84f)
+                    lineTo(w * 0.22f, w * 0.6f)
+                    lineTo(w * 0.4f, w * 0.78f)
+                    close()
+                }
+                drawPath(tip, color)
             }
         }
     }

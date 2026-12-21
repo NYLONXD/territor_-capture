@@ -18,7 +18,7 @@ data class GameSettings(
     val playerName: String = "",
     /** Online server address as typed by the player (empty = the build's default server). */
     val serverUrl: String = "",
-    /** The sign-in page has been offered once (signed in or chose to play offline). */
+    /** The sign-in page has been offered once (signed in or chose to play as a guest). */
     val signInPromptShown: Boolean = false,
     /** Id of the chosen look (see GameThemes). Applied to menus at once, to the board from the next match. */
     val themeId: String = GameThemes.DEFAULT_ID,

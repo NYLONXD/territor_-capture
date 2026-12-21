@@ -64,9 +64,9 @@ import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
 /**
- * "Continue with Google", offered on first launch (and from Home later). Same layout as Home:
- * the brand on the left, the choice on the right. Solo play never needs an account, so there is
- * always a way past this page.
+ * "Continue with Google", offered on first launch (and from the profile later). Same layout as
+ * Home: the brand on the left, the choice on the right. Playing never needs an account (guests
+ * play too), so there is always a way past this page.
  */
 @Composable
 fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
@@ -79,11 +79,11 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
         if (account != null) onFinished()
     }
 
-    fun playOffline() {
+    fun playAsGuest() {
         viewModel.dismissPrompt()
         onFinished()
     }
-    BackHandler(onBack = ::playOffline)
+    BackHandler(onBack = ::playAsGuest)
 
     Box(Modifier.fillMaxSize()) {
         LiveBackdrop(Modifier.fillMaxSize())
@@ -117,11 +117,11 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
             ) {
                 SectionLabel("Account")
                 Spacer(Modifier.height(8.dp))
-                Text("Sign in to play with friends", style = TcType.Title, color = TcColors.TextPrimary)
+                Text("Keep your progress safe", style = TcType.Title, color = TcColors.TextPrimary)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Use your Google account for online rooms, so friends know it's you. " +
-                        "Solo games work without signing in.",
+                    "Sign in with Google to save your coins, characters and record to your account, " +
+                        "on any phone. Or play as a guest: no account needed.",
                     style = TcType.Body,
                     color = TcColors.TextSecondary,
                 )
@@ -146,10 +146,10 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
                     Text("Sign-in isn't set up in this version of the app.", style = TcType.Small, color = TcColors.TextMuted)
                 }
                 Spacer(Modifier.height(12.dp))
-                SecondaryButton("Play offline", ::playOffline, Modifier.fillMaxWidth())
+                SecondaryButton("Play as guest", ::playAsGuest, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    "We use only your Google name and email, to show who you are in game rooms.",
+                    "We use only your Google name and email: to show who you are in rooms and to save your progress.",
                     style = TcType.Small,
                     color = TcColors.TextMuted,
                 )

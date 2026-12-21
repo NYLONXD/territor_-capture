@@ -5,7 +5,10 @@ trail, close the loop, and everything you enclosed becomes yours. Watch out: whi
 outside, your trail is your weak spot.
 
 - **Solo:** steer freely over a round page against two rule-based AI rivals for 2, 3 (default)
-  or 5 minutes. Works fully offline.
+  or 5 minutes.
+- **Needs the internet, not an account:** play as a guest or sign in with Google to keep your
+  progress in your account. While the phone is offline, the game asks for a connection and carries
+  on by itself once it is back (a match already running is left to finish).
 - **Online rooms:** up to four players on one board. One player creates a room and shares its
   5-character code; friends join with the code. The host can fill empty seats with bots.
 - **Capture enemy territory** (on by default, solo and online): your loops take rival land too. Switch
@@ -192,7 +195,8 @@ app/       the Android game
   game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
              GameSurfaceView, GameSession, InputState, HudState, FeedbackDispatcher
     render/    GameRenderer, PlayerPalette, ColorMath
-  online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress
+  online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress,
+             InternetMonitor (is the phone online?)
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
              MusicPlayer (AudioTrack), WavWriter
   feedback/  Haptics
@@ -251,7 +255,7 @@ app/       the Android game
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
   button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
   join it from another; play with and without bots; leave and rejoin; switch the network off and on
-  during a match; finish a match and check the coins; buy a theme and switch themes in Settings.
+  during a match and on the menus (the "No internet" card comes and goes); finish a match and check the coins; buy a theme and switch themes in Settings.
 
 ## Known limitations
 

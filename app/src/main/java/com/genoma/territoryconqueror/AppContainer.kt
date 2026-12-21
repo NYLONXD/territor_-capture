@@ -13,6 +13,7 @@ import com.genoma.territoryconqueror.data.profileDataStore
 import com.genoma.territoryconqueror.data.settingsDataStore
 import com.genoma.territoryconqueror.data.statsDataStore
 import com.genoma.territoryconqueror.feedback.Haptics
+import com.genoma.territoryconqueror.online.InternetMonitor
 import com.genoma.territoryconqueror.online.OnlineRepository
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,8 @@ class AppContainer(context: Context) {
     val haptics = Haptics(appContext)
     val characters = CharacterLibrary(appContext.assets)
     val online = OnlineRepository(appScope)
+    /** Whether the phone can reach the internet: the game asks for a connection while it's missing. */
+    val internet = InternetMonitor(appContext)
     val accounts = AccountRepository(appContext)
 
     /** The signed-in player's Firestore document and cloud save. Null in builds without Firebase. */

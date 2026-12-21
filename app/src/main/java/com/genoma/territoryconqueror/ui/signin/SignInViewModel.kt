@@ -85,7 +85,7 @@ class SignInViewModel(
 
     fun dismissError() = _state.update { it.copy(error = null) }
 
-    /** "Play offline": the page is not offered at start again (Home keeps a way to sign in). */
+    /** "Play as guest": the page is not offered at start again (the profile keeps a way to sign in). */
     fun dismissPrompt() {
         _state.update { it.copy(error = null) }
         viewModelScope.launch { settings.setSignInPromptShown(true) }

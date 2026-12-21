@@ -1,6 +1,7 @@
 package com.genoma.territoryconqueror.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +32,7 @@ import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.BusyOverlay
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
 import com.genoma.territoryconqueror.ui.components.LocalDemoMatch
+import com.genoma.territoryconqueror.ui.components.NoInternetPopup
 import com.genoma.territoryconqueror.ui.components.rememberDemoMatch
 import com.genoma.territoryconqueror.ui.game.GameScreen
 import com.genoma.territoryconqueror.ui.game.GameViewModel
@@ -51,6 +53,7 @@ import com.genoma.territoryconqueror.ui.store.StoreScreen
 import com.genoma.territoryconqueror.ui.store.StoreViewModel
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TerritoryTheme
+import kotlinx.coroutines.delay
 
 /** [START] is the loading screen (the logo) shown at launch, before [SIGN_IN] or [HOME]. */
 enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY, STORE, PROFILE }
@@ -90,6 +93,18 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         val inOnlineGame = screen == Screen.GAME && onlineGame
         val account by signInViewModel.account.collectAsStateWithLifecycle()
         val signInState by signInViewModel.state.collectAsStateWithLifecycle()
+
+        // Offline for more than a moment (switching from Wi-Fi to mobile data is not "offline").
+        val internetOnline by container.internet.online.collectAsStateWithLifecycle()
+        var showOffline by remember { mutableStateOf(false) }
+        LaunchedEffect(internetOnline) {
+            if (internetOnline) {
+                showOffline = false
+            } else {
+                delay(OFFLINE_GRACE_MS)
+                showOffline = true
+            }
+        }
 
         // Launch: the loading screen shows the logo while the sounds are built and the first screen
         // is picked: Google sign-in once (first run), then always Home. Builds without Firebase
@@ -243,7 +258,20 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                     label = if (signInState.busy) signInState.busyLabel else "Connecting",
                     blockTouches = signInState.busy,
                 )
+
+                // No internet: ask for it over every menu until it's back. A match already running
+                // is left to finish; the question comes when it ends.
+                AnimatedVisibility(
+                    visible = showOffline && screen != Screen.START && screen != Screen.GAME,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(220)),
+                ) {
+                    NoInternetPopup(onTryAgain = container.internet::recheck)
+                }
             }
         }
     }
 }
+
+/** How long the phone must be offline before the game asks for a connection. */
+private const val OFFLINE_GRACE_MS = 1_500L
