@@ -243,6 +243,8 @@ class CloudSave(
         /** The account part of a player's document. */
         private fun accountFields(account: Account): Map<String, Any> = buildMap {
             put("name", account.name)
+            // The short public ID (see PlayerId), for finding players by it later.
+            put("playerId", account.playerId)
             account.email?.let { put("email", it) }
             account.joinedAt?.let { put("joinedAt", Timestamp(Date(it))) }
             // The server's clock, not the phone's.

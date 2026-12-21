@@ -1,5 +1,6 @@
 package com.genoma.territoryconqueror.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -77,7 +78,6 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
         // Where Back goes from screens that can be opened from more than one place.
         var storeBack by rememberSaveable { mutableStateOf(Screen.HOME) }
-        var signInBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
         val onlineViewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.factory(container))
@@ -93,6 +93,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         val inOnlineGame = screen == Screen.GAME && onlineGame
         val account by signInViewModel.account.collectAsStateWithLifecycle()
         val signInState by signInViewModel.state.collectAsStateWithLifecycle()
+        val activity = LocalActivity.current
 
         // Offline for more than a moment (switching from Wi-Fi to mobile data is not "offline").
         val internetOnline by container.internet.online.collectAsStateWithLifecycle()
@@ -121,11 +122,6 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         fun openStore(from: Screen) {
             storeBack = from
             screen = Screen.STORE
-        }
-
-        fun openSignIn(from: Screen) {
-            signInBack = from
-            screen = Screen.SIGN_IN
         }
 
         fun startGame() {
@@ -199,7 +195,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onFinished = { screen = firstScreen ?: Screen.HOME },
                         )
 
-                        Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = signInBack })
+                        Screen.SIGN_IN -> SignInScreen(signInViewModel, onFinished = { screen = Screen.HOME })
 
                         Screen.HOME -> HomeScreen(
                             viewModel = homeViewModel,
@@ -233,12 +229,14 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                         Screen.PROFILE -> ProfileScreen(
                             viewModel = profileViewModel,
                             onBack = { screen = Screen.HOME },
-                            onOpenStore = { openStore(Screen.PROFILE) },
+                            onChangeCharacter = { openStore(Screen.PROFILE) },
                             account = account,
                             signInAvailable = signInViewModel.isAvailable,
-                            onSignIn = { openSignIn(Screen.PROFILE) },
+                            // Google's account picker, right over the profile.
+                            onSignIn = { activity?.let(signInViewModel::signIn) },
                             onSignOut = signInViewModel::signOut,
                             accountError = signInState.error,
+                            onDismissAccountError = signInViewModel::dismissError,
                         )
                         Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = ::startGame)
                         Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = Screen.HOME })

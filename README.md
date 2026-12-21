@@ -20,9 +20,10 @@ outside, your trail is your weak spot.
 - **Reasons to come back:** a daily gift that grows over seven days in a row, and three daily
   missions (solo and online matches count). Both pay coins.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
-  Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
-  record and name. Coins are in-game only (no real money), saved on the phone and, once you sign
-  in with Google, in your account.
+  Forest). Every match earns coins, which buy characters and themes in the store. The profile is
+  one player card: your character, player ID (when signed in), name, wins, best, and level with its
+  XP. Coins are in-game only (no real money), saved on the phone and, once you sign in with Google,
+  in your account.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
   MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, Firebase
   (Google sign-in and Cloud Firestore, both optional), and JUnit.
@@ -47,7 +48,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (163)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (166)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -200,7 +201,7 @@ app/       the Android game
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
              MusicPlayer (AudioTrack), WavWriter
   feedback/  Haptics
-  auth/      AccountRepository (Google sign-in through Firebase Auth)
+  auth/      AccountRepository (Google sign-in through Firebase Auth), PlayerId (the short public ID)
   cloud/     CloudSave (the signed-in player's Firestore document, users/{uid})
   data/      SettingsRepository, StatsRepository, ProfileRepository (DataStore), GameSettings,
              PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards
@@ -244,14 +245,15 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (73 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (76 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),
   the store catalogue, the online display driver (smoothing, catching up after the app was in the
   background), server address parsing, statistics, sound synthesis and the WAV cache, and the cloud
   save: how two copies merge (a guest signing in, coins spent or earned on two phones, missions,
-  daily gifts, the look) and how a save reads back from Firestore.
+  daily gifts, the look) and how a save reads back from Firestore, and player IDs (format, stable,
+  distinct).
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
   button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
   join it from another; play with and without bots; leave and rejoin; switch the network off and on

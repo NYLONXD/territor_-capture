@@ -100,7 +100,8 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                NetworkMatch, ServerAddress, InternetMonitor (is the phone online?)
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
-├── auth/                        AccountRepository: Google sign-in (Credential Manager + Firebase Auth)
+├── auth/                        AccountRepository: Google sign-in (Credential Manager + Firebase Auth),
+│                                PlayerId ("K7QM-2XPA", from the uid; saved for a later player search)
 ├── cloud/                       CloudSave: the signed-in player's Firestore document, users/{uid},
 │                                and the sync of their save; SaveGame, SaveMerge (three-way merge),
 │                                SaveCodec (the Firestore format). Rules: firestore.rules at the root
@@ -124,7 +125,8 @@ app/src/main/java/com/genoma/territoryconqueror/
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
     ├── store/                   StoreScreen + StoreViewModel
-    ├── profile/                 ProfileScreen + ProfileViewModel
+    ├── profile/                 ProfileScreen (one player card; name and account in small popups)
+    │                            + ProfileViewModel
     └── instructions/            InstructionsScreen
 
 core/src/test, server/src/test, app/src/test   JVM unit and integration tests

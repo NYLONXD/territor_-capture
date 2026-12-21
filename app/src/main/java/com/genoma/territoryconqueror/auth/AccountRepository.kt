@@ -36,6 +36,9 @@ data class Account(
     /** When this Google account first signed in to the game (ms since 1970), if Firebase knows. */
     val joinedAt: Long? = null,
 ) {
+    /** The short public ID shown on the profile ("K7QM-2XPA"). */
+    val playerId: String get() = PlayerId.fromUid(uid)
+
     /** "Alex" from "Alex Kumar": short enough for a room seat. */
     val firstName: String get() = name.trim().substringBefore(' ').ifEmpty { name }
 }

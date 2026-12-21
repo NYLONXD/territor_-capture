@@ -33,8 +33,8 @@ import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
 /**
- * Who is signed in, under the brand on Home: an initial, the name and email, and "Sign out".
- * Signed out, a small "Sign in with Google" pill instead.
+ * Who is signed in, in the profile's "Manage account" card: an initial, the name and email, and
+ * "Sign out". Signed out, a small "Sign in with Google" pill instead.
  */
 @Composable
 fun AccountLine(account: Account?, onSignIn: () -> Unit, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
