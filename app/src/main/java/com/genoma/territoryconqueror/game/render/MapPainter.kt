@@ -62,6 +62,14 @@ internal class MapPainter {
     private var driftHalf = FloatArray(0)
     private var driftSprite: Array<MapSprite> = emptyArray()
 
+    // Cars, in the same repeating pattern. Each keeps to one lane: a vertical one's x, a horizontal one's y.
+    private var traffic: Traffic? = null
+    private var carVertical = BooleanArray(0)
+    private var carDirection = FloatArray(0)
+    private var carLane = FloatArray(0)
+    private var carStart = FloatArray(0)
+    private var carSprite: Array<MapSprite> = emptyArray()
+
     private var placedFor: Grid? = null
     private var decor: Array<Placed> = emptyArray()
     private var rim: Array<Placed> = emptyArray()
@@ -71,6 +79,7 @@ internal class MapPainter {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val driftPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = DRIFT_ALPHA }
+    private val carPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val shadowPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = PorterDuffColorFilter(BLACK, PorterDuff.Mode.SRC_IN) // the sprite's shape, in black
         alpha = 45
@@ -88,7 +97,24 @@ internal class MapPainter {
         groundSprites = art?.scene?.groundSprites.orEmpty()
         rimSprites = art?.scene?.rings?.flatMap { it.sprites }?.distinct().orEmpty()
         placeDrift(art?.scene?.drift)
+        placeTraffic(art?.scene?.traffic)
         placedFor = null
+    }
+
+    private fun placeTraffic(t: Traffic?) {
+        traffic = t
+        val count = ((t?.count ?: 0) * (PERIOD / 100f) * (PERIOD / 100f)).roundToInt()
+        val random = Random(map.id.hashCode() * 23L)
+        val streets = if (t == null) 1 else (PERIOD / t.block).roundToInt() // PERIOD is a whole number of blocks
+        carVertical = BooleanArray(count) { random.nextBoolean() }
+        carDirection = FloatArray(count) { if (random.nextBoolean()) 1f else -1f }
+        // Driving on the right: going down the screen keeps to the left of it, going right to the lower half.
+        carLane = FloatArray(count) {
+            val side = if (carVertical[it]) -carDirection[it] else carDirection[it]
+            random.nextInt(streets) * t!!.block + side * t.lane
+        }
+        carStart = FloatArray(count) { random.nextFloat() * PERIOD }
+        carSprite = Array(count) { t!!.cars[random.nextInt(t.cars.size)] }
     }
 
     private fun placeDrift(d: Drift?) {
@@ -183,6 +209,7 @@ internal class MapPainter {
         canvas.drawRect(view.left - dx, view.top - dy, view.right - dx, view.bottom - dy, texture)
         canvas.restore()
         texture.shader = null
+        drawTraffic(canvas, view)
         drawSprites(canvas, rim, view, 255)
     }
 
@@ -270,8 +297,6 @@ internal class MapPainter {
     fun drawDrift(canvas: Canvas, view: RectF) {
         val d = drift ?: return
         val atlas = art?.atlas ?: return
-        val left = view.left - DRIFT_MARGIN
-        val top = view.top - DRIFT_MARGIN
         for (i in driftX.indices) {
             val pace = driftPace[i]
             val phase = driftPhase[i]
@@ -315,18 +340,47 @@ internal class MapPainter {
                 }
             }
             driftPaint.alpha = alpha
-            var x = Drifting.firstCopy(x0, left, PERIOD)
-            while (x < view.right + DRIFT_MARGIN) {
-                var y = Drifting.firstCopy(y0, top, PERIOD)
-                while (y < view.bottom + DRIFT_MARGIN) {
-                    if (d.height > 0f) drawTurned(canvas, atlas, sprite, x + d.height * 0.5f, y + d.height, half, turn, flip, shadowPaint)
-                    drawTurned(canvas, atlas, sprite, x, y, half, turn, flip, driftPaint)
-                    y += PERIOD
-                }
-                x += PERIOD
+            eachCopy(x0, y0, view) { x, y ->
+                if (d.height > 0f) drawTurned(canvas, atlas, sprite, x + d.height * 0.5f, y + d.height, half, turn, flip, shadowPaint)
+                drawTurned(canvas, atlas, sprite, x, y, half, turn, flip, driftPaint)
             }
         }
         driftPaint.alpha = DRIFT_ALPHA
+    }
+
+    /**
+     * Cars along the streets around the page. Drawn with the surroundings, before the page, so it
+     * hides them as they drive under its edge.
+     */
+    private fun drawTraffic(canvas: Canvas, view: RectF) {
+        val t = traffic ?: return
+        val atlas = art?.atlas ?: return
+        for (i in carLane.indices) {
+            val direction = carDirection[i]
+            val along = carStart[i] + direction * t.speed * time
+            val vertical = carVertical[i]
+            val sprite = carSprite[i]
+            val half = sprite.size / 2
+            // Painted facing up: down is half a turn, right a quarter.
+            val turn = if (vertical) (if (direction > 0f) 180f else 0f) else (if (direction > 0f) 90f else 270f)
+            eachCopy(if (vertical) carLane[i] else along, if (vertical) along else carLane[i], view) { x, y ->
+                drawTurned(canvas, atlas, sprite, x + 0.25f, y + 0.4f, half, turn, 1f, shadowPaint)
+                drawTurned(canvas, atlas, sprite, x, y, half, turn, 1f, carPaint)
+            }
+        }
+    }
+
+    /** Calls [draw] for every copy of a repeating pattern's point (x0, y0) that is on or near the screen. */
+    private inline fun eachCopy(x0: Float, y0: Float, view: RectF, draw: (Float, Float) -> Unit) {
+        var x = Drifting.firstCopy(x0, view.left - DRIFT_MARGIN, PERIOD)
+        while (x < view.right + DRIFT_MARGIN) {
+            var y = Drifting.firstCopy(y0, view.top - DRIFT_MARGIN, PERIOD)
+            while (y < view.bottom + DRIFT_MARGIN) {
+                draw(x, y)
+                y += PERIOD
+            }
+            x += PERIOD
+        }
     }
 
     private fun drawTurned(canvas: Canvas, atlas: Bitmap, sprite: MapSprite, x: Float, y: Float, half: Float, degrees: Float, flip: Float, paint: Paint) {
@@ -373,7 +427,7 @@ internal class MapPainter {
         /** How far the page's cut edge shows below it, in board cells. */
         const val PAGE_THICKNESS = 2.6f
 
-        /** Falling leaves repeat every this many cells, across and down. */
+        /** Falling leaves and cars repeat every this many cells, across and down (a whole number of city blocks). */
         private const val PERIOD = 160f
 
         /** Leaves this close outside the view are drawn too, so none pops in at the edge. */

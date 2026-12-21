@@ -3,7 +3,7 @@ package com.genoma.territoryconqueror.map
 import com.genoma.territoryconqueror.theme.BoardColors
 
 /** Which scenery a map is drawn with (see `MapArt`): the ground's texture, its decorations and what lies around the page. */
-enum class MapKind { CLASSIC, MEADOW, FOREST, DESERT, OCEAN, ANIME }
+enum class MapKind { CLASSIC, MEADOW, FOREST, DESERT, CITY, OCEAN, ANIME }
 
 /**
  * Where a match is played: the ground of the round page and what lies around it. A map only
@@ -101,6 +101,22 @@ object GameMaps {
         landMix = 0.88f,
     )
 
+    /** A paved plaza in the middle of town: rooftops and streets all round, with cars driving by. */
+    val City = GameMap(
+        id = "city",
+        name = "City",
+        kind = MapKind.CITY,
+        board = BoardColors(
+            screen = 0xFF5E636B.toInt(),
+            outline = 0xFF8C929A.toInt(),
+            neutralTile = 0xFFD9D5CD.toInt(),
+            flash = 0xFFFFFFFF.toInt(),
+            flashAmount = 0.5f,
+            trailGlowAlpha = 150,
+            marker = 0xFF24272D.toInt(),
+        ),
+    )
+
     /** A turquoise lagoon ringed by a beach, in the open sea: starfish, shells and coral below. */
     val Ocean = GameMap(
         id = "ocean",
@@ -138,7 +154,7 @@ object GameMaps {
     )
 
     /** In the order the picker and the store show them. */
-    val all: List<GameMap> = listOf(Classic, Meadow, Forest, Desert, Ocean, Anime)
+    val all: List<GameMap> = listOf(Classic, Meadow, Forest, Desert, City, Ocean, Anime)
 
     /** Used when nothing has been chosen yet, or the saved id is unknown. */
     const val DEFAULT_ID = "classic"

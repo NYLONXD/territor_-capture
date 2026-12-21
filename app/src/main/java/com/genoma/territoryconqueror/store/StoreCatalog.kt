@@ -74,6 +74,7 @@ object StoreCatalog {
         "meadow" to Listing(0, Rarity.COMMON, "Fresh grass, daisies and butterflies, with hedges all round."),
         "forest" to Listing(900, Rarity.RARE, "A mossy clearing among the treetops, with leaves drifting down."),
         "desert" to Listing(900, Rarity.RARE, "Rippled sand, cacti and red rock, with sand blowing in the wind."),
+        "city" to Listing(1_200, Rarity.EPIC, "A paved plaza downtown, with cars driving round it."),
         "ocean" to Listing(1_500, Rarity.EPIC, "A shimmering turquoise lagoon with a beach, out in the open sea."),
         "anime" to Listing(2_400, Rarity.LEGENDARY, "Anime style: falling cherry petals, manga dots and ink lines, in the clouds."),
     )

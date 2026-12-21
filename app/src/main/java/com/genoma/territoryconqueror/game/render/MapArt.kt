@@ -171,6 +171,23 @@ internal class Drift(
     val height: Float = 0f,
 )
 
+/**
+ * Cars driving along the streets around the page (City), below everything on the board: the page
+ * hides them as they pass under its edge. Streets run every [block] cells both ways, centred on
+ * multiples of [block] (where the surroundings tile puts them), with a lane each way.
+ */
+internal class Traffic(
+    /** Painted facing up. */
+    val cars: List<MapSprite>,
+    /** How many in each 100 x 100 board cells. */
+    val count: Int,
+    val block: Float,
+    /** From a street's middle to the middle of each lane, in cells. */
+    val lane: Float,
+    /** Cells per second. */
+    val speed: Float,
+)
+
 /** What a map's art holds; [MapScenes] has one per map kind. */
 internal class MapScene(
     /** Fixes the random patterns, so a map looks the same every time. */
@@ -193,8 +210,11 @@ internal class MapScene(
     val drift: Drift? = null,
     /** How fast the land around the page drifts by, in cells per second (the sea's waves), or 0. */
     val flow: Float = 0f,
+    /** Cars on the streets around the page, or null. */
+    val traffic: Traffic? = null,
 ) {
-    val allSprites: List<MapSprite> = (groundSprites + rings.flatMap { it.sprites } + drift?.sprites.orEmpty()).distinct()
+    val allSprites: List<MapSprite> =
+        (groundSprites + rings.flatMap { it.sprites } + drift?.sprites.orEmpty() + traffic?.cars.orEmpty()).distinct()
 }
 
 /**

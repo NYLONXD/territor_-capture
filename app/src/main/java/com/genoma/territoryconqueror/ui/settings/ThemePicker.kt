@@ -2,6 +2,8 @@ package com.genoma.territoryconqueror.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +82,8 @@ fun ThemePicker(
 
 /**
  * One card per map, each a window onto that map with your theme's players on it. Works like
- * [ThemePicker]: owned maps are chosen with a tap, locked ones open the store.
+ * [ThemePicker]: owned maps are chosen with a tap, locked ones open the store. There are more maps
+ * than fit across, so the row scrolls.
  */
 @Composable
 fun MapPicker(
@@ -93,6 +96,7 @@ fun MapPicker(
     Row(
         Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -105,7 +109,7 @@ fun MapPicker(
                 selected = map.id == selectedId,
                 onSelect = { onSelect(map.id) },
                 onLocked = onOpenStore,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(MAP_CARD_WIDTH),
             ) { MapPreview(map, theme, it) }
         }
     }
@@ -190,3 +194,5 @@ private fun PickerCard(
         }
     }
 }
+
+private val MAP_CARD_WIDTH = 168.dp

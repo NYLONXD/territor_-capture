@@ -27,6 +27,7 @@ internal object MapScenes {
         MapKind.MEADOW -> meadow()
         MapKind.FOREST -> forest()
         MapKind.DESERT -> desert()
+        MapKind.CITY -> city()
         MapKind.OCEAN -> ocean()
         MapKind.ANIME -> anime()
     }
@@ -571,6 +572,319 @@ internal object MapScenes {
         line(14f, 52f, 90f, 50f, 1.6f, a(0xFFA35E34.c(), 220))
         line(18f, 60f, 88f, 58f, 1.6f, a(0xFFA35E34.c(), 200))
         line(32f, 30f, 62f, 27f, 1.4f, a(0xFFF0C08A.c(), 220))
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // City: a paved plaza downtown, rooftops and streets all round, cars driving by.
+    // ---------------------------------------------------------------------------------------------
+
+    /** Streets run every this many cells, both ways, centred on its multiples ([Traffic] drives there). */
+    private const val BLOCK = 16f
+
+    private val ROOFS = intArrayOf(
+        0xFFC97B5A.toInt(), 0xFF8E9AAB.toInt(), 0xFFD9C6A5.toInt(), 0xFF9FC2B4.toInt(),
+        0xFFE2D08F.toInt(), 0xFFB9A3C9.toInt(), 0xFFA7ADB5.toInt(), 0xFFD69A86.toInt(),
+    )
+
+    private fun city(): MapScene {
+        val streetTree = MapSprite(6.5f) { streetTree() }
+        return MapScene(
+            seed = 97,
+            groundBase = 0xFFD9D5CD.c(),
+            ground = { r ->
+                // Paving slabs, 2 cells square in a running bond, a few a shade lighter or darker.
+                for (row in 0 until 16) for (col in 0 until 16) {
+                    val shade = r.nextFloat()
+                    val color = when {
+                        shade < 0.14f -> 0xFFCFCAC1.c()
+                        shade > 0.86f -> 0xFFE2DED7.c()
+                        else -> continue
+                    }
+                    val x = col * 2f + (row % 2) + 1f
+                    val y = row * 2f + 1f
+                    wrapped(x, y, 1f) { px, py -> rect(px - 0.94f, py - 0.94f, px + 0.94f, py + 0.94f, color) }
+                }
+                val joint = 0xFFC2BDB4.c()
+                for (row in 0..16) line(0f, row * 2f, W, row * 2f, 0.12f, joint)
+                for (row in 0 until 16) for (col in 0..16) {
+                    val x = col * 2f + (row % 2)
+                    line(x, row * 2f, x, row * 2f + 2f, 0.12f, joint)
+                }
+                repeat(10) { blotch(r, 0.8f, 2f, a(0xFFBDB8AE.c(), 70)) }
+                repeat(140) { speck(r, 0.06f, a(0xFF9E998F.c(), 110)) }
+            },
+            aroundBase = 0xFF5E636B.c(),
+            around = { r ->
+                repeat(160) { speck(r, 0.07f, a(0xFF4E525A.c(), 140)) }
+                // Four blocks between streets 4 cells wide, centred on 0 and 16.
+                for (by in 0..1) for (bx in 0..1) cityBlock(r, bx * BLOCK + 2f, by * BLOCK + 2f, BLOCK - 4f)
+                roadMarkings()
+            },
+            groundSprites = listOf(
+                MapSprite(2.4f, 2f) { manhole() },
+                MapSprite(2.2f, 1f) { drainGrate() },
+                MapSprite(3.8f, 1.2f) { bench() },
+                MapSprite(4.2f, 1.5f) { planter() },
+                MapSprite(2.4f, 1f) { lamp() },
+                MapSprite(2.8f, 1.5f) { pigeons() },
+                MapSprite(1.8f, 0.8f) { hydrant() },
+            ),
+            spacing = 9f,
+            density = 0.6f,
+            rings = listOf(RimRing(gap = 3.2f, spacing = 10f, sprites = listOf(streetTree), keep = 0.85f)),
+            drift = Drift(
+                sprites = listOf(
+                    MapSprite(3.4f) { flyingPigeon(0xFFA3A8B0.c()) },
+                    MapSprite(3.2f) { flyingPigeon(0xFFB7B2AA.c()) },
+                ),
+                count = 2,
+                style = DriftStyle.FLUTTER,
+                fall = 1.5f,
+                side = 3.5f,
+                sway = 3f,
+                spin = 2.5f,
+                height = 4f,
+            ),
+            traffic = Traffic(
+                cars = listOf(
+                    MapSprite(3.4f) { car(0xFFE2483D.c()) },
+                    MapSprite(3.4f) { car(0xFF3A7BD5.c()) },
+                    MapSprite(3.4f) { car(0xFFF2F2F2.c()) },
+                    MapSprite(3.4f) { car(0xFF3FA36B.c()) },
+                    MapSprite(3.6f) { car(0xFFF5C531.c(), taxi = true) },
+                ),
+                count = 12,
+                block = BLOCK,
+                lane = 0.95f,
+                speed = 8f,
+            ),
+        )
+    }
+
+    /** One block: a sidewalk round it, then a park or one to four buildings seen from above. */
+    private fun Brush.cityBlock(r: Random, x: Float, y: Float, size: Float) {
+        rect(x, y, x + size, y + size, 0xFFB9BCC1.c())
+        val kerb = 0xFF9EA2A8.c()
+        line(x, y, x + size, y, 0.16f, kerb)
+        line(x, y + size, x + size, y + size, 0.16f, kerb)
+        line(x, y, x, y + size, 0.16f, kerb)
+        line(x + size, y, x + size, y + size, 0.16f, kerb)
+        val l = x + 0.9f
+        val t = y + 0.9f
+        val e = size - 1.8f
+        if (r.nextFloat() < 0.2f) {
+            park(r, l, t, e)
+        } else {
+            val cut = 0.4f + r.nextFloat() * 0.2f
+            val parts = when (r.nextInt(4)) {
+                0 -> listOf(floatArrayOf(l, t, l + e, t + e))
+                1 -> listOf(floatArrayOf(l, t, l + e * cut, t + e), floatArrayOf(l + e * cut, t, l + e, t + e))
+                2 -> listOf(floatArrayOf(l, t, l + e, t + e * cut), floatArrayOf(l, t + e * cut, l + e, t + e))
+                else -> listOf(
+                    floatArrayOf(l, t, l + e * cut, t + e * 0.5f), floatArrayOf(l + e * cut, t, l + e, t + e * 0.5f),
+                    floatArrayOf(l, t + e * 0.5f, l + e * 0.45f, t + e), floatArrayOf(l + e * 0.45f, t + e * 0.5f, l + e, t + e),
+                )
+            }
+            for ((pl, pt, pr, pb) in parts) building(r, pl + 0.15f, pt + 0.15f, pr - 0.15f, pb - 0.15f)
+        }
+        // A few trees on the sidewalk.
+        repeat(1 + r.nextInt(3)) {
+            val along = 1f + r.nextFloat() * (size - 2f)
+            val (tx, ty) = when (r.nextInt(4)) {
+                0 -> (x + along) to (y + 0.45f)
+                1 -> (x + along) to (y + size - 0.45f)
+                2 -> (x + 0.45f) to (y + along)
+                else -> (x + size - 0.45f) to (y + along)
+            }
+            circle(tx + 0.25f, ty + 0.3f, 0.85f, a(BLACK, 60))
+            circle(tx, ty, 0.85f, 0xFF4F9A48.c())
+            circle(tx - 0.25f, ty - 0.25f, 0.4f, 0xFF6DB85C.c())
+        }
+    }
+
+    /** A building from above: its shadow, the roof inside a parapet, and what stands on the roof. */
+    private fun Brush.building(r: Random, l: Float, t: Float, right: Float, b: Float) {
+        rect(l + 0.45f, t + 0.55f, right + 0.45f, b + 0.55f, a(BLACK, 70))
+        val roof = ROOFS[r.nextInt(ROOFS.size)]
+        rect(l, t, right, b, ColorMath.lerp(roof, BLACK, 0.22f))
+        rect(l + 0.3f, t + 0.3f, right - 0.3f, b - 0.3f, roof)
+        val w = right - l
+        val h = b - t
+        fun spot(margin: Float) = (l + margin + r.nextFloat() * (w - 2 * margin)) to (t + margin + r.nextFloat() * (h - 2 * margin))
+        when (r.nextInt(5)) {
+            0 -> { // solar panels
+                val (sx, sy) = spot(1.6f)
+                for (k in 0 until 3) for (m in 0 until 2) {
+                    rect(sx - 1.3f + k * 0.9f, sy - 0.9f + m * 0.95f, sx - 0.5f + k * 0.9f, sy - 0.05f + m * 0.95f, 0xFF2F4B78.c())
+                }
+            }
+            1 -> if (w > 3f && h > 3f) { // a little roof garden
+                rect(l + 0.8f, t + 0.8f, right - 0.8f, b - 0.8f, 0xFF7DB85A.c())
+                repeat(4) {
+                    val (gx, gy) = spot(1.2f)
+                    circle(gx, gy, 0.45f, 0xFF4F9A48.c())
+                }
+            }
+            2 -> { // water tank
+                val (wx, wy) = spot(1.2f)
+                circle(wx + 0.2f, wy + 0.25f, 0.8f, a(BLACK, 60))
+                circle(wx, wy, 0.8f, 0xFF8A6446.c())
+                ring(wx, wy, 0.55f, 0.12f, 0xFF6B4A32.c())
+            }
+            else -> Unit
+        }
+        repeat(1 + r.nextInt(3)) { // air conditioning units
+            val (ax, ay) = spot(0.9f)
+            rect(ax - 0.45f + 0.15f, ay - 0.35f + 0.2f, ax + 0.45f + 0.15f, ay + 0.35f + 0.2f, a(BLACK, 50))
+            rect(ax - 0.45f, ay - 0.35f, ax + 0.45f, ay + 0.35f, 0xFFD4D7DB.c())
+            ring(ax, ay, 0.22f, 0.08f, 0xFF8E939A.c())
+        }
+        if (r.nextFloat() < 0.35f) {
+            val (kx, ky) = spot(1f)
+            rect(kx - 0.5f, ky - 0.3f, kx + 0.5f, ky + 0.3f, 0xFFA9D3E8.c()) // skylight
+        }
+    }
+
+    private fun Brush.park(r: Random, l: Float, t: Float, e: Float) {
+        rect(l, t, l + e, t + e, 0xFF7DB85A.c())
+        line(l, t, l + e, t + e, 0.5f, 0xFFE6DCC4.c())
+        line(l + e, t, l, t + e, 0.5f, 0xFFE6DCC4.c())
+        circle(l + e / 2, t + e / 2, 1.2f, 0xFFE6DCC4.c())
+        circle(l + e / 2, t + e / 2, 0.6f, 0xFF7FC6E0.c()) // a little fountain
+        repeat(7) {
+            val px = l + 0.8f + r.nextFloat() * (e - 1.6f)
+            val py = t + 0.8f + r.nextFloat() * (e - 1.6f)
+            circle(px + 0.25f, py + 0.3f, 0.8f, a(BLACK, 50))
+            circle(px, py, 0.8f, 0xFF4F9A48.c())
+            circle(px - 0.25f, py - 0.25f, 0.35f, 0xFF6DB85C.c())
+        }
+    }
+
+    /** Dashed lines down the middle of every street, and zebra crossings by every junction. */
+    private fun Brush.roadMarkings() {
+        val paint = a(0xFFEDE7CF.c(), 210)
+        val centres = listOf(0f, BLOCK, 2 * BLOCK)
+        for (c in centres) {
+            for (start in listOf(4f, BLOCK + 4f)) {
+                var d = start
+                while (d + 1.2f <= start + 8.2f) {
+                    line(c, d, c, d + 1.2f, 0.18f, paint) // down a street
+                    line(d, c, d + 1.2f, c, 0.18f, paint) // across one
+                    d += 2.2f
+                }
+            }
+        }
+        for (ix in centres) for (iy in centres) {
+            for (side in listOf(-1f, 1f)) {
+                val near = 2.3f * side
+                val far = 3.4f * side
+                for (k in 0 until 6) {
+                    val across = -1.4f + k * 0.56f
+                    line(ix + across, iy + near, ix + across, iy + far, 0.3f, paint) // on the street above/below
+                    line(ix + near, iy + across, ix + far, iy + across, 0.3f, paint) // on the street left/right
+                }
+            }
+        }
+    }
+
+    private fun Brush.manhole() {
+        circle(50f, 50f, 40f, 0xFF7D8188.c())
+        ring(50f, 50f, 38f, 4f, 0xFF63676E.c())
+        for (k in -2..2) {
+            line(50f + k * 12f, 22f, 50f + k * 12f, 78f, 2.5f, 0xFF6E737A.c())
+            line(22f, 50f + k * 12f, 78f, 50f + k * 12f, 2.5f, 0xFF6E737A.c())
+        }
+        arc(50f, 50f, 34f, 200f, 70f, 3f, a(WHITE, 70))
+    }
+
+    private fun Brush.drainGrate() {
+        roundRect(18f, 30f, 82f, 70f, 6f, 0xFF6F737A.c())
+        for (k in 0 until 6) line(26f + k * 9.6f, 36f, 26f + k * 9.6f, 64f, 4f, 0xFF44484E.c())
+    }
+
+    private fun Brush.bench() {
+        roundRect(14f, 34f, 92f, 76f, 6f, a(BLACK, 50))
+        for (end in listOf(14f, 80f)) roundRect(end, 28f, end + 6f, 70f, 2f, 0xFF4E5258.c())
+        for (k in 0 until 4) roundRect(10f, 30f + k * 10f, 90f, 37f + k * 10f, 2.5f, if (k % 2 == 0) 0xFFB07A47.c() else 0xFFA06C3D.c())
+    }
+
+    private fun Brush.planter() {
+        circle(54f, 56f, 34f, a(BLACK, 55))
+        circle(50f, 52f, 32f, 0xFFC9C2B6.c())
+        ring(50f, 52f, 30f, 3f, 0xFFA9A296.c())
+        circle(50f, 52f, 26f, 0xFF7A5A3A.c())
+        for ((x, y, r) in listOf(Triple(42f, 46f, 14f), Triple(58f, 44f, 13f), Triple(50f, 58f, 14f), Triple(50f, 48f, 15f))) circle(x, y, r, 0xFF4F9A48.c())
+        circle(44f, 42f, 7f, 0xFF6DB85C.c())
+        for ((x, y) in listOf(40f to 54f, 60f to 50f, 52f to 38f)) circle(x, y, 2.6f, 0xFFF29BB8.c())
+    }
+
+    private fun Brush.lamp() {
+        circle(50f, 50f, 34f, a(0xFFFFF3B0.c(), 60))
+        circle(53f, 54f, 14f, a(BLACK, 60))
+        circle(50f, 50f, 14f, 0xFF4A4E55.c())
+        circle(50f, 50f, 9f, 0xFFFFF3B0.c())
+    }
+
+    private fun Brush.pigeons() {
+        for ((x, y, turn) in listOf(Triple(30f, 40f, -20f), Triple(66f, 36f, 30f), Triple(48f, 70f, 170f))) {
+            oval(x + 2f, y + 3f, 14f, 8f, a(BLACK, 45), turn)
+            oval(x, y, 14f, 8f, 0xFF8E939C.c(), turn)
+            oval(x - 2f, y, 9f, 6f, 0xFFA3A8B0.c(), turn) // folded wing
+            turned(turn, x, y) {
+                circle(x + 13f, y, 5.5f, 0xFF6E737C.c())
+                arc(x + 13f, y, 5.5f, 120f, 120f, 2f, 0xFF5FA38A.c()) // the green sheen on its neck
+                circle(x + 19f, y, 1.6f, 0xFFE59A3B.c())
+            }
+        }
+    }
+
+    private fun Brush.hydrant() {
+        circle(54f, 56f, 24f, a(BLACK, 55))
+        circle(26f, 52f, 9f, 0xFFB8352D.c())
+        circle(74f, 52f, 9f, 0xFFB8352D.c())
+        circle(50f, 52f, 22f, 0xFFD9443A.c())
+        circle(50f, 50f, 13f, 0xFFE8665C.c())
+        circle(50f, 50f, 4f, 0xFFB8352D.c())
+    }
+
+    private fun Brush.streetTree() {
+        circle(56f, 58f, 40f, a(BLACK, 70))
+        roundRect(30f, 30f, 70f, 70f, 4f, 0xFF6F737A.c()) // the grate round its trunk
+        for ((x, y, r) in listOf(Triple(36f, 44f, 20f), Triple(62f, 40f, 20f), Triple(56f, 64f, 21f), Triple(36f, 62f, 17f), Triple(50f, 50f, 24f))) circle(x, y, r, 0xFF3F8A3E.c())
+        for ((x, y, r) in listOf(Triple(36f, 44f, 12f), Triple(62f, 40f, 12f), Triple(50f, 50f, 14f))) circle(x - 3f, y - 4f, r, 0xFF57A44C.c())
+        circle(40f, 38f, 6f, a(0xFF8FD27A.c(), 200))
+    }
+
+    /** A car from above, facing up. */
+    private fun Brush.car(body: Int, taxi: Boolean = false) {
+        roundRect(35f, 15f, 71f, 91f, 12f, a(BLACK, 60))
+        roundRect(32f, 12f, 68f, 88f, 12f, body)
+        val glass = 0xFF2B3440.c()
+        roundRect(36f, 28f, 64f, 42f, 5f, glass)
+        roundRect(37f, 68f, 63f, 78f, 4f, glass)
+        roundRect(37f, 42f, 63f, 68f, 6f, ColorMath.lerp(body, WHITE, 0.18f)) // roof
+        line(40f, 31f, 47f, 31f, 2f, a(WHITE, 120)) // light on the windscreen
+        circle(39f, 15f, 3f, 0xFFFFF6C2.c())
+        circle(61f, 15f, 3f, 0xFFFFF6C2.c())
+        roundRect(36f, 84f, 44f, 88f, 1.5f, 0xFFD93030.c())
+        roundRect(56f, 84f, 64f, 88f, 1.5f, 0xFFD93030.c())
+        if (taxi) {
+            roundRect(42f, 50f, 58f, 58f, 2f, WHITE)
+            for (k in 0 until 3) rect(44f + k * 4.5f, 52f, 46f + k * 4.5f, 56f, 0xFF2B2B2B.c())
+        }
+    }
+
+    /** A pigeon in flight, from above, facing up, wings spread. */
+    private fun Brush.flyingPigeon(wing: Int) {
+        for (side in listOf(-1f, 1f)) {
+            oval(50f + side * 25f, 46f, 25f, 9f, wing, side * 12f)
+            oval(50f + side * 42f, 49f, 8f, 6f, 0xFF6E737C.c(), side * 12f) // dark wing tips
+        }
+        oval(50f, 74f, 9f, 9f, 0xFF7E838C.c()) // tail
+        oval(50f, 52f, 8f, 20f, 0xFF8E939C.c())
+        circle(50f, 30f, 7f, 0xFF6E737C.c())
+        arc(50f, 30f, 7f, 20f, 140f, 2.4f, 0xFF5FA38A.c())
+        circle(50f, 23f, 1.8f, 0xFFE59A3B.c())
     }
 
     // ---------------------------------------------------------------------------------------------
