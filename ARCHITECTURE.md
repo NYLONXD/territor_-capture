@@ -34,6 +34,7 @@ the core algorithms, online rooms (section 6) and the implementation milestones.
 │        ▼                                                             │
 │  data: DataStore (settings, stats,   audio: SoundPool + AudioTrack   │
 │        profile: coins + items)       feedback: Vibrator              │
+│  cloud: Firestore users/{uid}        auth: Firebase Auth (Google)    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -97,6 +98,9 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                NetworkMatch, ServerAddress
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
+├── auth/                        AccountRepository: Google sign-in (Credential Manager + Firebase Auth)
+├── cloud/                       CloudSave: the signed-in player's Firestore document, users/{uid}
+│                                (who may read it: firestore.rules at the project root)
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
 │                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards,
 │                                DailyReward and Missions (both pure functions of the day)

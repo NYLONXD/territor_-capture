@@ -14,6 +14,7 @@ ktor = "3.3.3"
 okhttp = "5.5.1"
 logback = "1.5.38"
 # Google sign-in: Firebase Auth + Android Credential Manager ("Sign in with Google").
+# The player's cloud document: Cloud Firestore (same BoM).
 firebaseBom = "35.3.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
@@ -45,6 +46,7 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }

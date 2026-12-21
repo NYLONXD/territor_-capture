@@ -32,7 +32,13 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** The signed-in player, as far as the app needs to know. */
-data class Account(val uid: String, val name: String, val email: String?) {
+data class Account(
+    val uid: String,
+    val name: String,
+    val email: String?,
+    /** When this Google account first signed in to the game (ms since 1970), if Firebase knows. */
+    val joinedAt: Long? = null,
+) {
     /** "Alex" from "Alex Kumar": short enough for a room seat. */
     val firstName: String get() = name.trim().substringBefore(' ').ifEmpty { name }
 }
@@ -157,6 +163,7 @@ class AccountRepository(context: Context) {
         uid = uid,
         name = displayName?.takeIf { it.isNotBlank() } ?: email?.substringBefore('@') ?: "Player",
         email = email,
+        joinedAt = metadata?.creationTimestamp?.takeIf { it > 0 },
     )
 
     private companion object {

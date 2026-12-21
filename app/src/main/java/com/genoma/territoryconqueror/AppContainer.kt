@@ -4,6 +4,7 @@ import android.content.Context
 import com.genoma.territoryconqueror.audio.SoundEngine
 import com.genoma.territoryconqueror.auth.AccountRepository
 import com.genoma.territoryconqueror.character.CharacterLibrary
+import com.genoma.territoryconqueror.cloud.CloudSave
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
 import com.genoma.territoryconqueror.data.StatsRepository
@@ -12,6 +13,7 @@ import com.genoma.territoryconqueror.data.settingsDataStore
 import com.genoma.territoryconqueror.data.statsDataStore
 import com.genoma.territoryconqueror.feedback.Haptics
 import com.genoma.territoryconqueror.online.OnlineRepository
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +37,10 @@ class AppContainer(context: Context) {
     val characters = CharacterLibrary(appContext.assets)
     val online = OnlineRepository(appScope)
     val accounts = AccountRepository(appContext)
+
+    /** The signed-in player's Firestore document. Null in builds without Firebase. */
+    val cloudSave: CloudSave? =
+        if (accounts.isConfigured) CloudSave(FirebaseFirestore.getInstance(), accounts.account, appScope) else null
 
     init {
         // Keep audio and haptics in sync with the user's settings.

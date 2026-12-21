@@ -20,7 +20,8 @@ outside, your trail is your weak spot.
   Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
   record and name. Coins are in-game only (no real money) and are saved on the phone.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
-  MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, and JUnit.
+  MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, Firebase
+  (Google sign-in and Cloud Firestore, both optional), and JUnit.
 - **No game engines:** no Unity, Godot, Flutter or WebView. Every sound is synthesised in code.
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the design, the algorithms and the online protocol.
@@ -48,6 +49,30 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 You can also open the folder in Android Studio and press **Run**. The game needs Android 8.0
 (API 26) or newer and runs in landscape.
+
+## Google sign-in and Firestore (Firebase)
+
+Signing in with Google and the player's document in Cloud Firestore both need a Firebase project.
+They are optional: without `app/google-services.json` the app builds and plays the same, with
+sign-in hidden.
+
+To set them up for your own Firebase project, in the [Firebase console](https://console.firebase.google.com):
+
+1. Add an Android app with the package name `com.genoma.territoryconqueror` and the SHA-1
+   fingerprint of every key that signs the app. For builds from Google Play, that is the app signing
+   key shown in the Play Console.
+2. **Authentication > Sign-in method:** enable **Google**.
+3. **Firestore Database > Create database:** pick a location near your players (it can't be changed
+   later) and start in **production mode**.
+4. **Firestore Database > Rules:** paste [`firestore.rules`](firestore.rules) and press **Publish**.
+   Do this again whenever that file changes.
+5. **Project settings > Your apps:** download `google-services.json` into `app/`. It stays out of
+   git.
+
+While a player is signed in, the app keeps one document for them in Firestore, `users/{uid}`
+(their Firebase user id), with their name, email, when they joined and when they last opened the
+game. The rules let each player read and write only their own document. Firestore queues writes
+made offline and sends them when the phone is back online.
 
 ## Playing online
 
@@ -160,6 +185,8 @@ app/       the Android game
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
              MusicPlayer (AudioTrack), WavWriter
   feedback/  Haptics
+  auth/      AccountRepository (Google sign-in through Firebase Auth)
+  cloud/     CloudSave (the signed-in player's Firestore document, users/{uid})
   data/      SettingsRepository, StatsRepository, ProfileRepository (DataStore), GameSettings,
              PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards
   store/     StoreCatalog (what the store sells, and the prices)
