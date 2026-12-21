@@ -167,12 +167,15 @@ PORT=8080 server/build/install/server/bin/server
   - *Capture enemy territory on* (default): rival land under your line and inside your loop is
     taken too. A rival left with no land is eliminated.
   - *Off:* rival land is safe. You only claim open ground.
-- **Trail cut:** touching a rival's trail eliminates that rival. Their land returns to neutral.
+- **Trail cut:** touching a rival's trail eliminates that rival.
 - **Head-on:** two players running into each other. Whoever is standing on their own territory
   survives; otherwise both are out.
 - **Own trail:** crossing your own trail wipes it with no capture and no elimination (the first steps
   from home are forgiven). This is configurable through `SelfTrailRule`.
 - **Enclosure:** a rival whose trail or head you enclose is eliminated.
+- **Takeover:** whoever eliminates a rival (trail cut, head-on, enclosure or taking their last land)
+  gets all of that rival's territory, and it counts as captured. With nobody to take it (their own
+  trail, or a head-on that takes out both) it returns to neutral.
 - **End of a solo match:** the highest share when time runs out wins. Eliminating both rivals is an
   early victory; being eliminated is a defeat.
 - **End of a room match:** the last player standing wins; otherwise the largest territory when time

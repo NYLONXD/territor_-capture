@@ -361,9 +361,18 @@ class World(
         p.trail.clear()
 
         if (config.releaseTerritoryOnElimination) {
+            // Whoever took them out takes all their land. With nobody to take it (their own trail,
+            // or a crash that also took out the other player) it is free again.
+            val heir = if (by >= 0 && by != id && players[by].alive && !eliminationMarked[by]) by else PlayerIds.NEUTRAL
+            var taken = 0
             for (cell in 0 until grid.cellCount) {
-                if (grid.owner[cell] == id) grid.setOwner(cell, PlayerIds.NEUTRAL)
+                if (grid.owner[cell] == id) {
+                    grid.setOwner(cell, heir)
+                    taken++
+                }
             }
+            // It counts as captured: the "+x%" over the heir's head, their record and missions.
+            if (heir != PlayerIds.NEUTRAL) players[heir].capturedCells += taken
         }
         if (by >= 0 && by != id) players[by].eliminations++
         emit(GameEvent.PlayerEliminated(id, by, reason))

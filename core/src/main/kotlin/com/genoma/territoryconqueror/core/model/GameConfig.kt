@@ -41,7 +41,11 @@ data class GameConfig(
     /** Every player starts with a disc of this radius. */
     val startTerritoryRadius: Int = 12,
     val selfTrailRule: SelfTrailRule = SelfTrailRule.INVALIDATE_CAPTURE,
-    /** When a player is eliminated their territory becomes neutral again. */
+    /**
+     * When a player is eliminated their territory leaves them: all of it goes to the player who
+     * took them out, or becomes neutral if nobody did (their own trail, or both out in one crash).
+     * When false, it stays on the page in their colour.
+     */
     val releaseTerritoryOnElimination: Boolean = true,
     /** Solo rules: eliminating every AI opponent ends the match early with a victory. */
     val earlyVictory: Boolean = true,

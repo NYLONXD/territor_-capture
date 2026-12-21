@@ -118,7 +118,7 @@ private val STEPS = listOf(
     ),
     Step(
         "03", "Cut your rivals",
-        "Run into a rival's trail to take them out. Their land is set free.",
+        "Run into a rival's trail to take them out. All their land becomes yours.",
         listOf(
             Blob(RIVAL, points(4f, 10f, 12f, 4f, 24f, 6f, 26f, 18f, 16f, 24f, 6f, 20f)),
             Blob(YOU, points(46f, 46f, 50f, 34f, 62f, 32f, 74f, 38f, 74f, 48f)),

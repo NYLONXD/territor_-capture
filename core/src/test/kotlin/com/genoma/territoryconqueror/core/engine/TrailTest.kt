@@ -87,6 +87,8 @@ class TrailTest {
         s.steer[HUMAN].route.addAll(listOf(60f to 50f, 60f to 60f, 48f to 60f, 48f to 40f))
         s.cells(68)
         assertEquals(EndReason.HUMAN_ELIMINATED, s.world.result!!.reason)
+        assertEquals("nobody took them out: their land is free", 0, s.grid.ownedCount(HUMAN))
+        assertEquals(0, s.player(AI_ONE).capturedCells + s.player(AI_TWO).capturedCells)
     }
 
     @Test

@@ -20,7 +20,7 @@ class CollisionTest {
     private fun Scenario.eliminations() = events().filterIsInstance<GameEvent.PlayerEliminated>()
 
     @Test
-    fun `crossing an opponent trail eliminates the opponent and frees their land`() {
+    fun `crossing an opponent trail eliminates the opponent and takes all their land`() {
         val s = Scenario()
         s.park(AI_TWO, 75, 75)
         s.own(HUMAN, 20, 45, 30, 55)
@@ -28,6 +28,8 @@ class CollisionTest {
         s.park(AI_ONE, 40, 20)
         s.trail(AI_ONE, 40f to 24f, 40f to 70f)
         s.place(AI_ONE, 40f, 70f, Heading.DOWN)
+        val home = s.grid.ownedCount(HUMAN)
+        val theirs = s.grid.ownedCount(AI_ONE)
 
         s.cells(12)
 
@@ -38,7 +40,10 @@ class CollisionTest {
         assertEquals(HUMAN, e.byPlayerId)
         assertEquals(1, s.player(HUMAN).eliminations)
         assertEquals(0, s.grid.ownedCount(AI_ONE))
-        assertEquals(NEUTRAL, s.grid.ownerAt(40.5f, 20.5f))
+        assertEquals(HUMAN, s.grid.ownerAt(40.5f, 20.5f))
+        assertEquals(home + theirs, s.grid.ownedCount(HUMAN))
+        assertEquals("the land taken counts as captured", theirs, s.player(HUMAN).capturedCells)
+        assertEquals("their result keeps what they had", theirs, s.player(AI_ONE).cellsAtElimination)
         assertConsistent(s.world)
     }
 
@@ -68,6 +73,11 @@ class CollisionTest {
         s.cells(12)
         val out = s.eliminations().map { it.playerId }.sorted()
         assertEquals(listOf(HUMAN, AI_ONE), out)
+        // Each took the other out, but neither is left to take the land: it is free.
+        assertEquals(0, s.grid.ownedCount(HUMAN))
+        assertEquals(0, s.grid.ownedCount(AI_ONE))
+        assertEquals(NEUTRAL, s.grid.ownerAt(15f, 50f))
+        assertConsistent(s.world)
     }
 
     @Test
@@ -82,6 +92,9 @@ class CollisionTest {
         val e = s.eliminations()
         assertEquals(listOf(HUMAN, AI_ONE), e.map { it.playerId }.sorted())
         assertTrue(e.all { it.reason == EliminationReason.HEAD_ON })
+        assertEquals(NEUTRAL, s.grid.ownerAt(15f, 50f))
+        assertEquals(NEUTRAL, s.grid.ownerAt(85f, 50f))
+        assertConsistent(s.world)
     }
 
     @Test
@@ -95,6 +108,8 @@ class CollisionTest {
         s.cells(10)
         assertTrue(s.player(HUMAN).alive)
         assertFalse(s.player(AI_ONE).alive)
+        assertEquals("the survivor takes the land", HUMAN, s.grid.ownerAt(85f, 50f))
+        assertConsistent(s.world)
     }
 
     @Test
@@ -125,6 +140,8 @@ class CollisionTest {
         val e = s.eliminations().single()
         assertEquals(AI_ONE, e.playerId)
         assertEquals(EliminationReason.ENCLOSED, e.reason)
+        assertEquals("their home far away comes along", HUMAN, s.grid.ownerAt(15.5f, 50.5f))
+        assertEquals(0, s.grid.ownedCount(AI_ONE))
         assertConsistent(s.world)
     }
 

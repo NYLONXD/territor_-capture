@@ -179,6 +179,8 @@ step():
        two players within 4 cells             → whoever is not standing in their
                                                 own territory is eliminated
      All eliminations are applied together, so mutual trail cuts eliminate both players.
+     An eliminated player's land goes to whoever eliminated them, if that player survives the
+     tick; otherwise it becomes neutral.
      A step is always shorter than a cell, so nobody can jump over a trail.
   3. Trails + captures for survivors:
        in own territory with a trail → close the trail (CaptureEngine)
@@ -203,7 +205,7 @@ step():
 3. The largest region is the open page and stays as it is (ties: all kept). Every other region
    was enclosed: all of its cells are captured.
 4. An opponent whose trail lies inside a captured region is eliminated ("enclosed"), and so is
-   an opponent left with (almost) no territory.
+   an opponent left with (almost) no territory. Either way all their land goes to the capturer.
 ```
 "Largest region" is what makes this well-defined: a loop always splits the page into an outside
 (big) and an inside (small) part, and the outside is never yours to take.
