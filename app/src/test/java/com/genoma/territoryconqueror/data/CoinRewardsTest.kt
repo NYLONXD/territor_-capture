@@ -1,5 +1,6 @@
 package com.genoma.territoryconqueror.data
 
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.core.model.EndReason
 import com.genoma.territoryconqueror.core.model.MatchOutcome
@@ -47,6 +48,26 @@ class CoinRewardsTest {
         val draw = CoinRewards.forMatch(result(MatchOutcome.DRAW, percent = 10f, eliminations = 1), PlayerIds.HUMAN, isNewBest = false)
         assertEquals(5 + 10 + 10 + CoinRewards.DRAW, draw.total)
         assertTrue(draw.lines.any { it.label == "1 takedown" })
+    }
+
+    @Test
+    fun `the robot's perk adds 15 percent on a line of its own`() {
+        val reward = CoinRewards.forMatch(
+            result(MatchOutcome.VICTORY, percent = 23.7f, eliminations = 2),
+            PlayerIds.HUMAN,
+            isNewBest = true,
+            perk = CharacterPerks.of("robot"),
+        )
+        // 88 as above, plus 15% of it (13.2, rounded).
+        assertEquals(101, reward.total)
+        assertEquals(CoinReward.Line("Coin calculator +15%", 13), reward.lines.last())
+    }
+
+    @Test
+    fun `other perks pay no extra coins`() {
+        val plain = CoinRewards.forMatch(result(MatchOutcome.DRAW, 10f, 1), PlayerIds.HUMAN, isNewBest = false)
+        val rocket = CoinRewards.forMatch(result(MatchOutcome.DRAW, 10f, 1), PlayerIds.HUMAN, isNewBest = false, perk = CharacterPerks.of("rocket"))
+        assertEquals(plain, rocket)
     }
 
     @Test

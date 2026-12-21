@@ -15,7 +15,7 @@ outside, your trail is your weak spot.
   it off and everyone's land is safe.
 - **Characters:** twelve of them, from a cat to a UFO, drawn as plain SVG files in
   `app/src/main/assets/characters`. Yours takes on your colour, looks where you steer, and is what
-  friends see online. Three are free, the rest cost coins.
+  friends see online. Three are free; the others cost coins and each has a small perk (see below).
 - **A living menu:** behind the home screen bots play a real match, with your character up front.
 - **Reasons to come back:** a daily gift that grows over seven days in a row, and three daily
   missions (solo and online matches count). Both pay coins.
@@ -182,11 +182,30 @@ PORT=8080 server/build/install/server/bin/server
 - **End of a room match:** the last player standing wins; otherwise the largest territory when time
   runs out wins. If every human is out, the bots win and the match ends.
 
+### Character perks
+
+Small on purpose: skill decides a match, a perk only tips it. Bots play with their characters' perks
+too, and online the server applies them (`core/.../model/Perk.kt`).
+
+| Character | Perk | What it does |
+|---|---|---|
+| Dot, Cat, Frog | none | The free all-rounders |
+| Bear | Big home | Starts with a bigger territory (radius 15 instead of 12) |
+| Penguin | Ice glide | 15% faster while gliding along the edge of the page |
+| Ghost | Faint trail | Rivals must come within 1.5 cells, not 2, to cut its trail |
+| Robot | Coin calculator | 15% more coins from every match |
+| Octopus | Long arms | Cuts rival trails from 2.6 cells instead of 2 |
+| Beetle | Wide line | Its line leaves land 35% wider, so every loop claims a wider border |
+| Ninja | Quick turns | Turns 25% tighter |
+| Rocket | Boost | Moves 8% faster |
+| UFO | Mothership | 4% faster, 10% tighter turns and a 15% wider line |
+
 ## Project layout
 
 ```
 core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-tested
-  model/     Grid, Player, Trail, Heading, GameConfig, GameEvent, MatchResult, PlayerIds
+  model/     Grid, Player, Trail, Heading, GameConfig, GameEvent, MatchResult, PlayerIds,
+             Perk + CharacterPerks (what each character does better)
   engine/    World (tick pipeline, collisions, match rules), CaptureEngine (flood fill),
              HumanSteering, MatchFactory, Reveal
   ai/        AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, HomeField
@@ -227,6 +246,7 @@ app/       the Android game
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
 | Store items and prices | `app/.../store/StoreCatalog.kt` |
 | Coins per match (played, territory, takedowns, win, new best) | `app/.../data/CoinRewards.kt` |
+| Character perks (speed, turning, line width, reach, coin bonus...) | `core/.../model/Perk.kt` (`CharacterPerks`) |
 | Daily gifts, and the pool of daily missions with their rewards | `app/.../data/DailyReward.kt`, `app/.../data/Missions.kt` |
 | Starter coins and how fast levels come | `app/.../data/PlayerProfile.kt` (`STARTER_COINS`, `Levels`) |
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |

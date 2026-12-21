@@ -51,6 +51,7 @@ Key decisions:
 | **One immutable `GameTheme`** holds every colour | Compose reads it from `LocalGameTheme`; the renderer is handed its own copy when a match starts, so a theme change never reaches a running match and the renderer never reads Compose state. |
 | **Coins and purchases change only inside `dataStore.edit`** | Each change reads and writes the profile in one step, one at a time, so a double tap on "Buy" can't spend the same coins twice. The rules (prices, rewards, levels) are pure functions with plain unit tests. |
 | **The phone's DataStore stays the save the game plays with; Firestore holds the account's copy** | Play never waits for the network. A sync merges the two three ways, against the copy both had at the last sync, inside a Firestore transaction: counts add what each side earned or spent, bests take the higher value, items are united. So two phones, or a guest who signs in, never lose progress. |
+| **Character perks live in `:core`**, keyed by character id | The engine applies them (speed, turn rate, line width, trail reach and guard, home size, rim speed) the same way on the phone and on the server, which already knows every seat's character: no protocol change. The app only adds the coin bonus. |
 | **`Steering` interface** for both the human and the AI | The AI only *chooses a heading*. Movement, collisions and capture rules are shared and enforced in one place. |
 | **Free movement over a fine ownership grid** | Players move with fractional positions in any direction. Who owns what is kept on a 200×200 `IntArray` underneath, which makes captures simple, exact and cheap. Nobody sees those cells: `TerritoryOutline` draws smooth curves around them. |
 
@@ -61,7 +62,7 @@ Key decisions:
 ```
 core/src/main/kotlin/com/genoma/territoryconqueror/core/   PURE KOTLIN: engine + protocol (unit-tested)
 ├── model/                       Grid, Player, Trail, Heading, Direction (keys), GameConfig,
-│                                GameEvent, MatchResult, PlayerIds
+│                                GameEvent, MatchResult, PlayerIds, Perk + CharacterPerks
 ├── engine/                      World (tick pipeline), CaptureEngine (BFS), Steering,
 │                                HumanSteering, MatchFactory, Geometry
 ├── ai/                          AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK),

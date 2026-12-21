@@ -79,24 +79,27 @@ class CaptureEngine(
     /** The cells gained under the current line. */
     private val line = IntArray(grid.cellCount)
 
-    /** Gives [playerId] the line [trail] and everything it encloses together with their territory. */
-    fun closeTrail(playerId: Int, trail: Trail): Result {
+    /**
+     * Gives [playerId] the line [trail] and everything it encloses together with their territory.
+     * @param lineRadius half the width of the land the line leaves (wider with the Wide line perk).
+     */
+    fun closeTrail(playerId: Int, trail: Trail, lineRadius: Float = LINE_RADIUS): Result {
         result.reset()
         captureNumber++
         for (k in 1 until trail.size) {
-            stampLine(playerId, trail.x(k - 1), trail.y(k - 1), trail.x(k), trail.y(k))
+            stampLine(playerId, trail.x(k - 1), trail.y(k - 1), trail.x(k), trail.y(k), lineRadius)
         }
-        if (trail.size == 1) stampLine(playerId, trail.x(0), trail.y(0), trail.x(0), trail.y(0))
+        if (trail.size == 1) stampLine(playerId, trail.x(0), trail.y(0), trail.x(0), trail.y(0), lineRadius)
 
         captureAllButLargest(playerId)
         return result
     }
 
     /** Gives [playerId] every cell whose centre is within the line's radius of the segment a-b. */
-    private fun stampLine(playerId: Int, ax: Float, ay: Float, bx: Float, by: Float) {
+    private fun stampLine(playerId: Int, ax: Float, ay: Float, bx: Float, by: Float, lineRadius: Float) {
         // A line along the rim also takes the sliver between it and the edge of the page.
         val nearRim = hypot(bx - grid.center, by - grid.center) > grid.radius - RIM_ZONE
-        val r = if (nearRim) RIM_RADIUS else LINE_RADIUS
+        val r = if (nearRim) max(RIM_RADIUS, lineRadius) else lineRadius
         val x0 = max(0, floor(min(ax, bx) - r).toInt())
         val x1 = min(grid.size - 1, ceil(max(ax, bx) + r).toInt())
         val y0 = max(0, floor(min(ay, by) - r).toInt())

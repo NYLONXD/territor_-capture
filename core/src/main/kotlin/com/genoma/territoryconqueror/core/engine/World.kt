@@ -9,6 +9,7 @@ import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.MatchResult
 import com.genoma.territoryconqueror.core.model.MatchRules
+import com.genoma.territoryconqueror.core.model.Perk
 import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.PlayerStanding
@@ -34,21 +35,29 @@ import kotlin.math.sin
  * 4. **Match end** checks.
  *
  * Rendering and UI only *read* this object, on the same thread, between steps.
+ *
+ * @param perks each player's character perk, by player id (see CharacterPerks); missing ones are none.
  */
 class World(
     val config: GameConfig,
     private val steerings: Array<out Steering>,
     spawnTerritories: Boolean = true,
+    perks: List<Perk> = emptyList(),
 ) {
     val grid = Grid(config.boardSize)
+
+    private val perkOf: Array<Perk> = Array(config.playerCount) { perks.getOrNull(it) ?: Perk.NONE }
 
     /** Players `0 until config.humanCount` are human; the rest are bots. */
     val players: Array<Player> = Array(config.playerCount) { id ->
         val human = id < config.humanCount
         Player(id = id, isHuman = human).apply {
-            speed = if (human) config.humanSpeed else config.aiSpeed
+            speed = (if (human) config.humanSpeed else config.aiSpeed) * perkOf[id].speed
         }
     }
+
+    /** The perk of player [id]'s character. */
+    fun perk(id: Int): Perk = perkOf[id]
 
     // Setters are internal so that a client can mirror a server's world (core.net.SnapshotCodec).
     var tick: Int = 0
@@ -78,6 +87,9 @@ class World(
 
     init {
         require(steerings.size == config.playerCount) { "Exactly ${config.playerCount} steerings are required" }
+        for (p in players) {
+            require(p.speed * perkOf[p.id].rimSpeed < config.ticksPerSecond) { "Player ${p.id} would move more than a cell per tick" }
+        }
         if (spawnTerritories) spawnDefaultLayout()
         if (countdownTicksLeft <= 0) {
             phase = MatchPhase.PLAYING
@@ -108,7 +120,7 @@ class World(
 
     /** Gives [playerId] a round starting territory centred on (cx, cy) and places them there. */
     fun spawn(playerId: Int, cx: Float, cy: Float, heading: Float) {
-        val r = config.startTerritoryRadius
+        val r = config.startTerritoryRadius + perkOf[playerId].homeRadius
         for (y in (cy - r).toInt()..(cy + r).toInt()) {
             for (x in (cx - r).toInt()..(cx + r).toInt()) {
                 if (grid.isInside(x, y) && hypot(x + 0.5f - cx, y + 0.5f - cy) <= r) {
@@ -197,7 +209,9 @@ class World(
         val fromCenterX = p.x - grid.center
         val fromCenterY = p.y - grid.center
         val distance = hypot(fromCenterX, fromCenterY)
-        if (distance >= maxRadius - 0.05f) {
+        val perk = perkOf[p.id]
+        val onRim = distance >= maxRadius - 0.05f
+        if (onRim) {
             val outX = fromCenterX / distance
             val outY = fromCenterY / distance
             if (cos(target) * outX + sin(target) * outY > 0f) {
@@ -206,8 +220,8 @@ class World(
             }
         }
 
-        p.heading = Heading.turn(p.heading, target, config.turnRate / config.ticksPerSecond)
-        val step = p.speed / config.ticksPerSecond
+        p.heading = Heading.turn(p.heading, target, config.turnRate * perk.turnRate / config.ticksPerSecond)
+        val step = p.speed * (if (onRim) perk.rimSpeed else 1f) / config.ticksPerSecond
         p.x += cos(p.heading) * step
         p.y += sin(p.heading) * step
 
@@ -261,18 +275,22 @@ class World(
         eliminationReason[victim] = reason
     }
 
-    /** True if [p] is touching the trail of [other] (up to where [other] was before this tick). */
+    /**
+     * True if [p] is touching the trail of [other] (up to where [other] was before this tick). Perks
+     * move the distance: [p]'s reach adds to it, [other]'s trail guard takes from it.
+     */
     private fun touchesTrail(p: Player, other: Player): Boolean {
         val trail = other.trail
         if (trail.size == 0) return false
-        val near = trail.mayBeNear(p.x, p.y, TRAIL_TOUCH_DISTANCE + TRAIL_STEP * 2)
+        val touch = TRAIL_TOUCH_DISTANCE + perkOf[p.id].reach - perkOf[other.id].trailGuard
+        val near = trail.mayBeNear(p.x, p.y, touch + TRAIL_STEP * 2)
         if (!near) return false
         var ax = trail.x(0)
         var ay = trail.y(0)
         for (k in 1..trail.size) {
             val bx = if (k < trail.size) trail.x(k) else other.prevX
             val by = if (k < trail.size) trail.y(k) else other.prevY
-            if (Geometry.distanceSquaredToSegment(p.x, p.y, ax, ay, bx, by) < TRAIL_TOUCH_DISTANCE * TRAIL_TOUCH_DISTANCE) return true
+            if (Geometry.distanceSquaredToSegment(p.x, p.y, ax, ay, bx, by) < touch * touch) return true
             ax = bx
             ay = by
         }
@@ -325,7 +343,7 @@ class World(
 
     private fun completeTrail(p: Player) {
         p.trail.add(p.x, p.y)
-        val capture = captureEngine.closeTrail(p.id, p.trail)
+        val capture = captureEngine.closeTrail(p.id, p.trail, CaptureEngine.LINE_RADIUS * perkOf[p.id].lineWidth)
         p.trail.clear()
         p.capturedCells += capture.cellsGained
 

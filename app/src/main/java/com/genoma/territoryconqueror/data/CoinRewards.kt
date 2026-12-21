@@ -2,6 +2,8 @@ package com.genoma.territoryconqueror.data
 
 import com.genoma.territoryconqueror.core.model.MatchOutcome
 import com.genoma.territoryconqueror.core.model.MatchResult
+import com.genoma.territoryconqueror.core.model.Perk
+import kotlin.math.roundToInt
 
 /** The coins one match earned, line by line, for the game-over card. */
 data class CoinReward(val lines: List<Line>) {
@@ -26,8 +28,9 @@ object CoinRewards {
     /**
      * @param playerId the local player.
      * @param isNewBest the match set a new personal best (solo only).
+     * @param perk the local player's character perk: a coin bonus adds a line of its own.
      */
-    fun forMatch(result: MatchResult, playerId: Int, isNewBest: Boolean): CoinReward {
+    fun forMatch(result: MatchResult, playerId: Int, isNewBest: Boolean, perk: Perk = Perk.NONE): CoinReward {
         val me = result.standings.getOrNull(playerId) ?: return CoinReward(emptyList())
         val lines = buildList {
             add(CoinReward.Line("Played", PLAYED))
@@ -43,6 +46,10 @@ object CoinRewards {
                 MatchOutcome.DEFEAT -> Unit
             }
             if (isNewBest) add(CoinReward.Line("New best", NEW_BEST))
+            if (perk.coinBonus > 0f) {
+                val bonus = (sumOf { it.coins } * perk.coinBonus).roundToInt().coerceAtLeast(1)
+                add(CoinReward.Line("${perk.name} +${(perk.coinBonus * 100).roundToInt()}%", bonus))
+            }
         }
         return CoinReward(lines)
     }

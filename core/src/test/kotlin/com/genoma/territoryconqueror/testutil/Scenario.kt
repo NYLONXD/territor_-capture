@@ -7,6 +7,7 @@ import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchRules
+import com.genoma.territoryconqueror.core.model.Perk
 import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.SelfTrailRule
@@ -54,6 +55,7 @@ class Scenario(
     humans: Int = 1,
     rules: MatchRules = MatchRules.SOLO,
     captureEnemy: Boolean = false,
+    perks: List<Perk> = emptyList(),
 ) {
     val steer = Array(players) { ScriptedSteering() }
     val config = GameConfig(
@@ -69,7 +71,7 @@ class Scenario(
         rules = rules,
         captureEnemyTerritory = captureEnemy,
     )
-    val world = World(config, steer, spawnTerritories = false)
+    val world = World(config, steer, spawnTerritories = false, perks = perks)
     val grid: Grid get() = world.grid
 
     fun player(id: Int): Player = world.players[id]

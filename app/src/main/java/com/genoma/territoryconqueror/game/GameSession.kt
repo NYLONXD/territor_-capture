@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.game
 import com.genoma.territoryconqueror.character.CharacterLibrary
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.engine.MatchFactory
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.game.render.GameRenderer
 import com.genoma.territoryconqueror.game.render.PlayerPalette
@@ -28,7 +29,9 @@ class GameSession(
         input.clear()
         loop.setPaused(false)
         val lineup = GameCharacters.lineup(character, config.playerCount, config.seed)
-        loop.setDriver(LocalDriver(MatchFactory.create(config, input), PlayerPalette.SOLO_NAMES, lineup), theme)
+        // Rivals play with their characters' perks too.
+        val world = MatchFactory.create(config, input, perks = lineup.map(CharacterPerks::of))
+        loop.setDriver(LocalDriver(world, PlayerPalette.SOLO_NAMES, lineup), theme)
     }
 
     fun startOnline(match: NetworkMatch, theme: GameTheme, onDesync: () -> Unit) {

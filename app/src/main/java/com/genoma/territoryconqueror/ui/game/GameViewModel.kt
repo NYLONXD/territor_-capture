@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.genoma.territoryconqueror.AppContainer
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Direction
 import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
@@ -239,7 +240,8 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         viewModelScope.launch {
             val update = if (isOnline) null else container.statsRepository.recordMatch(result)
             // Coins for solo and online matches alike; saved now, shown on the game-over card.
-            val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true)
+            val perk = CharacterPerks.of(characters.getOrNull(localId))
+            val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true, perk = perk)
             val missions = container.profileRepository.recordMatch(reward.total, result, localId, LocalDate.now().toEpochDay())
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {

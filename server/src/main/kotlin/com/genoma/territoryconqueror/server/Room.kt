@@ -4,6 +4,7 @@ import com.genoma.territoryconqueror.core.engine.HumanSteering
 import com.genoma.territoryconqueror.core.engine.MatchFactory
 import com.genoma.territoryconqueror.core.engine.Steering
 import com.genoma.territoryconqueror.core.engine.World
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.MatchPhase
@@ -348,7 +349,8 @@ class Room internal constructor(
         }
         val names = List(playerCount) { id -> if (id < humans) players[id].name else Protocol.BOT_NAMES[id] }
         val characters = List(playerCount) { id -> if (id < humans) players[id].character else Protocol.BOT_CHARACTERS[id] }
-        val world = World(config, steerings)
+        // Every character's perk applies here, on the server, the same as in a solo match.
+        val world = World(config, steerings, perks = characters.map(CharacterPerks::of))
         val m = Match(world, SnapshotEncoder(world), names, characters, inputs, seatSteerings, manager.clock() + manager.tickNanos)
         match = m
         log.info("Room {}: match started ({} humans, {} players, capture enemy {})", code, humans, playerCount, settings.captureEnemyTerritory)

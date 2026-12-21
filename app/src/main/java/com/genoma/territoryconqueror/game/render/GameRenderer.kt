@@ -8,6 +8,7 @@ import com.genoma.territoryconqueror.character.CharacterLibrary
 import com.genoma.territoryconqueror.character.CharacterSprite
 import com.genoma.territoryconqueror.core.engine.World
 import com.genoma.territoryconqueror.core.layout.ArenaCamera
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchPhase
@@ -68,6 +69,7 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     // "+3.2%" floating up from the local player after a capture.
     private var seenCapturedCells = 0
+    private var trailWidths = FloatArray(PlayerIds.MAX) { TRAIL_WIDTH }
     private var gainText = ""
     private var gainStart = Float.NEGATIVE_INFINITY
 
@@ -78,6 +80,8 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun startMatch(theme: GameTheme, characterIds: List<String>) {
         if (theme != palette.theme) palette = PlayerPalette(theme)
         sprites = characterIds.map(characters::sprite)
+        // The Wide line perk draws a thicker trail: as wide as the land it will leave.
+        trailWidths = FloatArray(PlayerIds.MAX) { id -> TRAIL_WIDTH * CharacterPerks.of(characterIds.getOrNull(id)).lineWidth }
     }
 
     /** Called on the game thread whenever the surface size changes. */
@@ -198,13 +202,14 @@ class GameRenderer(private val density: Float, private val characters: Character
                 glow = (baseGlow + danger * (110 + 70 * sin(now * 0.45f))).toInt()
             }
             trailPaint.color = ColorMath.withAlpha(palette.player[p.id], glow)
-            trailPaint.strokeWidth = TRAIL_WIDTH * 1.55f
+            val width = trailWidths[p.id]
+            trailPaint.strokeWidth = width * 1.55f
             canvas.drawPath(trailPath, trailPaint)
             trailPaint.color = ColorMath.withAlpha(palette.player[p.id], 215)
-            trailPaint.strokeWidth = TRAIL_WIDTH
+            trailPaint.strokeWidth = width
             canvas.drawPath(trailPath, trailPaint)
             trailPaint.color = palette.trailCore[p.id]
-            trailPaint.strokeWidth = TRAIL_WIDTH * 0.36f
+            trailPaint.strokeWidth = width * 0.36f
             canvas.drawPath(trailPath, trailPaint)
         }
     }
