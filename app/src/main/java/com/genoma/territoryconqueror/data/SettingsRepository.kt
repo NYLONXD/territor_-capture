@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,14 +46,16 @@ class SettingsRepository(
     suspend fun setSignInPromptShown(shown: Boolean) = dataStore.edit { it[SIGN_IN_PROMPT_SHOWN] = shown }
     suspend fun setThemeId(id: String) = dataStore.edit { it[THEME_ID] = id }
     suspend fun setCharacterId(id: String) = dataStore.edit { it[CHARACTER_ID] = id }
+    suspend fun setMapId(id: String) = dataStore.edit { it[MAP_ID] = id }
     suspend fun setControlStyle(style: ControlStyle) = dataStore.edit { it[CONTROL_STYLE] = style.name }
 
-    /** Replaces the theme, character and name with [transform] of them, in one step (for the cloud save). */
+    /** Replaces the theme, character, name and map with [transform] of them, in one step (for the cloud save). */
     suspend fun changeLook(transform: (PlayerLook) -> PlayerLook) = dataStore.edit { prefs ->
         val look = transform(prefs.toSettings().look)
         prefs[THEME_ID] = look.themeId
         prefs[CHARACTER_ID] = look.characterId
         prefs[PLAYER_NAME] = look.playerName
+        prefs[MAP_ID] = look.mapId
     }
 
     /** The stored settings, waiting for the first read from disk (unlike [current]). */
@@ -79,6 +82,7 @@ class SettingsRepository(
             // An id this version does not know (say, a theme removed in an update) falls back to the default.
             themeId = this[THEME_ID]?.takeIf { GameThemes.byIdOrNull(it) != null } ?: defaults.themeId,
             characterId = this[CHARACTER_ID]?.takeIf { GameCharacters.byIdOrNull(it) != null } ?: defaults.characterId,
+            mapId = this[MAP_ID]?.takeIf { GameMaps.byIdOrNull(it) != null } ?: defaults.mapId,
             controlStyle = this[CONTROL_STYLE]?.let { name -> ControlStyle.entries.firstOrNull { it.name == name } }
                 ?: defaults.controlStyle,
         )
@@ -97,6 +101,7 @@ class SettingsRepository(
         val SIGN_IN_PROMPT_SHOWN = booleanPreferencesKey("sign_in_prompt_shown")
         val THEME_ID = stringPreferencesKey("theme_id")
         val CHARACTER_ID = stringPreferencesKey("character_id")
+        val MAP_ID = stringPreferencesKey("map_id")
         val CONTROL_STYLE = stringPreferencesKey("control_style")
     }
 }

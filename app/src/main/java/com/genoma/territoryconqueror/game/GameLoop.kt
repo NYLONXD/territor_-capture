@@ -8,6 +8,7 @@ import android.view.Surface
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.game.render.GameRenderer
+import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -57,11 +58,11 @@ class GameLoop(
     }
 
     /**
-     * Starts showing a new match, drawn in [theme]. The theme is handed to the renderer here, on the
-     * game thread, and stays the same until the next match starts.
+     * Starts showing a new match, drawn in [theme] on [map]. Both are handed to the renderer here,
+     * on the game thread, and stay the same until the next match starts.
      */
-    fun setDriver(newDriver: WorldDriver, theme: GameTheme) = post {
-        renderer.startMatch(theme, newDriver.characters)
+    fun setDriver(newDriver: WorldDriver, theme: GameTheme, map: GameMap) = post {
+        renderer.startMatch(theme, map, newDriver.characters)
         driver = newDriver
         lastFrameNanos = 0L
         lastPhase = null

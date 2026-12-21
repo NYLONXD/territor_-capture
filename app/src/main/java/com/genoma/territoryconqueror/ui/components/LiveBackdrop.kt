@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.genoma.territoryconqueror.character.CharacterLibrary
 import com.genoma.territoryconqueror.game.DemoMatch
+import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,18 +34,19 @@ val LocalDemoMatch = compositionLocalOf<DemoMatch?> { null }
  * by the time the loading screen ends and simply goes on when you come back to a menu.
  */
 @Composable
-fun rememberDemoMatch(characters: CharacterLibrary): DemoMatch? {
+fun rememberDemoMatch(characters: CharacterLibrary, map: GameMap): DemoMatch? {
     val theme = LocalGameTheme.current
     val density = LocalDensity.current.density
-    var match by remember(theme) { mutableStateOf<DemoMatch?>(null) }
-    LaunchedEffect(theme) {
-        match = withContext(Dispatchers.Default) { DemoMatch(characters, density, theme) }
+    var match by remember(theme, map) { mutableStateOf<DemoMatch?>(null) }
+    LaunchedEffect(theme, map) {
+        // Off the main thread: it plays a few seconds, and the map's art may need painting.
+        match = withContext(Dispatchers.Default) { DemoMatch(characters, density, theme, map) }
     }
     return match
 }
 
 /**
- * A living menu background: bots playing a real match ([DemoMatch]) in the current theme. It only
+ * A living menu background: bots playing a real match ([DemoMatch]) in the current theme and map. It only
  * runs while it is on screen. With animations switched off in the phone's settings it stands still.
  */
 @Composable

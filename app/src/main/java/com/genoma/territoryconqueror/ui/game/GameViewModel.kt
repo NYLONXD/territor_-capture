@@ -26,6 +26,8 @@ import com.genoma.territoryconqueror.game.InputState
 import com.genoma.territoryconqueror.game.NetworkDriver
 import com.genoma.territoryconqueror.game.WorldDriver
 import com.genoma.territoryconqueror.online.NetworkMatch
+import com.genoma.territoryconqueror.map.GameMap
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
 import android.os.SystemClock
@@ -103,6 +105,9 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     @Volatile
     private var matchTheme: GameTheme = GameThemes.Default
 
+    /** The map the current match is played on, read from the settings when it starts. */
+    private var matchMap: GameMap = GameMaps.Default
+
     /** Incremented per match so a late "game over" from a previous match is ignored. */
     @Volatile
     private var matchToken = 0
@@ -121,7 +126,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         )
         val session = prepare(density, online = false)
         currentOnlineMatch = null
-        session.startMatch(config, matchTheme, settings.characterId)
+        session.startMatch(config, matchTheme, matchMap, settings.characterId)
     }
 
     /** Shows an online match streamed from the server. */
@@ -129,7 +134,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val session = prepare(density, online = true)
         currentOnlineMatch = match
         lastSentStep = Protocol.headingStep(Heading.NONE)
-        session.startOnline(match, matchTheme, onDesync = online::resync)
+        session.startOnline(match, matchTheme, matchMap, onDesync = online::resync)
     }
 
     private fun prepare(density: Float, online: Boolean): GameSession {
@@ -137,6 +142,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val session = _session.value ?: GameSession(input, density, container.characters, this).also { _session.value = it }
         matchToken++
         matchTheme = GameThemes.byId(container.settingsRepository.current.themeId)
+        matchMap = GameMaps.byId(container.settingsRepository.current.mapId)
         input.clear()
         _isOnline.value = online
         _overlay.value = GameOverlay.None

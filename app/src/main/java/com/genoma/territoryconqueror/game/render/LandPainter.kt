@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.game.render
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import com.genoma.territoryconqueror.core.engine.World
 import com.genoma.territoryconqueror.core.geometry.TerritoryOutline
 import com.genoma.territoryconqueror.core.model.Grid
@@ -16,6 +17,8 @@ import kotlin.math.max
  * The shapes ([TerritoryOutline]) are rebuilt only when land changes hands. The change then spreads
  * over the page like ink, in a growing circle from where it happened: inside the circle the new
  * state is drawn, outside it the old one.
+ *
+ * The page itself (its ground and edge) comes from the map ([MapPainter]).
  *
  * Works in board coordinates: the caller has already moved and scaled the canvas.
  */
@@ -134,13 +137,12 @@ internal class LandPainter {
         revealY = y
     }
 
-    fun draw(canvas: Canvas, palette: PlayerPalette, now: Float) {
+    /** @param view the part of the board on screen. */
+    fun draw(canvas: Canvas, palette: PlayerPalette, now: Float, scenery: MapPainter, view: RectF) {
         val g = grid ?: return
-        // The page: a thick round sheet.
-        paint.color = palette.boardOutline
-        canvas.drawCircle(g.center, g.center + PAGE_THICKNESS, g.radius, paint)
-        paint.color = palette.neutralTile
-        canvas.drawCircle(g.center, g.center, g.radius, paint)
+        // The page: a thick round sheet, with the map's ground on it.
+        scenery.drawPageBase(canvas, g.center, g.center, g.radius, palette)
+        scenery.drawGround(canvas, g.center, g.center, g.radius, palette, view)
 
         canvas.save()
         canvas.clipPath(page)
@@ -154,7 +156,7 @@ internal class LandPainter {
             ink.addCircle(revealX, revealY, max(0.1f, revealRadius * eased), Path.Direction.CW)
             canvas.save()
             canvas.clipPath(ink)
-            canvas.drawColor(palette.neutralTile)
+            scenery.drawGround(canvas, g.center, g.center, g.radius, palette, view) // land set free shows the ground again
             drawShapes(canvas, current, palette)
             if (gainer != PlayerIds.NONE) { // fresh land shines for a moment
                 paint.color = ColorMath.withAlpha(palette.flash[gainer], ((1f - t) * 190).toInt())
@@ -179,8 +181,9 @@ internal class LandPainter {
             if (!shapes.visible[id]) continue
             paint.color = palette.territory[id]
             canvas.drawPath(shapes.paths[id], paint)
-            edgePaint.color = palette.player[id]
-            edgePaint.strokeWidth = BORDER
+            // A border in the player's colour, or a cartoon ink line on maps that have one.
+            edgePaint.color = if (palette.inkLine != 0) palette.inkLine else palette.player[id]
+            edgePaint.strokeWidth = if (palette.inkLine != 0) INK_BORDER else BORDER
             canvas.drawPath(shapes.paths[id], edgePaint)
         }
     }
@@ -203,8 +206,8 @@ internal class LandPainter {
     private companion object {
         /** In board cells. */
         const val THICKNESS = 1.3f
-        const val PAGE_THICKNESS = 2.6f
         const val BORDER = 0.55f
+        const val INK_BORDER = 0.9f
         const val EDGE = 4f
     }
 }

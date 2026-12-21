@@ -2,6 +2,7 @@ package com.genoma.territoryconqueror.store
 
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.CharacterPerks
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -19,6 +20,20 @@ class StoreCatalogTest {
             assertEquals(StoreCategory.THEMES, item.category)
         }
         assertEquals(GameThemes.all.size, StoreCatalog.themes.size)
+    }
+
+    @Test
+    fun `every map can be found in the store, the classic page and one more are free`() {
+        for (map in GameMaps.all) {
+            val item = StoreCatalog.forMap(map.id)
+            assertNotNull("${map.id} has no store listing", item)
+            assertEquals(map.id, item!!.mapId)
+            assertEquals(StoreCategory.MAPS, item.category)
+        }
+        assertEquals(GameMaps.all.size, StoreCatalog.maps.size)
+        assertTrue(StoreCatalog.forMap(GameMaps.DEFAULT_ID)!!.isFree)
+        assertTrue(StoreCatalog.maps.count { it.isFree } >= 2)
+        assertTrue(StoreCatalog.maps.any { it.rarity == Rarity.LEGENDARY })
     }
 
     @Test
@@ -57,7 +72,7 @@ class StoreCatalogTest {
         for (item in StoreCatalog.all) {
             assertEquals("${item.id}: free if and only if common", item.isFree, item.rarity == Rarity.COMMON)
         }
-        for (items in listOf(StoreCatalog.characters, StoreCatalog.themes)) {
+        for (items in listOf(StoreCatalog.characters, StoreCatalog.maps, StoreCatalog.themes)) {
             for (a in items) for (b in items) {
                 if (a.rarity < b.rarity) assertTrue("${a.id} (${a.rarity}) costs less than ${b.id} (${b.rarity})", a.price < b.price)
             }
@@ -75,7 +90,7 @@ class StoreCatalogTest {
 
     @Test
     fun `the store lists cheapest first`() {
-        for (items in listOf(StoreCatalog.characters, StoreCatalog.themes)) {
+        for (items in listOf(StoreCatalog.characters, StoreCatalog.maps, StoreCatalog.themes)) {
             assertEquals(items.sortedBy { it.price }, items)
         }
     }

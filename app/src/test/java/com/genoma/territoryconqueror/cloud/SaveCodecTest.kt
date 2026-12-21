@@ -13,13 +13,13 @@ class SaveCodecTest {
         profile = PlayerProfile(
             coins = 730,
             lifetimeCoins = 2_450,
-            ownedItemIds = setOf("theme.candy", "character.bear"),
+            ownedItemIds = setOf("theme.candy", "character.bear", "map.ocean"),
             lastDailyClaim = 20_441,
             dailyStreak = 5,
             missions = MissionTally(20_441, matches = 2, wins = 1, takedowns = 3, captured = 12.345f, held = 27.5f, survived = 1, collected = setOf("win1")),
         ),
         stats = PlayerStats(gamesPlayed = 42, victories = 17, totalEliminations = 60, totalCapturedCells = 1_234_567_890_123L, bestPercent = 63.21f),
-        look = PlayerLook("candy", "bear", "Alex"),
+        look = PlayerLook("candy", "bear", "Alex", mapId = "ocean"),
     )
 
     @Test

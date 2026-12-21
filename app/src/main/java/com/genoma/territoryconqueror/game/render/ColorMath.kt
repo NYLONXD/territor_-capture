@@ -5,6 +5,7 @@ import kotlin.math.cbrt
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Allocation-free ARGB colour helpers (colours are packed Ints, as in android.graphics.Color). */
 object ColorMath {
@@ -50,6 +51,28 @@ object ColorMath {
     fun lightness(color: Int): Double {
         val y = luminance(color)
         return if (y > 216.0 / 24389.0) 116.0 * cbrt(y) - 16.0 else y * 24389.0 / 27.0
+    }
+
+    /**
+     * How different two colours look (CIE76 ΔE in CIELAB): about 2 is just noticeable, 25 and more
+     * is clearly another colour. Alpha is ignored.
+     */
+    fun deltaE(a: Int, b: Int): Double {
+        val la = lab(a)
+        val lb = lab(b)
+        return sqrt((la[0] - lb[0]).pow(2) + (la[1] - lb[1]).pow(2) + (la[2] - lb[2]).pow(2))
+    }
+
+    /** CIELAB (D65): L* 0..100, then a* and b*. */
+    private fun lab(color: Int): DoubleArray {
+        val r = linear((color shr 16) and 0xFF)
+        val g = linear((color shr 8) and 0xFF)
+        val b = linear(color and 0xFF)
+        fun f(t: Double) = if (t > 216.0 / 24389.0) cbrt(t) else (24389.0 / 27.0 * t + 16.0) / 116.0
+        val fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+        val fy = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+        val fz = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+        return doubleArrayOf(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
     }
 
     /** Hue angle in degrees (0 red, 120 green, 240 blue). Greys return 0. */

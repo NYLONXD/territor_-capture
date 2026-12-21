@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.game.render
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import com.genoma.territoryconqueror.character.CharacterLibrary
 import com.genoma.territoryconqueror.character.CharacterSprite
@@ -15,6 +16,7 @@ import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.Trail
+import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
 import java.util.Locale
@@ -30,15 +32,15 @@ import kotlin.math.sin
  *
  * Runs on the game thread between simulation steps, so it always sees a consistent snapshot.
  *
- * Layers, bottom to top: the round page with everyone's land ([LandPainter]), trails, effects, heads
- * with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
+ * Layers, bottom to top: the map around the page ([MapPainter]), the round page with everyone's land
+ * ([LandPainter]), trails, effects, heads with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
  * the match, and while watching, it shows the whole page.
  *
  * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
  * land changes hands.
  *
  * Colours come from [palette], which [startMatch] replaces. The renderer never
- * reads Compose state, so the theme stays fixed for the whole match.
+ * reads Compose state, so the theme and the map stay fixed for the whole match.
  */
 class GameRenderer(private val density: Float, private val characters: CharacterLibrary) {
 
@@ -50,6 +52,10 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     private val camera = ArenaCamera()
     private val land = LandPainter()
+    private val scenery = MapPainter()
+
+    /** The part of the board on screen, in board cells. */
+    private val view = RectF()
 
     private var renderedGrid: Grid? = null
     private var lastNow = 0f
@@ -74,11 +80,13 @@ class GameRenderer(private val density: Float, private val characters: Character
     private var gainStart = Float.NEGATIVE_INFINITY
 
     /**
-     * Gets ready for a match drawn in [theme]. Called on the game thread when a match starts, never
-     * during one. [characterIds] are indexed by player id.
+     * Gets ready for a match drawn in [theme] on [map]. Called on the game thread when a match
+     * starts, never during one (the first time a map is used, its art is painted here). [characterIds]
+     * are indexed by player id.
      */
-    fun startMatch(theme: GameTheme, characterIds: List<String>) {
-        if (theme != palette.theme) palette = PlayerPalette(theme)
+    fun startMatch(theme: GameTheme, map: GameMap, characterIds: List<String>) {
+        if (theme != palette.theme || map != palette.map) palette = PlayerPalette(theme, map)
+        scenery.setMap(map)
         sprites = characterIds.map(characters::sprite)
         // The Wide line perk draws a thicker trail: as wide as the land it will leave.
         trailWidths = FloatArray(PlayerIds.MAX) { id -> TRAIL_WIDTH * CharacterPerks.of(characterIds.getOrNull(id)).lineWidth }
@@ -138,11 +146,16 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         land.update(world, now)
+        scenery.prepare(world.grid)
+        val halfWidth = camera.viewWidth / 2 / camera.scale
+        val halfHeight = camera.viewHeight / 2 / camera.scale
+        view.set(camera.x - halfWidth, camera.y - halfHeight, camera.x + halfWidth, camera.y + halfHeight)
         canvas.save()
         canvas.translate(camera.viewWidth / 2, camera.viewHeight / 2)
         canvas.scale(camera.scale, camera.scale)
         canvas.translate(-camera.x, -camera.y)
-        land.draw(canvas, palette, now)
+        scenery.drawSurroundings(canvas, view)
+        land.draw(canvas, palette, now, scenery, view)
         drawTrails(canvas, world, alpha, now, localPlayerId)
         drawEffects(canvas, world, alpha, now)
         drawHeads(canvas, world, alpha, now, localPlayerId)
@@ -195,17 +208,24 @@ class GameRenderer(private val density: Float, private val characters: Character
             if (!p.alive || !p.hasTrail) continue
             buildTrailPath(p.trail, headX(p, alpha), headY(p, alpha))
 
-            val baseGlow = palette.theme.board.trailGlowAlpha
-            var glow = baseGlow
-            if (p.id == localPlayerId && danger > 0f) {
-                // Exposed and threatened: the glow pulses as a warning.
-                glow = (baseGlow + danger * (110 + 70 * sin(now * 0.45f))).toInt()
-            }
-            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], glow)
+            // Exposed and threatened: a glow in the player's colour pulses as a warning.
+            val warning = if (p.id == localPlayerId && danger > 0f) danger * (110 + 70 * sin(now * 0.45f)) else 0f
             val width = trailWidths[p.id]
-            trailPaint.strokeWidth = width * 1.55f
+            if (palette.trailOutlined) {
+                // On a map: a dark outline, so the line reads on any ground.
+                if (warning > 0f) {
+                    trailPaint.color = ColorMath.withAlpha(palette.player[p.id], warning.toInt())
+                    trailPaint.strokeWidth = width * 2.2f
+                    canvas.drawPath(trailPath, trailPaint)
+                }
+                trailPaint.color = palette.trailUnder[p.id]
+                trailPaint.strokeWidth = width * 1.4f
+            } else {
+                trailPaint.color = ColorMath.withAlpha(palette.player[p.id], (palette.theme.board.trailGlowAlpha + warning).toInt())
+                trailPaint.strokeWidth = width * 1.55f
+            }
             canvas.drawPath(trailPath, trailPaint)
-            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], 215)
+            trailPaint.color = ColorMath.withAlpha(palette.player[p.id], if (palette.trailOutlined) 240 else 215)
             trailPaint.strokeWidth = width
             canvas.drawPath(trailPath, trailPaint)
             trailPaint.color = palette.trailCore[p.id]

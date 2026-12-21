@@ -74,15 +74,17 @@ object SaveMerge {
         bestPercent = max(local.bestPercent, cloud.bestPercent),
     )
 
-    /** The theme and character must be owned in [profile]; one that isn't falls back to the free default. */
+    /** The theme, character and map must be owned in [profile]; one that isn't falls back to the free default. */
     fun look(base: PlayerLook, local: PlayerLook, cloud: PlayerLook, profile: PlayerProfile): PlayerLook {
         val defaults = PlayerLook()
         val themeId = if (local.themeId != base.themeId) local.themeId else cloud.themeId
         val characterId = if (local.characterId != base.characterId) local.characterId else cloud.characterId
+        val mapId = if (local.mapId != base.mapId) local.mapId else cloud.mapId
         return PlayerLook(
             themeId = themeId.takeIf { id -> StoreCatalog.forTheme(id)?.let(profile::owns) == true } ?: defaults.themeId,
             characterId = characterId.takeIf { id -> StoreCatalog.forCharacter(id)?.let(profile::owns) == true } ?: defaults.characterId,
             playerName = if (local.playerName != base.playerName) local.playerName else cloud.playerName,
+            mapId = mapId.takeIf { id -> StoreCatalog.forMap(id)?.let(profile::owns) == true } ?: defaults.mapId,
         )
     }
 
@@ -152,6 +154,7 @@ object SaveCodec {
                 "themeId" to save.look.themeId,
                 "characterId" to save.look.characterId,
                 "playerName" to save.look.playerName,
+                "mapId" to save.look.mapId,
             ),
         )
     }
@@ -191,6 +194,7 @@ object SaveCodec {
                 themeId = look.string("themeId") ?: lookDefaults.themeId,
                 characterId = look.string("characterId") ?: lookDefaults.characterId,
                 playerName = look.string("playerName") ?: lookDefaults.playerName,
+                mapId = look.string("mapId") ?: lookDefaults.mapId,
             ),
         )
     }

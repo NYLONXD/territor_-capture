@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.store
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Perk
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 
 /**
@@ -12,6 +13,7 @@ import com.genoma.territoryconqueror.theme.GameThemes
  */
 enum class StoreCategory(val title: String) {
     CHARACTERS("Characters"),
+    MAPS("Maps"),
     THEMES("Themes"),
 }
 
@@ -39,11 +41,13 @@ data class StoreItem(
     val themeId: String? = null,
     /** For [StoreCategory.CHARACTERS]: the character this item unlocks. */
     val characterId: String? = null,
+    /** For [StoreCategory.MAPS]: the map this item unlocks. */
+    val mapId: String? = null,
     val rarity: Rarity = Rarity.COMMON,
 ) {
     val isFree: Boolean get() = price == 0
 
-    /** What the character does better ([Perk.NONE] for themes and the free characters). */
+    /** What the character does better ([Perk.NONE] for themes, maps and the free characters). */
     val perk: Perk get() = CharacterPerks.of(characterId)
 }
 
@@ -65,6 +69,15 @@ object StoreCatalog {
         "neon" to Listing(1_500, Rarity.EPIC, "Electric colours on black, with the brightest trails."),
     )
 
+    private val mapListings = mapOf(
+        "classic" to Listing(0, Rarity.COMMON, "The plain round page, in your theme's colours."),
+        "meadow" to Listing(0, Rarity.COMMON, "Fresh grass, daisies and clover, with hedges all round."),
+        "forest" to Listing(900, Rarity.RARE, "A mossy clearing among the treetops. Mushrooms included."),
+        "desert" to Listing(900, Rarity.RARE, "Rippled sand, cacti and red rock under a hot sun."),
+        "ocean" to Listing(1_500, Rarity.EPIC, "A turquoise lagoon with a beach, out in the open sea."),
+        "anime" to Listing(2_400, Rarity.LEGENDARY, "Anime style: cherry blossoms, manga dots and ink lines, high in the clouds."),
+    )
+
     private val characterListings = mapOf(
         "dot" to Listing(0, Rarity.COMMON, "Round, cheerful, ready to roll."),
         "cat" to Listing(0, Rarity.COMMON, "Curious about every corner of the page."),
@@ -81,6 +94,8 @@ object StoreCatalog {
     )
 
     fun themeItemId(themeId: String): String = "theme.$themeId"
+
+    fun mapItemId(mapId: String): String = "map.$mapId"
 
     val themes: List<StoreItem> = GameThemes.all.mapNotNull { theme ->
         val listing = themeListings[theme.id] ?: return@mapNotNull null
@@ -108,13 +123,29 @@ object StoreCatalog {
         )
     }.sortedBy { it.price }
 
+    val maps: List<StoreItem> = GameMaps.all.mapNotNull { map ->
+        val listing = mapListings[map.id] ?: return@mapNotNull null
+        StoreItem(
+            id = mapItemId(map.id),
+            category = StoreCategory.MAPS,
+            name = map.name,
+            description = listing.description,
+            price = listing.price,
+            mapId = map.id,
+            rarity = listing.rarity,
+        )
+    }.sortedBy { it.price }
+
     /** Everything for sale, in display order. */
-    val all: List<StoreItem> = characters + themes
+    val all: List<StoreItem> = characters + maps + themes
 
     fun byId(id: String): StoreItem? = all.firstOrNull { it.id == id }
 
     /** The store item for a theme, or null if the theme is not listed. */
     fun forTheme(themeId: String): StoreItem? = byId(themeItemId(themeId))
+
+    /** The store item for a map, or null if the map is not listed. */
+    fun forMap(mapId: String): StoreItem? = byId(mapItemId(mapId))
 
     /** The store item for a character, or null if the character is not listed. */
     fun forCharacter(characterId: String): StoreItem? = byId("character.$characterId")

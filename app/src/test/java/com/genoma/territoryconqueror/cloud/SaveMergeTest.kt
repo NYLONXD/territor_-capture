@@ -134,4 +134,17 @@ class SaveMergeTest {
         val defaults = PlayerLook()
         assertEquals(PlayerLook(defaults.themeId, defaults.characterId, "Alex"), SaveMerge.merge(fresh, fresh, account).look)
     }
+
+    @Test
+    fun `the map follows the same rules - this phone's change wins, and it must be owned`() {
+        val owned = setOf("map.desert")
+        val base = save(owned = owned, look = PlayerLook(mapId = "classic"))
+        val phone = save(owned = owned, look = PlayerLook(mapId = "desert"))
+        val account = save(owned = owned, look = PlayerLook(mapId = "meadow"))
+        assertEquals("desert", SaveMerge.merge(base, phone, account).look.mapId)
+        assertEquals("meadow", SaveMerge.merge(base, base, account).look.mapId) // free, so owned by everyone
+
+        val notOwned = save(look = PlayerLook(mapId = "anime"))
+        assertEquals(PlayerLook().mapId, SaveMerge.merge(fresh, fresh, notOwned).look.mapId)
+    }
 }

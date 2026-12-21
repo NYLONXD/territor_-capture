@@ -11,6 +11,7 @@ import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.MatchRules
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.game.render.GameRenderer
+import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 
 /**
@@ -20,7 +21,7 @@ import com.genoma.territoryconqueror.theme.GameTheme
  * Creating one plays the first seconds of a match, so there is something to see straight away: do
  * it off the main thread. After that, use it from one thread only.
  */
-class DemoMatch(characters: CharacterLibrary, density: Float, private val theme: GameTheme) {
+class DemoMatch(characters: CharacterLibrary, density: Float, private val theme: GameTheme, private val map: GameMap) {
 
     private val renderer = GameRenderer(density, characters)
     private val events = ArrayList<GameEvent>()
@@ -43,7 +44,7 @@ class DemoMatch(characters: CharacterLibrary, density: Float, private val theme:
         val world = World(config, Array(config.playerCount) { MatchFactory.bot(config, it) })
         val cast = GameCharacters.all.map { it.id }.shuffled().take(config.playerCount)
         driver = LocalDriver(world, names = emptyList(), characters = cast)
-        renderer.startMatch(theme, cast)
+        renderer.startMatch(theme, map, cast)
     }
 
     /** Plays on for [seconds] of real time, a little slower than a real match. */

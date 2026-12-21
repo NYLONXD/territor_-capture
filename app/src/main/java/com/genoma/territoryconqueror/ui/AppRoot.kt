@@ -29,6 +29,7 @@ import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.character.LocalCharacters
 import com.genoma.territoryconqueror.core.net.RoomState
 import com.genoma.territoryconqueror.online.OnlineRepository
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.BusyOverlay
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
@@ -73,6 +74,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
     val settings = container.settingsRepository.settings.collectAsStateWithLifecycle()
     // derivedStateOf: only a change of theme (not of the volume, say) recomposes from here.
     val theme by remember { derivedStateOf { GameThemes.byId(settings.value.themeId) } }
+    val map by remember { derivedStateOf { GameMaps.byId(settings.value.mapId) } }
 
     TerritoryTheme(theme) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
@@ -174,7 +176,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         CompositionLocalProvider(
             LocalClickSound provides clickSound,
             LocalCharacters provides container.characters,
-            LocalDemoMatch provides rememberDemoMatch(container.characters),
+            LocalDemoMatch provides rememberDemoMatch(container.characters, map),
         ) {
             Box(Modifier.fillMaxSize().background(TcColors.Background)) {
                 AnimatedContent(

@@ -2,6 +2,7 @@ package com.genoma.territoryconqueror.data
 
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 
 /** How the player steers in a match. */
@@ -33,11 +34,13 @@ data class GameSettings(
     val themeId: String = GameThemes.DEFAULT_ID,
     /** Id of the character you play as (see GameCharacters). */
     val characterId: String = GameCharacters.DEFAULT_ID,
+    /** Id of the map matches are played on (see GameMaps). Used from the next match. */
+    val mapId: String = GameMaps.DEFAULT_ID,
     /** Joystick or swipe anywhere. A phone setting: not part of the cloud save. */
     val controlStyle: ControlStyle = ControlStyle.JOYSTICK,
 ) {
     /** The part of the settings that belongs to the player rather than the phone (cloud-saved). */
-    val look: PlayerLook get() = PlayerLook(themeId = themeId, characterId = characterId, playerName = playerName)
+    val look: PlayerLook get() = PlayerLook(themeId = themeId, characterId = characterId, playerName = playerName, mapId = mapId)
 
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)
@@ -45,7 +48,7 @@ data class GameSettings(
 }
 
 /**
- * Who the player is in the game: their theme, character and name. Unlike sound or difficulty,
+ * Who the player is in the game: their theme, character, name and map. Unlike sound or difficulty,
  * these follow the player's Google account to every phone they sign in on.
  */
 data class PlayerLook(
@@ -53,4 +56,5 @@ data class PlayerLook(
     val characterId: String = GameCharacters.DEFAULT_ID,
     /** Empty until the player picks one. */
     val playerName: String = "",
+    val mapId: String = GameMaps.DEFAULT_ID,
 )

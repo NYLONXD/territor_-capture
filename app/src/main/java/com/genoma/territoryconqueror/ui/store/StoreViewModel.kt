@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The store: buying items with coins, and putting owned themes and characters to use. */
+/** The store: buying items with coins, and putting owned themes, maps and characters to use. */
 class StoreViewModel(
     private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
@@ -58,6 +58,7 @@ class StoreViewModel(
     private suspend fun putToUse(item: StoreItem) {
         item.themeId?.let { settingsRepository.setThemeId(it) }
         item.characterId?.let { settingsRepository.setCharacterId(it) }
+        item.mapId?.let { settingsRepository.setMapId(it) }
     }
 
     fun dismissMessage() {
