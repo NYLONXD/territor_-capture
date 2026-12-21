@@ -18,7 +18,8 @@ outside, your trail is your weak spot.
   missions (solo and online matches count). Both pay coins.
 - **Themes, store and profile:** five looks (Paper, the default, plus Midnight, Candy, Neon and
   Forest). Every match earns coins, which buy characters and themes in the store. The profile shows your level,
-  record and name. Coins are in-game only (no real money) and are saved on the phone.
+  record and name. Coins are in-game only (no real money), saved on the phone and, once you sign
+  in with Google, in your account.
 - **Stack:** Kotlin, Jetpack Compose (UI), a custom `SurfaceView` renderer on its own game thread,
   MVVM with `StateFlow`, Preferences DataStore, OkHttp WebSockets, a Ktor server, Firebase
   (Google sign-in and Cloud Firestore, both optional), and JUnit.
@@ -43,7 +44,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (149)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (163)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -70,9 +71,19 @@ To set them up for your own Firebase project, in the [Firebase console](https://
    git.
 
 While a player is signed in, the app keeps one document for them in Firestore, `users/{uid}`
-(their Firebase user id), with their name, email, when they joined and when they last opened the
-game. The rules let each player read and write only their own document. Firestore queues writes
-made offline and sends them when the phone is back online.
+(their Firebase user id). The rules let each player read and write only their own document.
+
+- **Who they are:** name, email, when they joined and when they last opened the game.
+- **Cloud save** (`save`): coins, coins earned (the level), bought characters and themes, the daily
+  gift streak, today's missions, the solo record, and the chosen character, theme and name. Sound,
+  volume and difficulty stay with each phone.
+
+The phone keeps playing from its own copy. A sync merges it with the account's copy in a Firestore
+transaction, at sign-in, at app start and a moment after anything changes (a match, a purchase).
+The merge loses nothing either side did: coins and counts add up what each side earned or spent,
+bests take the higher value, items bought anywhere are kept (`app/.../cloud/SaveGame.kt`). Signing
+in as a guest with progress adds that progress to the account. Signing out saves one last time,
+then the phone becomes a fresh guest; the progress comes back at the next sign-in.
 
 ## Playing online
 
@@ -229,12 +240,14 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (59 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (73 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),
   the store catalogue, the online display driver (smoothing, catching up after the app was in the
-  background), server address parsing, statistics, sound synthesis and the WAV cache.
+  background), server address parsing, statistics, sound synthesis and the WAV cache, and the cloud
+  save: how two copies merge (a guest signing in, coins spent or earned on two phones, missions,
+  daily gifts, the look) and how a save reads back from Firestore.
 - **Manual checklist on a device:** play a solo match on each difficulty; pause and resume via the
   button, Back and the home button; turn on Capture enemy territory; create a room on one phone and
   join it from another; play with and without bots; leave and rejoin; switch the network off and on
@@ -252,9 +265,12 @@ These are reported honestly:
   are not unique or verified.
 - **Online matches don't count towards your record.** Only solo matches update the stats on the
   home screen (online matches do earn coins).
-- **Coins and purchases are kept on the phone only.** They are not linked to the Google account,
-  so uninstalling the game loses them and they don't move to a new phone. Nothing is sold for
-  real money: that would need Google Play Billing and a server to check purchases.
+- **Coins are counted by the phone, not checked by a server.** The cloud save keeps them safe for
+  signed-in players, but a modified app could write any amount into its own account. Guests'
+  progress stays on the phone until they sign in. Nothing is sold for real money: that would need
+  Google Play Billing and a server to check purchases.
+- **A cloud sync cut off at the wrong moment can count some progress twice** (if the app stops
+  just after the account saved it). This errs towards the player and never loses progress.
 - **No audio focus handling.** Music pauses when the app is in the background but does not duck
   for other apps, such as a navigation prompt, while the game is open.
 - **UI strings are literals in Compose** rather than `strings.xml`, so the app is not localised yet.

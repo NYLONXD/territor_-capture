@@ -49,6 +49,7 @@ Key decisions:
 | **Compose only for UI chrome** (HUD, joystick, menus) | Modern typography and transitions. The HUD is throttled to about 10 updates/s through a `StateFlow`. |
 | **One immutable `GameTheme`** holds every colour | Compose reads it from `LocalGameTheme`; the renderer is handed its own copy when a match starts, so a theme change never reaches a running match and the renderer never reads Compose state. |
 | **Coins and purchases change only inside `dataStore.edit`** | Each change reads and writes the profile in one step, one at a time, so a double tap on "Buy" can't spend the same coins twice. The rules (prices, rewards, levels) are pure functions with plain unit tests. |
+| **The phone's DataStore stays the save the game plays with; Firestore holds the account's copy** | Play never waits for the network. A sync merges the two three ways, against the copy both had at the last sync, inside a Firestore transaction: counts add what each side earned or spent, bests take the higher value, items are united. So two phones, or a guest who signs in, never lose progress. |
 | **`Steering` interface** for both the human and the AI | The AI only *chooses a heading*. Movement, collisions and capture rules are shared and enforced in one place. |
 | **Free movement over a fine ownership grid** | Players move with fractional positions in any direction. Who owns what is kept on a 200×200 `IntArray` underneath, which makes captures simple, exact and cheap. Nobody sees those cells: `TerritoryOutline` draws smooth curves around them. |
 
@@ -99,8 +100,9 @@ app/src/main/java/com/genoma/territoryconqueror/
 ├── audio/                       SoundSynth (procedural PCM), WavWriter, SoundEngine, MusicPlayer
 ├── feedback/                    Haptics
 ├── auth/                        AccountRepository: Google sign-in (Credential Manager + Firebase Auth)
-├── cloud/                       CloudSave: the signed-in player's Firestore document, users/{uid}
-│                                (who may read it: firestore.rules at the project root)
+├── cloud/                       CloudSave: the signed-in player's Firestore document, users/{uid},
+│                                and the sync of their save; SaveGame, SaveMerge (three-way merge),
+│                                SaveCodec (the Firestore format). Rules: firestore.rules at the root
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
 │                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards,
 │                                DailyReward and Missions (both pure functions of the day)

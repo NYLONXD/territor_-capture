@@ -10,6 +10,7 @@ import com.genoma.territoryconqueror.AppContainer
 import com.genoma.territoryconqueror.auth.Account
 import com.genoma.territoryconqueror.auth.AccountRepository
 import com.genoma.territoryconqueror.auth.AccountRepository.SignInResult
+import com.genoma.territoryconqueror.cloud.CloudSave
 import com.genoma.territoryconqueror.data.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +18,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Signing in and out with Google. Used by the sign-in page and the account line on Home. */
+/**
+ * Signing in and out with Google, and the cloud save that comes with it. Used by the sign-in page
+ * and the profile.
+ */
 class SignInViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
+    private val cloud: CloudSave?,
 ) : ViewModel() {
 
+    /** [busy] while signing in or out, including the cloud save's sync. */
     data class UiState(val busy: Boolean = false, val error: String? = null)
 
     private val _state = MutableStateFlow(UiState())
@@ -33,7 +39,7 @@ class SignInViewModel(
     /** False in builds without Firebase: sign-in is hidden. */
     val isAvailable: Boolean = accounts.isConfigured
 
-    /** Opens Google's account picker over [activity]. */
+    /** Opens Google's account picker over [activity], then brings the account's progress here. */
     fun signIn(activity: Activity) {
         if (_state.value.busy) return
         _state.value = UiState(busy = true)
@@ -41,6 +47,9 @@ class SignInViewModel(
             _state.value = when (val result = accounts.signInWithGoogle(activity)) {
                 SignInResult.Success -> {
                     settings.setSignInPromptShown(true)
+                    // Stays busy until the account's coins and items are on this phone. If the sync
+                    // fails, the next one (after a match, or at the next start) catches up.
+                    cloud?.sync()
                     UiState()
                 }
                 SignInResult.Cancelled -> UiState()
@@ -49,9 +58,24 @@ class SignInViewModel(
         }
     }
 
+    /** Saves to the account one last time, signs out, and leaves a fresh guest on this phone. */
     fun signOut() {
-        viewModelScope.launch { accounts.signOut() }
+        if (_state.value.busy) return
+        _state.value = UiState(busy = true)
+        viewModelScope.launch {
+            val signedOut = cloud?.signOut { accounts.signOut() } ?: run {
+                accounts.signOut()
+                true
+            }
+            _state.value = if (signedOut) {
+                UiState()
+            } else {
+                UiState(error = "Couldn't save your progress to your Google account, so you're still signed in. Check your internet and try again.")
+            }
+        }
     }
+
+    fun dismissError() = _state.update { it.copy(error = null) }
 
     /** "Play offline": the page is not offered at start again (Home keeps a way to sign in). */
     fun dismissPrompt() {
@@ -61,7 +85,7 @@ class SignInViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SignInViewModel(container.accounts, container.settingsRepository) }
+            initializer { SignInViewModel(container.accounts, container.settingsRepository, container.cloudSave) }
         }
     }
 }

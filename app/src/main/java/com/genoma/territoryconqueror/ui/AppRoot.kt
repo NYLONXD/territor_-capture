@@ -88,6 +88,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         val onlineGame by gameViewModel.isOnline.collectAsStateWithLifecycle()
         val inOnlineGame = screen == Screen.GAME && onlineGame
         val account by signInViewModel.account.collectAsStateWithLifecycle()
+        val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
         // Launch: the loading screen shows the logo while the sounds are built and the first screen
         // is picked: Google sign-in once (first run), then always Home. Builds without Firebase
@@ -221,6 +222,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             signInAvailable = signInViewModel.isAvailable,
                             onSignIn = { openSignIn(Screen.PROFILE) },
                             onSignOut = signInViewModel::signOut,
+                            accountError = signInState.error,
                         )
                         Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = ::startGame)
                         Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = Screen.HOME })

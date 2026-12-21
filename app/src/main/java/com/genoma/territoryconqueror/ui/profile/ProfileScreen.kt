@@ -68,7 +68,7 @@ import com.genoma.territoryconqueror.ui.theme.TcType
 
 /**
  * The player's page: name, level, coins and record on the left; their themes and the store on
- * the right. Everything here is saved on this phone only.
+ * the right. Saved on this phone, and in the Google account while signed in.
  */
 @Composable
 fun ProfileScreen(
@@ -79,6 +79,7 @@ fun ProfileScreen(
     signInAvailable: Boolean,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    accountError: String? = null,
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -123,6 +124,10 @@ fun ProfileScreen(
                     SectionLabel("Google account")
                     Spacer(Modifier.height(8.dp))
                     AccountLine(account, onSignIn, onSignOut)
+                    accountError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, style = TcType.Small, color = TcColors.Warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                 }
             }
 
@@ -172,7 +177,7 @@ fun ProfileScreen(
                 PrimaryButton("Open the store", onOpenStore, Modifier.fillMaxWidth(), glyph = Glyph.STORE)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Coins, themes and your record are kept on this phone.",
+                    if (account != null) "Saved to your Google account." else "Sign in to keep your progress in your Google account.",
                     style = TcType.Small,
                     color = TcColors.TextMuted,
                     modifier = Modifier.align(Alignment.CenterHorizontally),

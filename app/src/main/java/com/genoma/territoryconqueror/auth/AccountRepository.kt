@@ -12,7 +12,6 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -23,13 +22,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.genoma.territoryconqueror.BuildConfig
+import com.genoma.territoryconqueror.cloud.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** The signed-in player, as far as the app needs to know. */
 data class Account(
@@ -168,17 +165,5 @@ class AccountRepository(context: Context) {
 
     private companion object {
         const val TAG = "AccountRepository"
-    }
-}
-
-/** Suspends until a Play services [Task] finishes (avoids pulling in another library for this). */
-private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
-    addOnCompleteListener { task ->
-        val error = task.exception
-        when {
-            error != null -> continuation.resumeWithException(error)
-            task.isCanceled -> continuation.cancel()
-            else -> continuation.resume(task.result)
-        }
     }
 }

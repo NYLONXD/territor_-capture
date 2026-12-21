@@ -46,6 +46,14 @@ class SettingsRepository(
     suspend fun setThemeId(id: String) = dataStore.edit { it[THEME_ID] = id }
     suspend fun setCharacterId(id: String) = dataStore.edit { it[CHARACTER_ID] = id }
 
+    /** Replaces the theme, character and name with [transform] of them, in one step (for the cloud save). */
+    suspend fun changeLook(transform: (PlayerLook) -> PlayerLook) = dataStore.edit { prefs ->
+        val look = transform(prefs.toSettings().look)
+        prefs[THEME_ID] = look.themeId
+        prefs[CHARACTER_ID] = look.characterId
+        prefs[PLAYER_NAME] = look.playerName
+    }
+
     /** The stored settings, waiting for the first read from disk (unlike [current]). */
     suspend fun load(): GameSettings = dataStore.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }

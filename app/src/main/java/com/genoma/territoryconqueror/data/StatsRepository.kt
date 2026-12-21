@@ -10,10 +10,14 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import com.genoma.territoryconqueror.core.model.MatchResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-/** Persists [PlayerStats] locally. No backend or account: everything stays on the device. */
+/**
+ * Persists [PlayerStats] with DataStore on this phone. While the player is signed in, CloudSave
+ * copies them to their Google account as well.
+ */
 class StatsRepository(private val dataStore: DataStore<Preferences>) {
 
     val stats: Flow<PlayerStats> = dataStore.data
@@ -23,17 +27,27 @@ class StatsRepository(private val dataStore: DataStore<Preferences>) {
     /** Adds a finished match to the totals atomically. */
     suspend fun recordMatch(result: MatchResult): StatsUpdate {
         var update = StatsUpdate(PlayerStats(), isNewBest = false)
+        change { before ->
+            before.withMatch(result).also { after ->
+                update = StatsUpdate(after, isNewBest = after.bestPercent > before.bestPercent)
+            }
+        }
+        return update
+    }
+
+    /** The stored totals. */
+    suspend fun load(): PlayerStats = stats.first()
+
+    /** Replaces the totals with [transform] of them, in one step (the cloud save uses this). */
+    suspend fun change(transform: (PlayerStats) -> PlayerStats) {
         dataStore.edit { prefs ->
-            val before = prefs.toStats()
-            val after = before.withMatch(result)
+            val after = transform(prefs.toStats())
             prefs[GAMES] = after.gamesPlayed
             prefs[VICTORIES] = after.victories
             prefs[ELIMINATIONS] = after.totalEliminations
             prefs[CAPTURED] = after.totalCapturedCells
             prefs[BEST_PERCENT] = after.bestPercent
-            update = StatsUpdate(after, isNewBest = after.bestPercent > before.bestPercent)
         }
-        return update
     }
 
     private fun Preferences.toStats() = PlayerStats(

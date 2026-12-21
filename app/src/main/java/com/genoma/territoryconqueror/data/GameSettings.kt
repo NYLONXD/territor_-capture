@@ -25,7 +25,21 @@ data class GameSettings(
     /** Id of the character you play as (see GameCharacters). */
     val characterId: String = GameCharacters.DEFAULT_ID,
 ) {
+    /** The part of the settings that belongs to the player rather than the phone (cloud-saved). */
+    val look: PlayerLook get() = PlayerLook(themeId = themeId, characterId = characterId, playerName = playerName)
+
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)
     }
 }
+
+/**
+ * Who the player is in the game: their theme, character and name. Unlike sound or difficulty,
+ * these follow the player's Google account to every phone they sign in on.
+ */
+data class PlayerLook(
+    val themeId: String = GameThemes.DEFAULT_ID,
+    val characterId: String = GameCharacters.DEFAULT_ID,
+    /** Empty until the player picks one. */
+    val playerName: String = "",
+)

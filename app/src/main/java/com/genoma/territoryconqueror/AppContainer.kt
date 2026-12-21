@@ -8,6 +8,7 @@ import com.genoma.territoryconqueror.cloud.CloudSave
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
 import com.genoma.territoryconqueror.data.StatsRepository
+import com.genoma.territoryconqueror.data.cloudDataStore
 import com.genoma.territoryconqueror.data.profileDataStore
 import com.genoma.territoryconqueror.data.settingsDataStore
 import com.genoma.territoryconqueror.data.statsDataStore
@@ -38,9 +39,16 @@ class AppContainer(context: Context) {
     val online = OnlineRepository(appScope)
     val accounts = AccountRepository(appContext)
 
-    /** The signed-in player's Firestore document. Null in builds without Firebase. */
-    val cloudSave: CloudSave? =
-        if (accounts.isConfigured) CloudSave(FirebaseFirestore.getInstance(), accounts.account, appScope) else null
+    /** The signed-in player's Firestore document and cloud save. Null in builds without Firebase. */
+    val cloudSave: CloudSave? = if (!accounts.isConfigured) null else CloudSave(
+        firestore = FirebaseFirestore.getInstance(),
+        account = accounts.account,
+        profiles = profileRepository,
+        stats = statsRepository,
+        settings = settingsRepository,
+        syncStore = appContext.cloudDataStore,
+        scope = appScope,
+    )
 
     init {
         // Keep audio and haptics in sync with the user's settings.

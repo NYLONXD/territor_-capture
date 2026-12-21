@@ -15,12 +15,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.IOException
 
 /**
- * Saves the [PlayerProfile] (coins, bought items, daily gifts and missions) with DataStore, on this device only.
+ * Saves the [PlayerProfile] (coins, bought items, daily gifts and missions) with DataStore on this
+ * phone. While the player is signed in, CloudSave copies it to their Google account as well.
  *
  * Every change goes through `dataStore.edit`, which runs one change at a time, so two quick taps
  * on "Buy" can never spend the same coins twice.
@@ -54,7 +56,14 @@ class ProfileRepository(
     /** Collects the reward of a finished mission, once. */
     suspend fun claimMission(mission: Mission, today: Long) = change { it.claimMission(mission, today) }
 
-    private suspend fun change(transform: (PlayerProfile) -> PlayerProfile) {
+    /** The stored profile, waiting for the first read from disk (unlike [profile]'s first value). */
+    suspend fun load(): PlayerProfile = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .first()
+        .toProfile()
+
+    /** Replaces the profile with [transform] of it, in one step (the cloud save uses this). */
+    suspend fun change(transform: (PlayerProfile) -> PlayerProfile) {
         dataStore.edit { prefs -> prefs.write(transform(prefs.toProfile())) }
     }
 
