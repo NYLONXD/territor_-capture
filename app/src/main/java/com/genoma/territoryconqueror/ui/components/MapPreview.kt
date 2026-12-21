@@ -95,6 +95,16 @@ fun MapPreview(map: GameMap, theme: GameTheme, modifier: Modifier = Modifier) {
                     drawPath(trail, Color(palette.player[0]).copy(alpha = 215 / 255f), style = line(3.2f))
                 }
                 drawPath(trail, Color(palette.trailCore[0]), style = line(3.2f * 0.36f))
+                // A few of the leaves or petals that fall on this map, caught in mid-air.
+                val falling = scenery.driftSprites
+                if (falling.isNotEmpty()) {
+                    drawIntoCanvas {
+                        DRIFT_SPOTS.forEachIndexed { i, (x, y, turn) ->
+                            val sprite = falling[i % falling.size]
+                            scenery.drawSprite(it.nativeCanvas, sprite, x, y, sprite.size * 1.3f, ground = false, degrees = turn)
+                        }
+                    }
+                }
                 drawPlayerHead(theme.players[0], TRAIL.last(), radius = 3.4f, looking = Offset(1f, -0.3f))
                 drawPlayerHead(theme.players[1], Offset(2f, 15f), radius = 3.4f, looking = Offset(-1f, -0.4f))
             }
@@ -119,6 +129,9 @@ private val TRAIL = listOf(Offset(-9f, 2f), Offset(-5f, -2.5f), Offset(1f, -2f),
 private val GROUND_SPOTS = listOf(
     Offset(-1f, 8f), Offset(5f, 18f), Offset(-25f, 18f), Offset(27f, 17f), Offset(-12f, 19f), Offset(15f, 19f), Offset(-3f, 17f),
 )
+
+/** Where falling leaves or petals hang in the picture, and how they are turned. */
+private val DRIFT_SPOTS = listOf(Triple(-15f, 6f, 30f), Triple(19f, -9f, -50f), Triple(8f, 9f, 110f), Triple(-25f, -12f, 160f))
 
 /** Where the things around the page go: above its edge. */
 private val RIM_SPOTS = listOf(Offset(-22f, -15f), Offset(4f, -17f), Offset(27f, -13f))

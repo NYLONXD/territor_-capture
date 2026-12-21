@@ -137,6 +137,27 @@ internal class MapSprite(
  */
 internal class RimRing(val gap: Float, val spacing: Float, val sprites: List<MapSprite>, val keep: Float = 1f)
 
+/**
+ * Things that drift down over the whole board, above the land and trails but below the players:
+ * falling leaves, petals. They are seen from above, so "falling" is a slow drift down the screen,
+ * swaying and turning, with a shadow on the ground below.
+ */
+internal class Drift(
+    val sprites: List<MapSprite>,
+    /** How many in each 100 x 100 board cells. */
+    val count: Int,
+    /** Cells per second down the screen. */
+    val fall: Float,
+    /** Cells per second sideways. */
+    val side: Float,
+    /** How far each one sways from side to side, in cells. */
+    val sway: Float,
+    /** Turns per second. */
+    val spin: Float,
+    /** How far below it its shadow lies, in cells (0 = no shadow). */
+    val height: Float,
+)
+
 /** What a map's art holds; [MapScenes] has one per map kind. */
 internal class MapScene(
     /** Fixes the random patterns, so a map looks the same every time. */
@@ -155,8 +176,12 @@ internal class MapScene(
     /** Opacity of the decorations on the ground (under water they look a little faded). */
     val groundAlpha: Int = 255,
     val rings: List<RimRing>,
+    /** Leaves or petals drifting over the board, or null. */
+    val drift: Drift? = null,
+    /** How fast the land around the page drifts by, in cells per second (the sea's waves), or 0. */
+    val flow: Float = 0f,
 ) {
-    val allSprites: List<MapSprite> = (groundSprites + rings.flatMap { it.sprites }).distinct()
+    val allSprites: List<MapSprite> = (groundSprites + rings.flatMap { it.sprites } + drift?.sprites.orEmpty()).distinct()
 }
 
 /**

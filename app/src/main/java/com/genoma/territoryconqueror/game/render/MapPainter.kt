@@ -5,6 +5,8 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Shader
 import com.genoma.territoryconqueror.core.model.Grid
@@ -16,6 +18,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -26,6 +29,9 @@ import kotlin.math.sin
  * Works in board coordinates (the caller has moved and scaled the canvas) and only draws what is
  * inside `view`, the part of the board on screen. Nothing is allocated per frame: the decorations
  * are laid out once per page ([prepare]).
+ *
+ * Some maps move a little ([time]): the Ocean's water shimmers and its sea drifts by, and leaves
+ * or petals fall over the Forest and Anime maps ([drawDrift]).
  */
 internal class MapPainter {
 
@@ -37,6 +43,22 @@ internal class MapPainter {
 
     private var groundShader: BitmapShader? = null
     private var aroundShader: BitmapShader? = null
+    private var shimmerShader: BitmapShader? = null
+
+    /**
+     * Seconds of map motion, set by the renderer every frame. Left at 0, everything stands still
+     * (the pictures in the menus, or with animations switched off on the phone).
+     */
+    var time: Float = 0f
+
+    // Falling leaves or petals: one repeating pattern of them, PERIOD cells square.
+    private var drift: Drift? = null
+    private var driftX = FloatArray(0)
+    private var driftY = FloatArray(0)
+    private var driftPhase = FloatArray(0)
+    private var driftPace = FloatArray(0)
+    private var driftHalf = FloatArray(0)
+    private var driftSprite: Array<MapSprite> = emptyArray()
 
     private var placedFor: Grid? = null
     private var decor: Array<Placed> = emptyArray()
@@ -46,6 +68,11 @@ internal class MapPainter {
     private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val driftPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 235 }
+    private val shadowPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(BLACK, PorterDuff.Mode.SRC_IN) // the sprite's shape, in black
+        alpha = 45
+    }
     private val dst = RectF()
 
     /** Switches to [newMap]. The first time a map is used its art is painted, which takes a moment. */
@@ -55,10 +82,28 @@ internal class MapPainter {
         art = MapArt.of(newMap)
         groundShader = art?.let { tiled(it.ground) }
         aroundShader = art?.let { tiled(it.surroundings) }
+        shimmerShader = art?.shimmer?.let { tiled(it) }
         groundSprites = art?.scene?.groundSprites.orEmpty()
         rimSprites = art?.scene?.rings?.flatMap { it.sprites }?.distinct().orEmpty()
+        placeDrift(art?.scene?.drift)
         placedFor = null
     }
+
+    private fun placeDrift(d: Drift?) {
+        drift = d
+        // Drift.count is per 100 x 100 cells; the pattern is larger, so twins never share the screen.
+        val count = ((d?.count ?: 0) * (PERIOD / 100f) * (PERIOD / 100f)).roundToInt()
+        val random = Random(map.id.hashCode() * 17L)
+        driftX = FloatArray(count) { random.nextFloat() * PERIOD }
+        driftY = FloatArray(count) { random.nextFloat() * PERIOD }
+        driftPhase = FloatArray(count) { random.nextFloat() * 2 * PI.toFloat() }
+        driftPace = FloatArray(count) { 0.75f + random.nextFloat() * 0.5f }
+        driftSprite = Array(count) { d!!.sprites[random.nextInt(d.sprites.size)] }
+        driftHalf = FloatArray(count) { driftSprite[it].size * (0.4f + random.nextFloat() * 0.2f) }
+    }
+
+    /** The map's falling things, for pictures of the map (empty on maps without any). */
+    val driftSprites: List<MapSprite> get() = drift?.sprites.orEmpty()
 
     private fun tiled(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
         setLocalMatrix(Matrix().apply { setScale(MapArt.TILE_CELLS / bitmap.width, MapArt.TILE_CELLS / bitmap.height) })
@@ -124,7 +169,14 @@ internal class MapPainter {
     fun drawSurroundings(canvas: Canvas, view: RectF) {
         val shader = aroundShader ?: return
         texture.shader = shader
-        canvas.drawRect(view, texture)
+        // Moving the canvas (not the shader) slides the texture under a rectangle that stays put.
+        val flow = art?.scene?.flow ?: 0f
+        val dx = time * flow
+        val dy = time * flow * 0.35f
+        canvas.save()
+        canvas.translate(dx, dy)
+        canvas.drawRect(view.left - dx, view.top - dy, view.right - dx, view.bottom - dy, texture)
+        canvas.restore()
         texture.shader = null
         drawSprites(canvas, rim, view, 255)
     }
@@ -143,9 +195,11 @@ internal class MapPainter {
         paint.color = ColorMath.withAlpha(BLACK, 45)
         canvas.drawCircle(x + 0.8f, y + PAGE_THICKNESS + 1.6f, outer + 0.6f, paint)
         if (map.shore != null) {
-            line.color = ColorMath.withAlpha(WHITE, 190) // surf on the beach
-            line.strokeWidth = 1.1f
-            canvas.drawCircle(x, y + PAGE_THICKNESS * 0.5f, outer + 0.9f, line)
+            // Surf on the beach, breathing in and out.
+            val surf = sin(time * 1.4f)
+            line.color = ColorMath.withAlpha(WHITE, (175 + 50 * surf).toInt())
+            line.strokeWidth = 1.1f + 0.25f * surf
+            canvas.drawCircle(x, y + PAGE_THICKNESS * 0.5f, outer + 0.9f + 0.35f * surf, line)
         }
         map.inkLine?.let {
             paint.color = it
@@ -181,6 +235,70 @@ internal class MapPainter {
         canvas.drawCircle(x, y, r, texture)
         texture.shader = null
         drawSprites(canvas, decor, view, art?.scene?.groundAlpha ?: 255)
+        shimmerShader?.let { drawShimmer(canvas, it, x, y, r) }
+    }
+
+    /**
+     * Light glinting on the water: the same glints twice, drifting different ways (the second turned
+     * a quarter round), each fading in and out, so they seem to sparkle.
+     */
+    private fun drawShimmer(canvas: Canvas, glints: BitmapShader, x: Float, y: Float, r: Float) {
+        texture.shader = glints
+        for (pass in 0..1) {
+            val dx = if (pass == 0) time * 1.1f else 11f - time * 0.8f
+            val dy = if (pass == 0) time * 0.45f else 7f + time * 0.9f
+            texture.alpha = (150 + 80 * sin(time * (1.9f + pass * 0.6f) + pass * 2.1f)).toInt()
+            canvas.save()
+            if (pass == 1) canvas.rotate(90f, x, y) // the page is round: turning round its centre leaves it in place
+            canvas.translate(dx, dy)
+            canvas.drawCircle(x - dx, y - dy, r, texture)
+            canvas.restore()
+        }
+        texture.alpha = 255
+        texture.shader = null
+    }
+
+    /**
+     * Leaves or petals drifting over [view], above the land and trails. They belong to the board (the
+     * camera moves past them) and repeat every [PERIOD] cells, so wherever it looks some are falling.
+     */
+    fun drawDrift(canvas: Canvas, view: RectF) {
+        val d = drift ?: return
+        val atlas = art?.atlas ?: return
+        val left = view.left - DRIFT_MARGIN
+        val top = view.top - DRIFT_MARGIN
+        for (i in driftX.indices) {
+            val pace = driftPace[i]
+            val phase = driftPhase[i]
+            val half = driftHalf[i]
+            val sprite = driftSprite[i]
+            val x0 = driftX[i] + d.side * pace * time + sin(time * 0.9f * pace + phase) * d.sway
+            val y0 = driftY[i] + d.fall * pace * time
+            val turn = (phase * 57.3f + time * d.spin * 360f * (if (i % 2 == 0) 1 else -1)) % 360f
+            // Tumbling: seen edge-on now and then, never quite vanishing.
+            val tumble = cos(time * 1.7f * pace + phase)
+            val flip = if (tumble < 0f) -(0.3f + 0.7f * -tumble) else 0.3f + 0.7f * tumble
+            var x = Drifting.firstCopy(x0, left, PERIOD)
+            while (x < view.right + DRIFT_MARGIN) {
+                var y = Drifting.firstCopy(y0, top, PERIOD)
+                while (y < view.bottom + DRIFT_MARGIN) {
+                    if (d.height > 0f) drawTurned(canvas, atlas, sprite, x + d.height * 0.5f, y + d.height, half, turn, flip, shadowPaint)
+                    drawTurned(canvas, atlas, sprite, x, y, half, turn, flip, driftPaint)
+                    y += PERIOD
+                }
+                x += PERIOD
+            }
+        }
+    }
+
+    private fun drawTurned(canvas: Canvas, atlas: Bitmap, sprite: MapSprite, x: Float, y: Float, half: Float, degrees: Float, flip: Float, paint: Paint) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(degrees)
+        canvas.scale(flip, 1f)
+        dst.set(-half, -half, half, half)
+        canvas.drawBitmap(atlas, sprite.src, dst, paint)
+        canvas.restore()
     }
 
     /** The map's decorations for the ground (empty on the classic page). */
@@ -191,12 +309,15 @@ internal class MapPainter {
     var rimSprites: List<MapSprite> = emptyList()
         private set
 
-    /** One decoration, [size] cells across, centred on (x, y): for pictures of the map. */
-    fun drawSprite(canvas: Canvas, sprite: MapSprite, x: Float, y: Float, size: Float, ground: Boolean) {
+    /** One decoration, [size] cells across, centred on (x, y) and turned by [degrees]: for pictures of the map. */
+    fun drawSprite(canvas: Canvas, sprite: MapSprite, x: Float, y: Float, size: Float, ground: Boolean, degrees: Float = 0f) {
         val atlas = art?.atlas ?: return
         spritePaint.alpha = if (ground) art?.scene?.groundAlpha ?: 255 else 255
+        canvas.save()
+        canvas.rotate(degrees, x, y)
         dst.set(x - size / 2, y - size / 2, x + size / 2, y + size / 2)
         canvas.drawBitmap(atlas, sprite.src, dst, spritePaint)
+        canvas.restore()
     }
 
     private fun drawSprites(canvas: Canvas, items: Array<Placed>, view: RectF, alpha: Int) {
@@ -213,6 +334,12 @@ internal class MapPainter {
     companion object {
         /** How far the page's cut edge shows below it, in board cells. */
         const val PAGE_THICKNESS = 2.6f
+
+        /** Falling leaves repeat every this many cells, across and down. */
+        private const val PERIOD = 160f
+
+        /** Leaves this close outside the view are drawn too, so none pops in at the edge. */
+        private const val DRIFT_MARGIN = 4f
 
         /** Decorations on the ground are drawn this much larger than their sprites' sizes. */
         private const val DECOR_SCALE = 1.3f

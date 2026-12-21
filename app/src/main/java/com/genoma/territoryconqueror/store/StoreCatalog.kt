@@ -72,10 +72,10 @@ object StoreCatalog {
     private val mapListings = mapOf(
         "classic" to Listing(0, Rarity.COMMON, "The plain round page, in your theme's colours."),
         "meadow" to Listing(0, Rarity.COMMON, "Fresh grass, daisies and clover, with hedges all round."),
-        "forest" to Listing(900, Rarity.RARE, "A mossy clearing among the treetops. Mushrooms included."),
+        "forest" to Listing(900, Rarity.RARE, "A mossy clearing among the treetops, with leaves drifting down."),
         "desert" to Listing(900, Rarity.RARE, "Rippled sand, cacti and red rock under a hot sun."),
-        "ocean" to Listing(1_500, Rarity.EPIC, "A turquoise lagoon with a beach, out in the open sea."),
-        "anime" to Listing(2_400, Rarity.LEGENDARY, "Anime style: cherry blossoms, manga dots and ink lines, high in the clouds."),
+        "ocean" to Listing(1_500, Rarity.EPIC, "A shimmering turquoise lagoon with a beach, out in the open sea."),
+        "anime" to Listing(2_400, Rarity.LEGENDARY, "Anime style: falling cherry petals, manga dots and ink lines, in the clouds."),
     )
 
     private val characterListings = mapOf(

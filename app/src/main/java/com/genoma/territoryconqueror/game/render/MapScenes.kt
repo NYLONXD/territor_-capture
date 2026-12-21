@@ -216,7 +216,38 @@ internal object MapScenes {
                 RimRing(gap = 6f, spacing = 10f, sprites = listOf(oak, darkOak, pine)),
                 RimRing(gap = 18f, spacing = 13f, sprites = listOf(oak, pine), keep = 0.85f),
             ),
+            drift = Drift(
+                sprites = listOf(
+                    MapSprite(2.4f) { leaf(0xFFE08A3A.c(), 0xFFB86A26.c()) },
+                    MapSprite(2.2f) { leaf(0xFFE9BC45.c(), 0xFFC0952C.c()) },
+                    MapSprite(2.4f) { leaf(0xFFC8553A.c(), 0xFF9C3F2A.c()) },
+                    MapSprite(2.1f) { leaf(0xFF86B24E.c(), 0xFF628C36.c()) },
+                ),
+                count = 9,
+                fall = 4.2f,
+                side = 2f,
+                sway = 1.8f,
+                spin = 0.3f,
+                height = 2.4f,
+            ),
         )
+    }
+
+    /** One falling leaf, pointing right, with its midrib and stalk. */
+    private fun Brush.leaf(color: Int, vein: Int) {
+        shape(color) {
+            moveTo(10f, 50f)
+            cubicTo(28f, 22f, 66f, 20f, 92f, 50f)
+            cubicTo(66f, 80f, 28f, 78f, 10f, 50f)
+            close()
+        }
+        line(6f, 50f, 84f, 50f, 3f, vein)
+        for (k in 0 until 3) {
+            val x = 30f + k * 16f
+            line(x, 50f, x + 10f, 38f, 2f, vein)
+            line(x, 50f, x + 10f, 62f, 2f, vein)
+        }
+        oval(40f, 40f, 14f, 5f, a(WHITE, 60), -10f)
     }
 
     private fun Brush.mushroom(x: Float, y: Float, s: Float, cap: Int, dots: Boolean) {
@@ -543,6 +574,7 @@ internal object MapScenes {
                 RimRing(gap = 11f, spacing = 26f, sprites = listOf(palm, rock, palm), keep = 0.7f),
                 RimRing(gap = 28f, spacing = 36f, sprites = listOf(palm, rock), keep = 0.5f),
             ),
+            flow = 0.9f,
         )
     }
 
@@ -670,6 +702,18 @@ internal object MapScenes {
                 RimRing(gap = 5f, spacing = 15f, sprites = listOf(sakura), keep = 0.75f),
                 RimRing(gap = 21f, spacing = 22f, sprites = listOf(sakura), keep = 0.45f),
             ),
+            drift = Drift(
+                sprites = listOf(
+                    MapSprite(1.9f) { fallingPetal(SAKURA.c()) },
+                    MapSprite(1.7f) { fallingPetal(0xFFFFCCDA.c()) },
+                ),
+                count = 14,
+                fall = 3f,
+                side = 2.6f,
+                sway = 2.4f,
+                spin = 0.45f,
+                height = 1.6f,
+            ),
         )
     }
 
@@ -695,6 +739,21 @@ internal object MapScenes {
             oval(x, y, 12.5f, 7.5f, SAKURA.c(), turn)
             oval(x - 3f, y - 2f, 5f, 3f, 0xFFFFD9E4.c(), turn)
         }
+    }
+
+    /** A cherry petal, notched at its tip, with an ink outline. */
+    private fun Brush.fallingPetal(color: Int) {
+        val petal: android.graphics.Path.() -> Unit = {
+            moveTo(50f, 90f)
+            cubicTo(16f, 70f, 18f, 22f, 40f, 14f)
+            lineTo(50f, 24f)
+            lineTo(60f, 14f)
+            cubicTo(82f, 22f, 84f, 70f, 50f, 90f)
+            close()
+        }
+        shapeLine(INK.c(), 6f, petal)
+        shape(color, petal)
+        oval(44f, 46f, 7f, 16f, a(WHITE, 120), 10f)
     }
 
     private fun Brush.heart() {

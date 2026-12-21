@@ -1,5 +1,6 @@
 package com.genoma.territoryconqueror.game.render
 
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -147,6 +148,9 @@ class GameRenderer(private val density: Float, private val characters: Character
     private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         land.update(world, now)
         scenery.prepare(world.grid)
+        // The map's own motion (water, falling leaves) stops when the phone's animations are off.
+        val moving = ValueAnimator.areAnimatorsEnabled()
+        scenery.time = if (moving) now / world.config.ticksPerSecond else 0f
         val halfWidth = camera.viewWidth / 2 / camera.scale
         val halfHeight = camera.viewHeight / 2 / camera.scale
         view.set(camera.x - halfWidth, camera.y - halfHeight, camera.x + halfWidth, camera.y + halfHeight)
@@ -158,6 +162,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         land.draw(canvas, palette, now, scenery, view)
         drawTrails(canvas, world, alpha, now, localPlayerId)
         drawEffects(canvas, world, alpha, now)
+        if (moving) scenery.drawDrift(canvas, view) // falling leaves pass under the players
         drawHeads(canvas, world, alpha, now, localPlayerId)
         canvas.restore()
     }
