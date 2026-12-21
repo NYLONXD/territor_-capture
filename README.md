@@ -48,7 +48,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (171)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (184)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -231,7 +231,7 @@ app/       the Android game
   cloud/     CloudSave (the signed-in player's Firestore document, users/{uid})
   data/      SettingsRepository, StatsRepository, ProfileRepository (DataStore), GameSettings,
              PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards
-  store/     StoreCatalog (what the store sells, and the prices)
+  store/     StoreCatalog (what the store sells: prices and rarity)
   theme/     GameTheme (every colour the game uses), GameThemes (the themes and lookup by id)
   ui/        Compose: theme, components, home, game (HUD, joystick, overlays), online
              (Play online + lobby), settings (with the theme picker), store, profile,
@@ -247,7 +247,7 @@ app/       the Android game
 | Colours (board, players and UI, per theme) | `app/.../theme/GameThemes.kt` (the board and the UI both follow) |
 | Add or redraw a character | an SVG in `app/src/main/assets/characters` (the rules are in `app/.../character/CharacterArt.kt`), its name in `GameCharacters.kt`, its price in `StoreCatalog.kt` |
 | Solo rival names | `app/.../game/render/PlayerPalette.kt` |
-| Store items and prices | `app/.../store/StoreCatalog.kt` |
+| Store items, prices and rarity | `app/.../store/StoreCatalog.kt` (card colours per rarity: `ui/store/StoreScreen.kt`) |
 | Coins per match (played, territory, takedowns, win, new best) | `app/.../data/CoinRewards.kt` |
 | Character perks (speed, turning, line width, reach, coin bonus...) | `core/.../model/Perk.kt` (`CharacterPerks`) |
 | Daily gifts, and the pool of daily missions with their rewards | `app/.../data/DailyReward.kt`, `app/.../data/Missions.kt` |
@@ -262,9 +262,9 @@ app/       the Android game
 
 ## Testing
 
-- **core (89 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
+- **core (97 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
   turning, gliding along the rim, trails, every collision case, solo and room end conditions, 2- and
-  4-player spawns, input (joystick and swipe steering), the camera, smooth outlines (a disc of
+  4-player spawns, input (joystick and swipe steering), every character perk, the camera, smooth outlines (a disc of
   cells comes out round) and AI
   behaviour. This includes full simulated
   AI-only matches that check invariants, and 4-bot matches with enemy capture. The protocol tests
@@ -273,7 +273,7 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (76 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (81 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),

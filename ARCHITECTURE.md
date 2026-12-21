@@ -112,7 +112,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 ├── character/                   CharacterArt (reads the SVG files in assets/characters),
 │                                CharacterSprite (draws one in any player's colours),
 │                                CharacterLibrary, GameCharacters (the list)
-├── store/                       StoreCatalog: what is for sale and the prices
+├── store/                       StoreCatalog: what is for sale, prices and rarity
 ├── theme/                       GameTheme (all colours, immutable) + GameThemes (the themes, lookup by id)
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
@@ -126,7 +126,8 @@ app/src/main/java/com/genoma/territoryconqueror/
     │                            Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
-    ├── store/                   StoreScreen + StoreViewModel
+    ├── store/                   StoreScreen (cards that turn over; rarity frames, gold Legendary)
+    │                            + StoreViewModel
     ├── profile/                 ProfileScreen (one player card; name and account in small popups)
     │                            + ProfileViewModel
     └── instructions/            InstructionsScreen

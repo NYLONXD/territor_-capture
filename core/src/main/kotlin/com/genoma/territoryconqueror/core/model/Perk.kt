@@ -55,7 +55,7 @@ object CharacterPerks {
         "rocket" to Perk("Boost", "Moves 8% faster.", speed = 1.08f),
         "ufo" to Perk(
             "Mothership",
-            "A little faster (4%), turns a little tighter and draws a slightly thicker line.",
+            "4% faster, 10% tighter turns and a 15% wider line.",
             speed = 1.04f,
             turnRate = 1.1f,
             lineWidth = 1.15f,
