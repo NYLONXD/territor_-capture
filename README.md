@@ -187,18 +187,21 @@ PORT=8080 server/build/install/server/bin/server
 Small on purpose: skill decides a match, a perk only tips it. Bots play with their characters' perks
 too, and online the server applies them (`core/.../model/Perk.kt`).
 
-| Character | Perk | What it does |
-|---|---|---|
-| Dot, Cat, Frog | none | The free all-rounders |
-| Bear | Big home | Starts with a bigger territory (radius 15 instead of 12) |
-| Penguin | Ice glide | 15% faster while gliding along the edge of the page |
-| Ghost | Faint trail | Rivals must come within 1.5 cells, not 2, to cut its trail |
-| Robot | Coin calculator | 15% more coins from every match |
-| Octopus | Long arms | Cuts rival trails from 2.6 cells instead of 2 |
-| Beetle | Wide line | Its line leaves land 35% wider, so every loop claims a wider border |
-| Ninja | Quick turns | Turns 25% tighter |
-| Rocket | Boost | Moves 8% faster |
-| UFO | Mothership | 4% faster, 10% tighter turns and a 15% wider line |
+| Character | Rarity, coins | Perk | What it does |
+|---|---|---|---|
+| Dot, Cat, Frog | Common, free | none | The free all-rounders |
+| Bear | Rare, 400 | Big home | Starts with a bigger territory (radius 15 instead of 12) |
+| Penguin | Rare, 500 | Ice glide | 15% faster while gliding along the edge of the page |
+| Ghost | Rare, 600 | Faint trail | Rivals must come within 1.5 cells, not 2, to cut its trail |
+| Robot | Epic, 1,000 | Coin calculator | 15% more coins from every match |
+| Octopus | Epic, 1,200 | Long arms | Cuts rival trails from 2.6 cells instead of 2 |
+| Beetle | Epic, 1,400 | Wide line | Its line leaves land 35% wider, so every loop claims a wider border |
+| Ninja | Legendary, 2,200 | Quick turns | Turns 25% tighter |
+| Rocket | Legendary, 2,600 | Boost | Moves 8% faster |
+| UFO | Legendary, 3,000 | Mothership | 4% faster, 10% tighter turns and a 15% wider line |
+
+Themes: Paper and Midnight free, Candy and Forest Rare (800), Neon Epic (1,500). A typical day of
+play (matches, daily gift, missions) earns 400 to 500 coins.
 
 ## Project layout
 

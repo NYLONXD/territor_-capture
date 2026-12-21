@@ -41,8 +41,9 @@ class ProfileRepositoryTest {
     private val store = MemoryDataStore()
     private val repository = ProfileRepository(store, scope)
 
-    private val candy = StoreCatalog.forTheme("candy")!! // 400 coins
-    private val forest = StoreCatalog.forTheme("forest")!! // 400 coins
+    // Two items at the same price (whatever the store asks for them).
+    private val candy = StoreCatalog.forTheme("candy")!!
+    private val forest = StoreCatalog.forTheme("forest")!!
     private val today = 20_000L
 
     @After
@@ -69,17 +70,18 @@ class ProfileRepositoryTest {
 
     @Test
     fun `a purchase is saved and can't be repeated`() = runBlocking {
-        earn(400) // 100 starter + 400 = 500
+        earn(candy.price) // the starter coins are left over
         val first = repository.purchase(candy)
         first as PurchaseResult.Purchased
-        assertEquals(100, first.profile.coins)
+        assertEquals(PlayerProfile.STARTER_COINS, first.profile.coins)
         assertSame(PurchaseResult.AlreadyOwned, repository.purchase(candy))
         assertTrue(saved().owns(candy))
     }
 
     @Test
     fun `two purchases at the same moment can't spend the same coins twice`() = runBlocking {
-        earn(300) // 400 coins: enough for one of the two themes, not both
+        assertEquals(candy.price, forest.price)
+        earn(candy.price - PlayerProfile.STARTER_COINS) // enough for one of the two themes, not both
         val results = listOf(
             async { repository.purchase(candy) },
             async { repository.purchase(forest) },

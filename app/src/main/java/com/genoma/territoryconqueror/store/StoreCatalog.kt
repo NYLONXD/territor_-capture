@@ -1,6 +1,8 @@
 package com.genoma.territoryconqueror.store
 
 import com.genoma.territoryconqueror.character.GameCharacters
+import com.genoma.territoryconqueror.core.model.CharacterPerks
+import com.genoma.territoryconqueror.core.model.Perk
 import com.genoma.territoryconqueror.theme.GameThemes
 
 /**
@@ -11,6 +13,17 @@ import com.genoma.territoryconqueror.theme.GameThemes
 enum class StoreCategory(val title: String) {
     CHARACTERS("Characters"),
     THEMES("Themes"),
+}
+
+/**
+ * How special an item is: it sets the price range and the look of its card in the store (Legendary
+ * cards are gold). Free items are Common.
+ */
+enum class Rarity(val title: String) {
+    COMMON("Common"),
+    RARE("Rare"),
+    EPIC("Epic"),
+    LEGENDARY("Legendary"),
 }
 
 /** One thing a player can own. Paid for with coins earned by playing; no real money. */
@@ -26,36 +39,45 @@ data class StoreItem(
     val themeId: String? = null,
     /** For [StoreCategory.CHARACTERS]: the character this item unlocks. */
     val characterId: String? = null,
+    val rarity: Rarity = Rarity.COMMON,
 ) {
     val isFree: Boolean get() = price == 0
+
+    /** What the character does better ([Perk.NONE] for themes and the free characters). */
+    val perk: Perk get() = CharacterPerks.of(characterId)
 }
 
 object StoreCatalog {
 
-    /** Price (coins) and store blurb. A theme or character missing here can't be sold or chosen. */
-    private class Listing(val price: Int, val description: String)
+    /**
+     * Price (coins), rarity and store blurb. A theme or character missing here can't be sold or
+     * chosen. Prices, at roughly 400 to 500 coins a day of play (matches, daily gift, missions):
+     * Rare about a day, Epic two or three, Legendary close to a week. Raising a price never takes
+     * an item away from anyone who bought it.
+     */
+    private class Listing(val price: Int, val rarity: Rarity, val description: String)
 
     private val themeListings = mapOf(
-        "paper" to Listing(0, "Bright and cheerful, on cream paper."),
-        "midnight" to Listing(0, "The original look: glowing colours on dark navy."),
-        "candy" to Listing(400, "Sweet pastels: a pink room around a mint board."),
-        "forest" to Listing(400, "Moss, clay and wheat. Easy on the eyes."),
-        "neon" to Listing(600, "Electric colours on black, with the brightest trails."),
+        "paper" to Listing(0, Rarity.COMMON, "Bright and cheerful, on cream paper."),
+        "midnight" to Listing(0, Rarity.COMMON, "The original look: glowing colours on dark navy."),
+        "candy" to Listing(800, Rarity.RARE, "Sweet pastels: a pink room around a mint board."),
+        "forest" to Listing(800, Rarity.RARE, "Moss, clay and wheat. Easy on the eyes."),
+        "neon" to Listing(1_500, Rarity.EPIC, "Electric colours on black, with the brightest trails."),
     )
 
     private val characterListings = mapOf(
-        "dot" to Listing(0, "Round, cheerful, ready to roll."),
-        "cat" to Listing(0, "Curious about every corner of the page."),
-        "frog" to Listing(0, "Always one hop ahead."),
-        "bear" to Listing(100, "Big heart, bigger territory."),
-        "penguin" to Listing(150, "Glides along the rim like on ice."),
-        "ghost" to Listing(200, "Here one moment, gone the next."),
-        "robot" to Listing(250, "Calculates the perfect loop. Beep."),
-        "octopus" to Listing(250, "Eight arms, one plan."),
-        "beetle" to Listing(300, "Six fast legs. Turns where you steer."),
-        "ninja" to Listing(400, "Cuts trails before anyone notices."),
-        "rocket" to Listing(500, "Points where you fly, flame included."),
-        "ufo" to Listing(600, "Came a long way for this page."),
+        "dot" to Listing(0, Rarity.COMMON, "Round, cheerful, ready to roll."),
+        "cat" to Listing(0, Rarity.COMMON, "Curious about every corner of the page."),
+        "frog" to Listing(0, Rarity.COMMON, "Always one hop ahead."),
+        "bear" to Listing(400, Rarity.RARE, "Big heart, bigger territory."),
+        "penguin" to Listing(500, Rarity.RARE, "Glides along the rim like on ice."),
+        "ghost" to Listing(600, Rarity.RARE, "Here one moment, gone the next."),
+        "robot" to Listing(1_000, Rarity.EPIC, "Calculates the perfect loop. Beep."),
+        "octopus" to Listing(1_200, Rarity.EPIC, "Eight arms, one plan."),
+        "beetle" to Listing(1_400, Rarity.EPIC, "Six fast legs and a line as wide as a road."),
+        "ninja" to Listing(2_200, Rarity.LEGENDARY, "Cuts trails before anyone notices."),
+        "rocket" to Listing(2_600, Rarity.LEGENDARY, "Points where you fly, flame included."),
+        "ufo" to Listing(3_000, Rarity.LEGENDARY, "Came a long way for this page."),
     )
 
     fun themeItemId(themeId: String): String = "theme.$themeId"
@@ -69,8 +91,9 @@ object StoreCatalog {
             description = listing.description,
             price = listing.price,
             themeId = theme.id,
+            rarity = listing.rarity,
         )
-    }
+    }.sortedBy { it.price } // cheapest first; free ones keep their order
 
     val characters: List<StoreItem> = GameCharacters.all.mapNotNull { character ->
         val listing = characterListings[character.id] ?: return@mapNotNull null
@@ -81,8 +104,9 @@ object StoreCatalog {
             description = listing.description,
             price = listing.price,
             characterId = character.id,
+            rarity = listing.rarity,
         )
-    }
+    }.sortedBy { it.price }
 
     /** Everything for sale, in display order. */
     val all: List<StoreItem> = characters + themes

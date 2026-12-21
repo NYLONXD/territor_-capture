@@ -1,6 +1,7 @@
 package com.genoma.territoryconqueror.store
 
 import com.genoma.territoryconqueror.character.GameCharacters
+import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.theme.GameThemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -49,5 +50,33 @@ class StoreCatalogTest {
     @Test
     fun `at least one theme is for sale`() {
         assertTrue(StoreCatalog.themes.any { !it.isFree })
+    }
+
+    @Test
+    fun `free items are common, and a higher rarity always costs more`() {
+        for (item in StoreCatalog.all) {
+            assertEquals("${item.id}: free if and only if common", item.isFree, item.rarity == Rarity.COMMON)
+        }
+        for (items in listOf(StoreCatalog.characters, StoreCatalog.themes)) {
+            for (a in items) for (b in items) {
+                if (a.rarity < b.rarity) assertTrue("${a.id} (${a.rarity}) costs less than ${b.id} (${b.rarity})", a.price < b.price)
+            }
+        }
+        assertTrue(StoreCatalog.characters.any { it.rarity == Rarity.LEGENDARY })
+    }
+
+    @Test
+    fun `paid characters have a perk and free ones none`() {
+        for (item in StoreCatalog.characters) {
+            assertEquals("${item.id}: a perk if and only if it costs coins", !item.isFree, !item.perk.isNone)
+        }
+        for (id in CharacterPerks.ids) assertNotNull("perk for unknown character $id", GameCharacters.byIdOrNull(id))
+    }
+
+    @Test
+    fun `the store lists cheapest first`() {
+        for (items in listOf(StoreCatalog.characters, StoreCatalog.themes)) {
+            assertEquals(items.sortedBy { it.price }, items)
+        }
     }
 }
