@@ -28,6 +28,7 @@ import com.genoma.territoryconqueror.character.LocalCharacters
 import com.genoma.territoryconqueror.core.net.RoomState
 import com.genoma.territoryconqueror.online.OnlineRepository
 import com.genoma.territoryconqueror.theme.GameThemes
+import com.genoma.territoryconqueror.ui.components.BusyOverlay
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
 import com.genoma.territoryconqueror.ui.components.LocalDemoMatch
 import com.genoma.territoryconqueror.ui.components.rememberDemoMatch
@@ -232,6 +233,16 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                         })
                     }
                 }
+
+                // The small loading badge, over whichever screen is waiting. Signing in or out holds
+                // the screen still; connecting to a room leaves its Cancel (or Leave) button usable.
+                val connecting = (screen == Screen.ONLINE && online.status == OnlineRepository.Status.CONNECTING) ||
+                    (screen == Screen.LOBBY && online.status == OnlineRepository.Status.RECONNECTING)
+                BusyOverlay(
+                    visible = signInState.busy || connecting,
+                    label = if (signInState.busy) signInState.busyLabel else "Connecting",
+                    blockTouches = signInState.busy,
+                )
             }
         }
     }

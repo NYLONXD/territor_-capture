@@ -115,7 +115,8 @@ app/src/main/java/com/genoma/territoryconqueror/
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
     ├── theme/                   Colours, typography, theme
     ├── components/              Buttons, text input, logo mark, icons, panels, CharacterImage,
-    │                            LiveBackdrop (the match behind the menus)
+    │                            LiveBackdrop (the match behind the menus), BusyOverlay (the small
+    │                            loading badge whose logo mark closes its loop while the app waits)
     ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
     │                            DailyCards (gift and missions)
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays

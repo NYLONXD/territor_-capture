@@ -42,9 +42,10 @@ fun LogoMark(modifier: Modifier = Modifier, size: Dp = 96.dp) {
     }
 }
 
-private val LOGO_LAND = listOf(Offset(4f, 60f), Offset(16f, 42f), Offset(36f, 48f), Offset(58f, 66f), Offset(60f, 84f), Offset(36f, 92f), Offset(12f, 84f))
-private val LOGO_TRAIL = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 10f), Offset(76f, 20f), Offset(84f, 44f), Offset(76f, 64f))
-private val LOGO_PRIZE = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 10f), Offset(76f, 20f), Offset(84f, 44f), Offset(76f, 64f), Offset(56f, 72f))
+// On a 100 x 100 canvas. Also drawn, animated, by LoadingMark.
+internal val LOGO_LAND = listOf(Offset(4f, 60f), Offset(16f, 42f), Offset(36f, 48f), Offset(58f, 66f), Offset(60f, 84f), Offset(36f, 92f), Offset(12f, 84f))
+internal val LOGO_TRAIL = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 10f), Offset(76f, 20f), Offset(84f, 44f), Offset(76f, 64f))
+internal val LOGO_PRIZE = listOf(Offset(28f, 46f), Offset(30f, 22f), Offset(52f, 10f), Offset(76f, 20f), Offset(84f, 44f), Offset(76f, 64f), Offset(56f, 72f))
 
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, scale: Float = 1f, centered: Boolean = false) {

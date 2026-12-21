@@ -28,8 +28,16 @@ class SignInViewModel(
     private val cloud: CloudSave?,
 ) : ViewModel() {
 
-    /** [busy] while signing in or out, including the cloud save's sync. */
-    data class UiState(val busy: Boolean = false, val error: String? = null)
+    /**
+     * [busy] while signing in or out, including the cloud save's sync; [busyLabel] says which,
+     * for screen readers.
+     */
+    data class UiState(val busy: Boolean = false, val error: String? = null, val busyLabel: String = "") {
+        companion object {
+            val SIGNING_IN = UiState(busy = true, busyLabel = "Signing in")
+            val SIGNING_OUT = UiState(busy = true, busyLabel = "Saving your progress and signing out")
+        }
+    }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -42,7 +50,7 @@ class SignInViewModel(
     /** Opens Google's account picker over [activity], then brings the account's progress here. */
     fun signIn(activity: Activity) {
         if (_state.value.busy) return
-        _state.value = UiState(busy = true)
+        _state.value = UiState.SIGNING_IN
         viewModelScope.launch {
             _state.value = when (val result = accounts.signInWithGoogle(activity)) {
                 SignInResult.Success -> {
@@ -61,7 +69,7 @@ class SignInViewModel(
     /** Saves to the account one last time, signs out, and leaves a fresh guest on this phone. */
     fun signOut() {
         if (_state.value.busy) return
-        _state.value = UiState(busy = true)
+        _state.value = UiState.SIGNING_OUT
         viewModelScope.launch {
             val signedOut = cloud?.signOut { accounts.signOut() } ?: run {
                 accounts.signOut()
