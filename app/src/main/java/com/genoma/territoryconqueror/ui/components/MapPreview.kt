@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
+import com.genoma.territoryconqueror.game.render.DriftStyle
 import com.genoma.territoryconqueror.game.render.MapPainter
 import com.genoma.territoryconqueror.game.render.PlayerPalette
 import com.genoma.territoryconqueror.map.GameMap
@@ -95,13 +96,14 @@ fun MapPreview(map: GameMap, theme: GameTheme, modifier: Modifier = Modifier) {
                     drawPath(trail, Color(palette.player[0]).copy(alpha = 215 / 255f), style = line(3.2f))
                 }
                 drawPath(trail, Color(palette.trailCore[0]), style = line(3.2f * 0.36f))
-                // A few of the leaves or petals that fall on this map, caught in mid-air.
+                // A few of the leaves, butterflies or wisps of sand moving over this map, caught in mid-air.
                 val falling = scenery.driftSprites
+                val windBlown = scenery.driftStyle == DriftStyle.GUST // they lie along the wind
                 if (falling.isNotEmpty()) {
                     drawIntoCanvas {
                         DRIFT_SPOTS.forEachIndexed { i, (x, y, turn) ->
                             val sprite = falling[i % falling.size]
-                            scenery.drawSprite(it.nativeCanvas, sprite, x, y, sprite.size * 1.3f, ground = false, degrees = turn)
+                            scenery.drawSprite(it.nativeCanvas, sprite, x, y, sprite.size * 1.3f, ground = false, degrees = if (windBlown) 5f else turn)
                         }
                     }
                 }

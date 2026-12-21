@@ -137,25 +137,38 @@ internal class MapSprite(
  */
 internal class RimRing(val gap: Float, val spacing: Float, val sprites: List<MapSprite>, val keep: Float = 1f)
 
+/** How the things over a map move (see [Drift]). */
+internal enum class DriftStyle {
+    /** Leaves and petals: drift down the screen, swaying, turning and tumbling. */
+    FALL,
+
+    /** Butterflies: fly in loose loops, facing where they go, wings beating. Painted facing up. */
+    FLUTTER,
+
+    /** Blown sand: streaks carried fast by the wind, fading in and out in gusts. Painted lying flat, blowing right. */
+    GUST,
+}
+
 /**
- * Things that drift down over the whole board, above the land and trails but below the players:
- * falling leaves, petals. They are seen from above, so "falling" is a slow drift down the screen,
- * swaying and turning, with a shadow on the ground below.
+ * Things that move over the whole board, above the land and trails but below the players: falling
+ * leaves, butterflies, blowing sand. The board is seen from above, so "falling" is a slow drift down
+ * the screen, with a shadow on the ground below.
  */
 internal class Drift(
     val sprites: List<MapSprite>,
     /** How many in each 100 x 100 board cells. */
     val count: Int,
+    val style: DriftStyle = DriftStyle.FALL,
     /** Cells per second down the screen. */
     val fall: Float,
     /** Cells per second sideways. */
     val side: Float,
-    /** How far each one sways from side to side, in cells. */
+    /** In cells: how far a falling leaf sways, how wide a butterfly's loops are, how much sand wobbles. */
     val sway: Float,
-    /** Turns per second. */
-    val spin: Float,
+    /** Falling: turns per second. Butterflies: wing beats per second. */
+    val spin: Float = 0f,
     /** How far below it its shadow lies, in cells (0 = no shadow). */
-    val height: Float,
+    val height: Float = 0f,
 )
 
 /** What a map's art holds; [MapScenes] has one per map kind. */

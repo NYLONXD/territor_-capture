@@ -14,6 +14,8 @@ import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.map.GameMaps
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -68,7 +70,7 @@ internal class MapPainter {
     private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val driftPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 235 }
+    private val driftPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = DRIFT_ALPHA }
     private val shadowPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = PorterDuffColorFilter(BLACK, PorterDuff.Mode.SRC_IN) // the sprite's shape, in black
         alpha = 45
@@ -104,6 +106,9 @@ internal class MapPainter {
 
     /** The map's falling things, for pictures of the map (empty on maps without any). */
     val driftSprites: List<MapSprite> get() = drift?.sprites.orEmpty()
+
+    /** How they move, or null on maps without any. */
+    val driftStyle: DriftStyle? get() = drift?.style
 
     private fun tiled(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
         setLocalMatrix(Matrix().apply { setScale(MapArt.TILE_CELLS / bitmap.width, MapArt.TILE_CELLS / bitmap.height) })
@@ -272,12 +277,44 @@ internal class MapPainter {
             val phase = driftPhase[i]
             val half = driftHalf[i]
             val sprite = driftSprite[i]
-            val x0 = driftX[i] + d.side * pace * time + sin(time * 0.9f * pace + phase) * d.sway
-            val y0 = driftY[i] + d.fall * pace * time
-            val turn = (phase * 57.3f + time * d.spin * 360f * (if (i % 2 == 0) 1 else -1)) % 360f
-            // Tumbling: seen edge-on now and then, never quite vanishing.
-            val tumble = cos(time * 1.7f * pace + phase)
-            val flip = if (tumble < 0f) -(0.3f + 0.7f * -tumble) else 0.3f + 0.7f * tumble
+            val x0: Float
+            val y0: Float
+            val turn: Float
+            val flip: Float
+            var alpha = DRIFT_ALPHA
+            when (d.style) {
+                DriftStyle.FALL -> {
+                    x0 = driftX[i] + d.side * pace * time + sin(time * 0.9f * pace + phase) * d.sway
+                    y0 = driftY[i] + d.fall * pace * time
+                    turn = (phase * 57.3f + time * d.spin * 360f * (if (i % 2 == 0) 1 else -1)) % 360f
+                    // Tumbling: seen edge-on now and then, never quite vanishing.
+                    val tumble = cos(time * 1.7f * pace + phase)
+                    flip = if (tumble < 0f) -(0.3f + 0.7f * -tumble) else 0.3f + 0.7f * tumble
+                }
+                DriftStyle.FLUTTER -> {
+                    // Loops of two slow waves at different speeds, plus a little bobbing.
+                    val a = time * 0.5f * pace + phase
+                    val b = time * 0.37f * pace + phase * 1.3f
+                    x0 = driftX[i] + d.side * pace * time + sin(a) * d.sway
+                    y0 = driftY[i] + d.fall * pace * time + cos(b) * d.sway * 0.7f + sin(time * 3f + phase) * 0.3f
+                    val vx = d.side * pace + cos(a) * d.sway * 0.5f * pace
+                    val vy = d.fall * pace - sin(b) * d.sway * 0.7f * 0.37f * pace
+                    turn = atan2(vy, vx) * DEGREES + 90f // painted facing up
+                    // Wings beating: folded up to nearly edge-on, then wide open.
+                    flip = 0.2f + 0.8f * abs(sin(time * d.spin * PI.toFloat() * pace + phase))
+                }
+                DriftStyle.GUST -> {
+                    x0 = driftX[i] + d.side * pace * time
+                    y0 = driftY[i] + d.fall * pace * time + sin(time * 2.3f * pace + phase) * d.sway
+                    turn = atan2(d.fall, d.side) * DEGREES + sin(time * 1.7f + phase) * 4f
+                    flip = 1f + 0.25f * sin(time * 1.3f + phase) // streaks stretch and shrink
+                    // Each streak comes and goes with the gusts.
+                    val gust = sin(time * 0.7f * pace + phase)
+                    if (gust < 0.05f) continue
+                    alpha = (gust * DRIFT_ALPHA).toInt()
+                }
+            }
+            driftPaint.alpha = alpha
             var x = Drifting.firstCopy(x0, left, PERIOD)
             while (x < view.right + DRIFT_MARGIN) {
                 var y = Drifting.firstCopy(y0, top, PERIOD)
@@ -289,6 +326,7 @@ internal class MapPainter {
                 x += PERIOD
             }
         }
+        driftPaint.alpha = DRIFT_ALPHA
     }
 
     private fun drawTurned(canvas: Canvas, atlas: Bitmap, sprite: MapSprite, x: Float, y: Float, half: Float, degrees: Float, flip: Float, paint: Paint) {
@@ -339,7 +377,10 @@ internal class MapPainter {
         private const val PERIOD = 160f
 
         /** Leaves this close outside the view are drawn too, so none pops in at the edge. */
-        private const val DRIFT_MARGIN = 4f
+        private const val DRIFT_MARGIN = 6f
+
+        private const val DRIFT_ALPHA = 235
+        private const val DEGREES = (180 / PI).toFloat()
 
         /** Decorations on the ground are drawn this much larger than their sprites' sizes. */
         private const val DECOR_SCALE = 1.3f

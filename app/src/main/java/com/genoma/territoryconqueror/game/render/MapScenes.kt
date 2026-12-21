@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.game.render
 import com.genoma.territoryconqueror.map.MapKind
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -78,6 +79,21 @@ internal object MapScenes {
                 RimRing(gap = 4.5f, spacing = 8.5f, sprites = listOf(bush, bush, berryBush), keep = 0.95f),
                 RimRing(gap = 15f, spacing = 14f, sprites = listOf(bush, berryBush), keep = 0.55f),
             ),
+            drift = Drift(
+                sprites = listOf(
+                    MapSprite(3.2f) { butterfly(0xFFFFD84A.c(), 0xFF3B2E1E.c(), 0xFFFFF6D0.c()) }, // brimstone
+                    MapSprite(3f) { butterfly(0xFF6CB8F5.c(), 0xFF23395E.c(), WHITE) }, // blue
+                    MapSprite(3.4f) { butterfly(0xFFF5993B.c(), 0xFF2E1E12.c(), WHITE) }, // monarch
+                    MapSprite(2.9f) { butterfly(WHITE, 0xFF7E8592.c(), 0xFF3A3A3A.c()) }, // cabbage white
+                ),
+                count = 3,
+                style = DriftStyle.FLUTTER,
+                fall = 0.25f,
+                side = 0.5f,
+                sway = 7f,
+                spin = 3f,
+                height = 2.8f,
+            ),
         )
     }
 
@@ -135,6 +151,28 @@ internal object MapScenes {
             oval(x, y, 17f * s, 11f * s, stone)
             oval(x - 5f * s, y - 4f * s, 7f * s, 4f * s, shine)
         }
+    }
+
+    /** A butterfly seen from above, facing up, wings open. */
+    private fun Brush.butterfly(wing: Int, edge: Int, spots: Int) {
+        for (side in listOf(-1f, 1f)) {
+            // Each wing in its edge colour first, a little larger: an outline.
+            oval(50f + side * 22f, 36f, 24f, 19f, edge, side * -20f)
+            oval(50f + side * 17f, 63f, 17.5f, 15.5f, edge, side * 25f)
+        }
+        for (side in listOf(-1f, 1f)) {
+            oval(50f + side * 22f, 36f, 20.5f, 15.5f, wing, side * -20f)
+            oval(50f + side * 17f, 63f, 14f, 12f, wing, side * 25f)
+            circle(50f + side * 30f, 30f, 4.2f, spots)
+            circle(50f + side * 20f, 38f, 3f, spots)
+            circle(50f + side * 18f, 66f, 3.2f, spots)
+        }
+        oval(50f, 50f, 4.5f, 23f, 0xFF3A2A1E.c())
+        circle(50f, 26f, 5f, 0xFF3A2A1E.c())
+        line(48.5f, 24f, 41f, 9f, 1.8f, 0xFF3A2A1E.c())
+        line(51.5f, 24f, 59f, 9f, 1.8f, 0xFF3A2A1E.c())
+        circle(41f, 9f, 2.4f, 0xFF3A2A1E.c())
+        circle(59f, 9f, 2.4f, 0xFF3A2A1E.c())
     }
 
     private fun Brush.bush(dots: Int) {
@@ -405,6 +443,19 @@ internal object MapScenes {
                 RimRing(gap = 6f, spacing = 15f, sprites = listOf(mesa, tallCactus, boulder), keep = 0.75f),
                 RimRing(gap = 19f, spacing = 20f, sprites = listOf(mesa, tallCactus), keep = 0.6f),
             ),
+            drift = Drift(
+                sprites = listOf(
+                    MapSprite(10f) { dustStreak(seed = 1) },
+                    MapSprite(8f) { dustStreak(seed = 2) },
+                    MapSprite(3.6f) { blownGrains() },
+                    MapSprite(3.2f) { blownGrains() },
+                ),
+                count = 10,
+                style = DriftStyle.GUST,
+                fall = 1.2f,
+                side = 13f,
+                sway = 0.6f,
+            ),
         )
     }
 
@@ -466,6 +517,33 @@ internal object MapScenes {
         for ((x, y) in tips) {
             circle(x, y, 3.4f, 0xFF9EA35A.c())
             circle((x + 50f) / 2 + 3f, (y + 70f) / 2, 2.6f, 0xFFB5B46A.c())
+        }
+    }
+
+    /** A wisp of sand on the wind, blowing right: pale haze with grains along it. */
+    private fun Brush.dustStreak(seed: Int) {
+        oval(50f, 50f, 47f, 8f, a(0xFFD9B070.c(), 45))
+        for (k in 0 until 5) {
+            val off = k - 2
+            val wave = sin((k + seed) * 1.7f) * 3f
+            oval(50f + off * 12f, 50f + wave, 26f - abs(off) * 4f, 5f - abs(off) * 0.8f, a(0xFFFFF3D6.c(), 80))
+        }
+        oval(52f, 49f, 40f, 2.6f, a(0xFFFFF8E8.c(), 110))
+        for (k in 0 until 11) {
+            val x = 10f + k * 7.6f
+            val y = 50f + ((k * 37 + seed * 11) % 9 - 4)
+            line(x - 4f, y, x, y, 1f, a(0xFFC99A5C.c(), 90))
+            circle(x, y, 1.3f, a(0xFFC99A5C.c(), 200))
+        }
+    }
+
+    /** A few grains of sand flying right, each with a short trail. */
+    private fun Brush.blownGrains() {
+        for (k in 0 until 7) {
+            val x = 18f + k * 11f
+            val y = 50f + ((k * 29) % 13 - 6) * 2f
+            line(x - 12f, y, x, y, 2f, a(0xFFC99A5C.c(), 110))
+            circle(x, y, 2.6f, a(0xFFB98A50.c(), 230))
         }
     }
 
