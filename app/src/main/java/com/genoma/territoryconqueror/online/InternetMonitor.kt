@@ -23,14 +23,27 @@ class InternetMonitor(context: Context) {
     val online: StateFlow<Boolean> = _online.asStateFlow()
 
     init {
+        // Callbacks arrive one at a time on a system thread. They must not ask ConnectivityManager
+        // for the current state (it can still report the network just lost), so they keep track
+        // of the default network themselves.
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            private var current: Network? = null
+
+            override fun onAvailable(network: Network) {
+                current = network // its capabilities follow
+            }
+
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                current = network
                 _online.value = capabilities.reachesInternet()
             }
 
-            // The default network went away; another may already have taken its place.
+            // No default network any more (a switch to another network comes as onAvailable).
             override fun onLost(network: Network) {
-                _online.value = checkNow()
+                if (current == null || network == current) {
+                    current = null
+                    _online.value = false
+                }
             }
         })
     }
