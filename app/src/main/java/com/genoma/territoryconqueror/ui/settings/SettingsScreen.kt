@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.data.GameSettings
 import com.genoma.territoryconqueror.ui.components.Panel
+import com.genoma.territoryconqueror.ui.game.ControlStylePicker
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.SegmentedControl
 import com.genoma.territoryconqueror.ui.components.SettingSliderRow
@@ -70,6 +71,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
             Panel(Modifier.weight(1f)) {
                 SectionLabel("Gameplay")
                 Spacer(Modifier.height(14.dp))
+                Text("Controls", style = TcType.BodyStrong, color = TcColors.TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                ControlStylePicker(settings.controlStyle, viewModel::setControlStyle)
+                Spacer(Modifier.height(20.dp))
                 Text("Opponent difficulty", style = TcType.BodyStrong, color = TcColors.TextPrimary)
                 Spacer(Modifier.height(8.dp))
                 SegmentedControl(

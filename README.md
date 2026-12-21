@@ -48,7 +48,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (166)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (171)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -155,7 +155,8 @@ PORT=8080 server/build/install/server/bin/server
 
 | Input | Action |
 |---|---|
-| Drag anywhere in the **left half** | Floating joystick, in any direction. You keep going straight when you let go. |
+| **Joystick** (default): drag anywhere in the **left half** | Floating joystick, in any direction. You keep going straight when you let go. |
+| **Swipe anywhere**: drag anywhere on the screen | The direction you swipe is where you go; a short swipe the other way turns straight back. Choose it in Settings or the pause menu. |
 | Arrow keys / WASD / D-pad | Steer (hardware keyboards, gamepads, emulator) |
 | Pause button, **Back**, Esc, P, gamepad Start | Solo: pause / resume. Online: open the menu (the match keeps running). |
 
@@ -189,7 +190,7 @@ core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-
   engine/    World (tick pipeline, collisions, match rules), CaptureEngine (flood fill),
              HumanSteering, MatchFactory, Reveal
   ai/        AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK), AiProfile, HomeField
-  input/     JoystickMath, HeadingInput
+  input/     JoystickMath, SwipeStick (swipe anywhere), HeadingInput
   geometry/  TerritoryOutline (smooth shapes around owned land)
   layout/    ArenaCamera (follows the player)
   net/       Protocol (binary messages), Wire (byte codec), Snapshot (encoder/applier),
@@ -234,13 +235,14 @@ app/       the Android game
 | Look and animation of the page: thickness, capture spread, bursts, mini-map | constants in `app/.../game/render/LandPainter.kt` and `GameRenderer.kt` |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing them) |
-| Joystick dead zone | `core/.../input/JoystickMath.kt` |
+| Joystick dead zone, how far a swipe must go to steer | `core/.../input/JoystickMath.kt`, `app/.../ui/game/SwipeArea.kt` (`STEP`) |
 
 ## Testing
 
-- **core (84 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
+- **core (89 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
   turning, gliding along the rim, trails, every collision case, solo and room end conditions, 2- and
-  4-player spawns, input, the camera, smooth outlines (a disc of cells comes out round) and AI
+  4-player spawns, input (joystick and swipe steering), the camera, smooth outlines (a disc of
+  cells comes out round) and AI
   behaviour. This includes full simulated
   AI-only matches that check invariants, and 4-bot matches with enemy capture. The protocol tests
   fuzz the decoder with 20,000 malformed messages and mirror complete matches through encoded

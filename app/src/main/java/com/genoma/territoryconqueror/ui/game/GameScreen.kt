@@ -92,7 +92,7 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        GameHud(hud, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
+        GameHud(hud, settings.controlStyle, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
         CountdownOverlay(hud)
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
@@ -113,6 +113,7 @@ fun GameScreen(
                     onResume = viewModel::resume,
                     onRestart = viewModel::restart,
                     onMainMenu = if (isOnline) onLeaveRoom else onExitToMenu,
+                    onControlStyle = settingsViewModel::setControlStyle,
                     onSoundEnabled = settingsViewModel::setSoundEnabled,
                     onMusicPreview = settingsViewModel::previewMusicVolume,
                     onMusicCommit = settingsViewModel::commitMusicVolume,

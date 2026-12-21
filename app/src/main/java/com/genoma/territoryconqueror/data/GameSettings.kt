@@ -4,6 +4,15 @@ import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.theme.GameThemes
 
+/** How the player steers in a match. */
+enum class ControlStyle {
+    /** A thumb stick on the left half of the screen (it moves to where the thumb goes down). */
+    JOYSTICK,
+
+    /** The whole screen is an invisible joystick: swipe anywhere to steer. */
+    SWIPE,
+}
+
 /** User preferences, persisted with DataStore by [SettingsRepository]. */
 data class GameSettings(
     val soundEnabled: Boolean = true,
@@ -24,6 +33,8 @@ data class GameSettings(
     val themeId: String = GameThemes.DEFAULT_ID,
     /** Id of the character you play as (see GameCharacters). */
     val characterId: String = GameCharacters.DEFAULT_ID,
+    /** Joystick or swipe anywhere. A phone setting: not part of the cloud save. */
+    val controlStyle: ControlStyle = ControlStyle.JOYSTICK,
 ) {
     /** The part of the settings that belongs to the player rather than the phone (cloud-saved). */
     val look: PlayerLook get() = PlayerLook(themeId = themeId, characterId = characterId, playerName = playerName)

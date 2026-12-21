@@ -67,7 +67,7 @@ core/src/main/kotlin/com/genoma/territoryconqueror/core/   PURE KOTLIN: engine +
 ├── ai/                          AiController (EXPLORE/CAPTURE/RETURN/ESCAPE/ATTACK),
 │                                AiProfile (Easy/Medium), HomeField (the way home)
 ├── geometry/                    TerritoryOutline (ownership → smooth curves)
-├── input/                       HeadingInput, JoystickMath (dead zone)
+├── input/                       HeadingInput, JoystickMath (dead zone), SwipeStick (swipe anywhere)
 ├── layout/                      ArenaCamera (follows the player)
 └── net/                         Protocol, Wire (ByteWriter/ByteReader), Snapshot (encoder,
                                  frame, applier), RemoteInput, SeatSteering
@@ -121,7 +121,8 @@ app/src/main/java/com/genoma/territoryconqueror/
     │                            loading badge whose logo mark closes its loop while the app waits)
     ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
     │                            DailyCards (gift and missions)
-    ├── game/                    GameScreen, GameViewModel, Hud, Joystick, Pause/GameOver overlays
+    ├── game/                    GameScreen, GameViewModel, Hud, Joystick, SwipeArea, ControlStylePicker,
+    │                            Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
     ├── store/                   StoreScreen + StoreViewModel

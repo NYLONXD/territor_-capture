@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.genoma.territoryconqueror.core.model.MatchPhase
+import com.genoma.territoryconqueror.data.ControlStyle
 import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.PlayerHud
 import com.genoma.territoryconqueror.ui.components.CharacterImage
@@ -58,17 +60,39 @@ import java.util.Locale
 
 /**
  * Minimal HUD floating over the page: your score at the top left, timer, pause and scoreboard at the
- * top right, and the joystick on the left half of the screen. The renderer draws the mini-map at
- * the top centre, between the two.
+ * top right, and the steering: a joystick on the left half of the screen, or the whole screen to
+ * swipe on ([controlStyle]). The renderer draws the mini-map at the top centre, between the two.
  */
 @Composable
 fun BoxScope.GameHud(
     hud: HudState,
+    controlStyle: ControlStyle,
     onPause: () -> Unit,
     onHeading: (Float) -> Unit,
 ) {
+    // Under everything else, so the pause button still gets its taps.
     if (!hud.spectating) {
-        JoystickArea(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.5f), onHeading)
+        when (controlStyle) {
+            ControlStyle.JOYSTICK ->
+                JoystickArea(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.5f), onHeading)
+
+            ControlStyle.SWIPE -> {
+                SwipeArea(Modifier.fillMaxSize(), onHeading)
+                // There is nothing to see until you touch: say so while the countdown runs.
+                if (hud.phase == MatchPhase.COUNTDOWN) {
+                    Text(
+                        "Swipe anywhere to steer",
+                        style = TcType.BodyStrong,
+                        color = TcColors.TextPrimary,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 28.dp)
+                            .hudCard()
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
     }
     YourScore(
         hud,

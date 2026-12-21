@@ -9,6 +9,7 @@ import com.genoma.territoryconqueror.AppContainer
 import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.audio.SoundEngine
 import com.genoma.territoryconqueror.core.model.Difficulty
+import com.genoma.territoryconqueror.data.ControlStyle
 import com.genoma.territoryconqueror.data.GameSettings
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.ProfileRepository
@@ -34,6 +35,7 @@ class SettingsViewModel(
     fun setDifficulty(difficulty: Difficulty) = save { repository.setDifficulty(difficulty) }
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
     fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
+    fun setControlStyle(style: ControlStyle) = save { repository.setControlStyle(style) }
 
     /**
      * Uses theme [id] if the player owns it (locked themes are bought in the store first). Menus
