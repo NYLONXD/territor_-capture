@@ -46,6 +46,12 @@ class SettingsViewModel(
         if (profile.value.owns(item)) save { repository.setThemeId(id) }
     }
 
+    /** Plays on map [id] from the next match, if the player owns it. */
+    fun setMap(id: String) {
+        val item = StoreCatalog.forMap(id) ?: return
+        if (profile.value.owns(item)) save { repository.setMapId(id) }
+    }
+
     /** Live preview while a slider is dragged. Persisted on [commitMusicVolume]. */
     fun previewMusicVolume(volume: Float) = sound.applySettings(settings.value.copy(musicVolume = volume))
     fun commitMusicVolume(volume: Float) = save { repository.setMusicVolume(volume) }

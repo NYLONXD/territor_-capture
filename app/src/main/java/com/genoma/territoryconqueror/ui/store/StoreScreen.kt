@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.store.Rarity
 import com.genoma.territoryconqueror.store.StoreCatalog
 import com.genoma.territoryconqueror.store.StoreCategory
@@ -69,6 +70,7 @@ import com.genoma.territoryconqueror.ui.components.CoinBadge
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.GlyphIcon
+import com.genoma.territoryconqueror.ui.components.MapPreview
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
@@ -143,7 +145,8 @@ fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                             item = item,
                             owned = profile.owns(item),
                             inUse = (item.themeId != null && item.themeId == settings.themeId) ||
-                                (item.characterId != null && item.characterId == settings.characterId),
+                                (item.characterId != null && item.characterId == settings.characterId) ||
+                                (item.mapId != null && item.mapId == settings.mapId),
                             coins = profile.coins,
                             flipped = flippedId == item.id,
                             onFlip = { flippedId = if (flippedId == item.id) null else item.id },
@@ -264,7 +267,9 @@ private fun CardFace(
 @Composable
 private fun ColumnScope.CardFront(item: StoreItem, owned: Boolean, inUse: Boolean, style: RarityStyle) {
     val theme = item.themeId?.let(GameThemes::byIdOrNull)
-    val land = Color(LocalGameTheme.current.players[0].land)
+    val map = item.mapId?.let(GameMaps::byIdOrNull)
+    val currentTheme = LocalGameTheme.current
+    val land = Color(currentTheme.players[0].land)
     Box(
         Modifier
             .fillMaxWidth()
@@ -276,6 +281,7 @@ private fun ColumnScope.CardFront(item: StoreItem, owned: Boolean, inUse: Boolea
         when {
             item.characterId != null -> CharacterImage(item.characterId, Modifier.fillMaxHeight(0.82f).aspectRatio(1f))
             theme != null -> ThemePreview(theme, Modifier.fillMaxSize())
+            map != null -> MapPreview(map, currentTheme, Modifier.fillMaxSize())
         }
         RarityPill(item.rarity, style, Modifier.align(Alignment.TopStart).padding(8.dp))
         if (inUse) CheckBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
@@ -344,7 +350,14 @@ private fun ColumnScope.CardBack(
             .background(style.tint.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        SectionLabel(if (item.characterId != null) "Perk" else "Theme", heading = false)
+        SectionLabel(
+            when {
+                item.characterId != null -> "Perk"
+                item.mapId != null -> "Map"
+                else -> "Theme"
+            },
+            heading = false,
+        )
         Spacer(Modifier.height(2.dp))
         Text(perkTitle(item), style = TcType.BodyStrong, color = TcColors.TextPrimary, maxLines = 1)
         Text(perkText(item), style = TcType.Small, color = TcColors.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -425,12 +438,14 @@ private fun Shine(modifier: Modifier) {
 }
 
 private fun perkTitle(item: StoreItem): String = when {
+    item.mapId != null -> "Map: looks only"
     item.characterId == null -> "Theme: looks only"
     item.perk.isNone -> "All-rounder"
     else -> item.perk.name
 }
 
 private fun perkText(item: StoreItem): String = when {
+    item.mapId != null -> "A new place to play: the ground, what grows on it and what lies around. No effect on play."
     item.characterId == null -> "New colours for the menus and the page. No effect on play."
     item.perk.isNone -> "No perk: a free character that plays it straight."
     else -> item.perk.description

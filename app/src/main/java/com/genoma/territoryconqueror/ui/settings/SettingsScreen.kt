@@ -67,6 +67,24 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
             )
         }
         Spacer(Modifier.height(20.dp))
+        Panel(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Map", Modifier.weight(1f))
+                Text(
+                    "Where your matches are played, from the next one. Looks only.",
+                    style = TcType.Small,
+                    color = TcColors.TextMuted,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            MapPicker(
+                selectedId = settings.mapId,
+                profile = profile,
+                onSelect = viewModel::setMap,
+                onOpenStore = onOpenStore,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
             Panel(Modifier.weight(1f)) {
                 SectionLabel("Gameplay")

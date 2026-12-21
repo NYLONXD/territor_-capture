@@ -28,18 +28,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.genoma.territoryconqueror.data.PlayerProfile
+import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.store.StoreCatalog
 import com.genoma.territoryconqueror.store.StoreItem
-import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.CheckBadge
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.GlyphIcon
 import com.genoma.territoryconqueror.ui.components.LockBadge
+import com.genoma.territoryconqueror.ui.components.MapPreview
 import com.genoma.territoryconqueror.ui.components.ThemePreview
 import com.genoma.territoryconqueror.ui.components.formatCoins
 import com.genoma.territoryconqueror.ui.components.gameClickable
+import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
@@ -63,40 +65,74 @@ fun ThemePicker(
     ) {
         for (item in StoreCatalog.themes) {
             val theme = item.themeId?.let(GameThemes::byIdOrNull) ?: continue
-            ThemeCard(
-                theme = theme,
+            PickerCard(
+                label = "${theme.name} theme",
                 item = item,
                 owned = profile.owns(item),
                 selected = theme.id == selectedId,
                 onSelect = { onSelect(theme.id) },
                 onLocked = onOpenStore,
                 modifier = Modifier.weight(1f),
-            )
+            ) { ThemePreview(theme, it) }
+        }
+    }
+}
+
+/**
+ * One card per map, each a window onto that map with your theme's players on it. Works like
+ * [ThemePicker]: owned maps are chosen with a tap, locked ones open the store.
+ */
+@Composable
+fun MapPicker(
+    selectedId: String,
+    profile: PlayerProfile,
+    onSelect: (String) -> Unit,
+    onOpenStore: () -> Unit,
+) {
+    val theme = LocalGameTheme.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (item in StoreCatalog.maps) {
+            val map = item.mapId?.let(GameMaps::byIdOrNull) ?: continue
+            PickerCard(
+                label = "${map.name} map",
+                item = item,
+                owned = profile.owns(item),
+                selected = map.id == selectedId,
+                onSelect = { onSelect(map.id) },
+                onLocked = onOpenStore,
+                modifier = Modifier.weight(1f),
+            ) { MapPreview(map, theme, it) }
         }
     }
 }
 
 @Composable
-private fun ThemeCard(
-    theme: GameTheme,
+private fun PickerCard(
+    label: String,
     item: StoreItem,
     owned: Boolean,
     selected: Boolean,
     onSelect: () -> Unit,
     onLocked: () -> Unit,
     modifier: Modifier,
+    preview: @Composable (Modifier) -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
     val border = if (selected) TcColors.Accent else TcColors.Stroke
     val clickable = if (owned) {
         Modifier
             .gameClickable(shape, role = Role.RadioButton, selected = selected, onClick = onSelect)
-            .semantics { contentDescription = "${theme.name} theme" }
+            .semantics { contentDescription = label }
     } else {
         Modifier
             .gameClickable(shape, onClick = onLocked)
             .semantics {
-                contentDescription = "${theme.name} theme"
+                contentDescription = label
                 stateDescription = "Locked, ${item.price} coins. Opens the store"
             }
     }
@@ -108,8 +144,7 @@ private fun ThemeCard(
             .padding(8.dp),
     ) {
         Box {
-            ThemePreview(
-                theme,
+            preview(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(1.45f)
@@ -141,7 +176,7 @@ private fun ThemeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                theme.name,
+                item.name,
                 style = TcType.BodyStrong,
                 color = TcColors.TextPrimary,
                 maxLines = 1,
