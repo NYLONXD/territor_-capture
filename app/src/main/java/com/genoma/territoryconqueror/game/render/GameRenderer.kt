@@ -338,16 +338,19 @@ class GameRenderer(private val density: Float, private val characters: Character
         canvas.drawText(text, x, y, textPaint)
     }
 
-    /** The whole page in the bottom right corner, with a dot for everyone. */
+    /**
+     * The whole page at the top centre, between your score and the scoreboard (lined up with the
+     * top of those cards), with a dot for everyone.
+     */
     private fun drawMiniMap(canvas: Canvas, world: World, alpha: Float, localPlayerId: Int) {
         val radius = MINI_MAP_RADIUS_DP * density
-        val cx = camera.viewWidth - radius - MINI_MAP_MARGIN_X_DP * density
-        val cy = camera.viewHeight - radius - MINI_MAP_MARGIN_Y_DP * density
+        val cx = camera.viewWidth / 2f
+        val cy = radius + (MINI_MAP_RIM_DP + MINI_MAP_MARGIN_TOP_DP) * density
         val scale = radius / world.grid.radius
         fillPaint.color = ColorMath.withAlpha(BLACK, 40)
         canvas.drawCircle(cx, cy + 2f * density, radius + 3f * density, fillPaint)
         fillPaint.color = palette.boardOutline
-        canvas.drawCircle(cx, cy, radius + 2.5f * density, fillPaint)
+        canvas.drawCircle(cx, cy, radius + MINI_MAP_RIM_DP * density, fillPaint)
 
         canvas.save()
         canvas.translate(cx - radius, cy - radius)
@@ -387,7 +390,9 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val BLACK = 0xFF000000.toInt()
 
         private const val MINI_MAP_RADIUS_DP = 42f
-        private const val MINI_MAP_MARGIN_X_DP = 30f
-        private const val MINI_MAP_MARGIN_Y_DP = 24f
+        private const val MINI_MAP_RIM_DP = 2.5f
+
+        /** Same as the top padding of the HUD cards (Hud.kt). */
+        private const val MINI_MAP_MARGIN_TOP_DP = 16f
     }
 }

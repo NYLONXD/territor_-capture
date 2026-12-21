@@ -58,8 +58,8 @@ import java.util.Locale
 
 /**
  * Minimal HUD floating over the page: your score at the top left, timer, pause and scoreboard at the
- * top right, and the joystick on the left half of the screen. The renderer draws the mini-map in
- * the bottom right corner.
+ * top right, and the joystick on the left half of the screen. The renderer draws the mini-map at
+ * the top centre, between the two.
  */
 @Composable
 fun BoxScope.GameHud(

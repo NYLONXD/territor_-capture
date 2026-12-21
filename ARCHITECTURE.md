@@ -241,7 +241,7 @@ smallest angle that does not.
   Before and after the match, and while watching, it shows the whole page.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
   Characters, names, elimination scraps and a danger pulse on your trail are drawn on top, then the
-  mini-map.
+  mini-map at the top centre of the screen.
 * **Characters** are SVG files parsed once into paths. Three marker blues in a file are swapped for the
   player's own shades, and the groups `eyes` and `pupils` move towards the heading; characters drawn
   from above (`data-turns`) rotate instead. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.
