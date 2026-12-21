@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.AppContainer
 import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Direction
@@ -58,6 +59,8 @@ sealed interface GameOverlay {
         val isNewBest: Boolean,
         /** Coins this match earned (already added to the profile). */
         val reward: CoinReward,
+        /** The wallet before [reward] was added: the game-over card counts up from here. */
+        val coinsBefore: Int,
         /** Daily missions this match completed; their rewards wait on the home screen. */
         val completedMissions: List<Mission>,
     ) : GameOverlay
@@ -248,12 +251,23 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
             // Coins for solo and online matches alike; saved now, shown on the game-over card.
             val perk = CharacterPerks.of(characters.getOrNull(localId))
             val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true, perk = perk)
+            val coinsBefore = container.profileRepository.load().coins
             val missions = container.profileRepository.recordMatch(reward.total, result, localId, LocalDate.now().toEpochDay())
             delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
             if (token == matchToken && _session.value != null) {
-                _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward, missions)
+                _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward, coinsBefore, missions)
             }
         }
+    }
+
+    /**
+     * One of the game-over card's coins has landed in the wallet: a clink, higher for each coin of
+     * the run ([index] of [count]), and the lightest tick.
+     */
+    fun onCoinLanded(index: Int, count: Int) {
+        val climb = if (count > 1) index.toFloat() / (count - 1) else 0f
+        container.soundEngine.play(SoundEffect.COIN, volume = 0.5f, rate = 1f + 0.35f * climb)
+        container.haptics.coin()
     }
 
     override fun onCleared() {

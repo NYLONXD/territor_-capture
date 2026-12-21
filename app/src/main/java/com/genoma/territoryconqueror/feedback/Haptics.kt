@@ -28,6 +28,9 @@ class Haptics(context: Context) {
     /** You eliminated a rival: a heavy click. */
     fun elimination() = predefinedOr(PREDEFINED_HEAVY_CLICK, millis = 35, amplitude = 255)
 
+    /** A coin landing in the wallet: the lightest tick. */
+    fun coin() = predefinedOr(PREDEFINED_TICK, millis = 8, amplitude = 60)
+
     /** You were eliminated: a short double buzz. */
     fun defeat() = vibrate {
         VibrationEffect.createWaveform(longArrayOf(0, 70, 60, 130), intArrayOf(0, 255, 0, 190), -1)
@@ -59,6 +62,7 @@ class Haptics(context: Context) {
         // VibrationEffect.EFFECT_CLICK / EFFECT_HEAVY_CLICK (API 29) as plain constants so this class
         // compiles against minSdk 26 without version-guarded field access.
         const val PREDEFINED_CLICK = 0
+        const val PREDEFINED_TICK = 2
         const val PREDEFINED_HEAVY_CLICK = 5
     }
 }

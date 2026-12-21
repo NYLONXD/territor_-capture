@@ -17,6 +17,9 @@ enum class SoundEffect {
     COUNTDOWN,
     GO,
     CLICK,
+
+    /** A coin landing in the wallet. Played a little higher for each coin of a run. */
+    COIN,
 }
 
 /**
@@ -79,6 +82,12 @@ object SoundSynth {
 
         SoundEffect.CLICK -> render(0.035f, peak = 0.32f) {
             tone(it, 0f, 0.028f, 2100f, 1800f, gain = 1f, decay = 120f)
+        }
+
+        SoundEffect.COIN -> render(0.24f, peak = 0.5f) {
+            // Two quick bright bell notes: the clink of a coin dropping in.
+            bell(it, 0f, 0.15f, 1568f, gain = 0.7f) // G6
+            bell(it, 0.045f, 0.19f, 2093f, gain = 0.6f) // C7
         }
     }
 

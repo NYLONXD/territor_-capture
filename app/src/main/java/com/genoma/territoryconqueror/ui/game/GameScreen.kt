@@ -124,6 +124,7 @@ fun GameScreen(
                     state = current,
                     onPrimary = if (current.online) onBackToRoom else viewModel::restart,
                     onSecondary = if (current.online) onLeaveRoom else onExitToMenu,
+                    onCoinLanded = viewModel::onCoinLanded,
                 )
             }
         }
