@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -50,6 +51,21 @@ class ProfileRepository(
         return completed
     }
 
+    /**
+     * Call once at app start. Characters, themes and maps that used to be free became mission rewards:
+     * a player from before that ([playedBefore]) keeps them all, without popups.
+     */
+    suspend fun startUnlocks(playedBefore: Boolean) {
+        dataStore.edit { prefs ->
+            if (prefs[UNLOCKS_STARTED] == true) return@edit
+            val profile = prefs.toProfile() // has them already if anything was ever saved here
+            prefs.write(if (playedBefore) profile.copy(ownedItemIds = profile.ownedItemIds + UnlockMissions.ONCE_FREE) else profile)
+        }
+    }
+
+    /** The popup of this finished unlock mission was closed: never show it again. */
+    suspend fun markUnlockSeen(missionId: String) = change { it.withUnlockSeen(missionId) }
+
     /** Collects today's gift. Does nothing if it was collected already. */
     suspend fun claimDaily(today: Long) = change { it.claimDaily(today) }
 
@@ -64,7 +80,7 @@ class ProfileRepository(
 
     /** Replaces the profile with [transform] of it, in one step (the cloud save uses this). */
     suspend fun change(transform: (PlayerProfile) -> PlayerProfile) {
-        dataStore.edit { prefs -> prefs.write(transform(prefs.toProfile())) }
+        dataStore.edit { prefs -> prefs.write(transform(prefs.toProfile()).settleUnlocks()) }
     }
 
     /** Buys [item] if the player can afford it and doesn't own it yet. */
@@ -79,10 +95,12 @@ class ProfileRepository(
 
     private fun Preferences.toProfile(): PlayerProfile {
         val defaults = PlayerProfile()
+        // A profile saved by a version without unlock missions: its owner had these items for free.
+        val fromBefore = this[UNLOCKS_STARTED] != true && asMap().isNotEmpty()
         return PlayerProfile(
             coins = this[COINS] ?: defaults.coins, // a new player gets the starter coins
             lifetimeCoins = this[LIFETIME_COINS] ?: defaults.lifetimeCoins,
-            ownedItemIds = this[OWNED] ?: defaults.ownedItemIds,
+            ownedItemIds = this[OWNED].orEmpty() + if (fromBefore) UnlockMissions.ONCE_FREE else emptySet(),
             lastDailyClaim = this[DAILY_DAY] ?: defaults.lastDailyClaim,
             dailyStreak = this[DAILY_STREAK] ?: defaults.dailyStreak,
             missions = MissionTally(
@@ -94,6 +112,18 @@ class ProfileRepository(
                 held = this[MISSION_HELD] ?: 0f,
                 survived = this[MISSION_SURVIVED] ?: 0,
                 collected = this[MISSION_COLLECTED] ?: emptySet(),
+            ),
+            unlocks = UnlockProgress(
+                career = MissionTally(
+                    matches = this[CAREER_MATCHES] ?: 0,
+                    wins = this[CAREER_WINS] ?: 0,
+                    takedowns = this[CAREER_TAKEDOWNS] ?: 0,
+                    captured = this[CAREER_CAPTURED] ?: 0f,
+                    held = this[CAREER_HELD] ?: 0f,
+                    survived = this[CAREER_SURVIVED] ?: 0,
+                ),
+                finished = this[UNLOCKS_FINISHED] ?: emptySet(),
+                seen = this[UNLOCKS_SEEN] ?: emptySet(),
             ),
         )
     }
@@ -113,6 +143,16 @@ class ProfileRepository(
         this[MISSION_HELD] = tally.held
         this[MISSION_SURVIVED] = tally.survived
         this[MISSION_COLLECTED] = tally.collected
+        val career = profile.unlocks.career
+        this[UNLOCKS_STARTED] = true
+        this[CAREER_MATCHES] = career.matches
+        this[CAREER_WINS] = career.wins
+        this[CAREER_TAKEDOWNS] = career.takedowns
+        this[CAREER_CAPTURED] = career.captured
+        this[CAREER_HELD] = career.held
+        this[CAREER_SURVIVED] = career.survived
+        this[UNLOCKS_FINISHED] = profile.unlocks.finished
+        this[UNLOCKS_SEEN] = profile.unlocks.seen
     }
 
     private companion object {
@@ -129,5 +169,16 @@ class ProfileRepository(
         val MISSION_HELD = floatPreferencesKey("mission_held")
         val MISSION_SURVIVED = intPreferencesKey("mission_survived")
         val MISSION_COLLECTED = stringSetPreferencesKey("mission_collected")
+
+        /** Set by every version that knows unlock missions. */
+        val UNLOCKS_STARTED = booleanPreferencesKey("unlocks_started")
+        val CAREER_MATCHES = intPreferencesKey("career_matches")
+        val CAREER_WINS = intPreferencesKey("career_wins")
+        val CAREER_TAKEDOWNS = intPreferencesKey("career_takedowns")
+        val CAREER_CAPTURED = floatPreferencesKey("career_captured")
+        val CAREER_HELD = floatPreferencesKey("career_held")
+        val CAREER_SURVIVED = intPreferencesKey("career_survived")
+        val UNLOCKS_FINISHED = stringSetPreferencesKey("unlocks_finished")
+        val UNLOCKS_SEEN = stringSetPreferencesKey("unlocks_seen")
     }
 }

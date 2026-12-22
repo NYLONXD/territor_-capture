@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,10 +36,18 @@ import com.genoma.territoryconqueror.data.DailyReward
 import com.genoma.territoryconqueror.data.DailyStatus
 import com.genoma.territoryconqueror.data.Mission
 import com.genoma.territoryconqueror.data.MissionTally
+import com.genoma.territoryconqueror.data.PlayerProfile
+import com.genoma.territoryconqueror.data.UnlockMission
+import com.genoma.territoryconqueror.data.UnlockMissions
+import com.genoma.territoryconqueror.data.UnlockReward
+import com.genoma.territoryconqueror.store.StoreCatalog
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.GlyphIcon
+import com.genoma.territoryconqueror.ui.components.ItemPicture
+import com.genoma.territoryconqueror.ui.components.LockBadge
 import com.genoma.territoryconqueror.ui.components.ModalCard
+import com.genoma.territoryconqueror.ui.components.SegmentedControl
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.RaisedButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
@@ -108,21 +121,98 @@ private fun DayTile(day: Int, coins: Int, collected: Boolean, isToday: Boolean, 
     }
 }
 
-/** Today's three missions with their progress; finished ones can be collected. */
+/**
+ * Two lists: today's three missions with their progress (finished ones can be collected), and the
+ * permanent missions that unlock characters, themes and maps.
+ */
 @Composable
-fun MissionsCard(missions: List<Mission>, tally: MissionTally, onCollect: (Mission) -> Unit, onClose: () -> Unit) {
-    ModalCard(title = "Daily missions", onDismiss = onClose) {
+fun MissionsCard(missions: List<Mission>, tally: MissionTally, profile: PlayerProfile, onCollect: (Mission) -> Unit, onClose: () -> Unit) {
+    var unlocks by rememberSaveable { mutableStateOf(false) }
+    ModalCard(title = "Missions", onDismiss = onClose) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            SectionLabel("New ones every day")
-            Spacer(Modifier.height(4.dp))
-            Text("Daily missions", style = TcType.Title, color = TcColors.TextPrimary)
-            Spacer(Modifier.height(14.dp))
+            Text("Missions", style = TcType.Title, color = TcColors.TextPrimary)
+            Spacer(Modifier.height(10.dp))
+            SegmentedControl(
+                options = listOf(false, true),
+                selected = unlocks,
+                label = { if (it) "Unlocks" else "Daily" },
+                onSelect = { unlocks = it },
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (unlocks) "Finish a mission once and its reward is yours for good. Every match counts." else "New ones every day.",
+                style = TcType.Small,
+                color = TcColors.TextSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (mission in missions) MissionRow(mission, tally, onCollect)
+                if (unlocks) {
+                    for (mission in UnlockMissions.all) UnlockRow(mission, profile)
+                } else {
+                    for (mission in missions) MissionRow(mission, tally, onCollect)
+                }
             }
             Spacer(Modifier.height(16.dp))
             SecondaryButton("Close", onClose, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** A permanent mission: a picture of its reward (with a lock until it is won), and how far you are. */
+@Composable
+private fun UnlockRow(mission: UnlockMission, profile: PlayerProfile) {
+    val item = mission.itemId?.let(StoreCatalog::byId)
+    val done = profile.isDone(mission)
+    val progress = profile.progress(mission)
+    val coins = (mission.reward as? UnlockReward.Coins)?.amount
+    val rewardName = when {
+        item?.characterId != null -> "${item.name}, character"
+        item?.themeId != null -> "${item.name}, theme"
+        item?.mapId != null -> "${item.name}, map"
+        else -> "$coins coins"
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(TcColors.Tint.copy(alpha = 0.04f))
+            .padding(10.dp)
+            .clearAndSetSemantics {
+                contentDescription = "${mission.title}. $progress of ${mission.target}. Reward: $rewardName." + if (done) " Unlocked." else " Locked."
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(width = 76.dp, height = 56.dp).clip(RoundedCornerShape(12.dp)).background(TcColors.Tint.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item != null) ItemPicture(item, Modifier.fillMaxSize()) else CoinIcon(size = 34.dp)
+            if (!done) LockBadge(Modifier.align(Alignment.BottomEnd).padding(3.dp), size = 20.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(mission.title, style = TcType.BodyStrong, color = TcColors.TextPrimary)
+            Text(rewardName, style = TcType.Small, color = TcColors.TextSecondary)
+            Spacer(Modifier.height(5.dp))
+            MissionBar(progress, mission.target)
+        }
+        if (done) {
+            Spacer(Modifier.width(10.dp))
+            GlyphIcon(Glyph.CHECK, TcColors.playerInk(0), size = 24.dp)
+        }
+    }
+}
+
+/** A progress bar with "4 / 10" beside it. */
+@Composable
+internal fun MissionBar(progress: Int, target: Int) {
+    val bar = RoundedCornerShape(50)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(8.dp).clip(bar).background(TcColors.Tint.copy(alpha = 0.1f))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(progress.toFloat() / target).clip(bar).background(TcColors.Human))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text("$progress / $target", style = TcType.Small, color = TcColors.TextSecondary)
     }
 }
 
@@ -131,7 +221,6 @@ private fun MissionRow(mission: Mission, tally: MissionTally, onCollect: (Missio
     val progress = tally.progress(mission)
     val collected = mission.id in tally.collected
     val shape = RoundedCornerShape(16.dp)
-    val bar = RoundedCornerShape(50)
     Row(
         Modifier
             .fillMaxWidth()
@@ -151,13 +240,7 @@ private fun MissionRow(mission: Mission, tally: MissionTally, onCollect: (Missio
         ) {
             Text(mission.title, style = TcType.BodyStrong, color = TcColors.TextPrimary)
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(8.dp).clip(bar).background(TcColors.Tint.copy(alpha = 0.1f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress.toFloat() / mission.target).clip(bar).background(TcColors.Human))
-                }
-                Spacer(Modifier.width(10.dp))
-                Text("$progress / ${mission.target}", style = TcType.Small, color = TcColors.TextSecondary)
-            }
+            MissionBar(progress, mission.target)
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.width(112.dp), contentAlignment = Alignment.CenterEnd) {

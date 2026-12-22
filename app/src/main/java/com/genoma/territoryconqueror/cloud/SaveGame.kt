@@ -4,6 +4,8 @@ import com.genoma.territoryconqueror.data.MissionTally
 import com.genoma.territoryconqueror.data.PlayerLook
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.PlayerStats
+import com.genoma.territoryconqueror.data.UnlockMissions
+import com.genoma.territoryconqueror.data.UnlockProgress
 import com.genoma.territoryconqueror.store.StoreCatalog
 import kotlin.math.max
 
@@ -63,7 +65,12 @@ object SaveMerge {
             lastDailyClaim = lastDailyClaim,
             dailyStreak = dailyStreak,
             missions = missions(base.missions, local.missions, cloud.missions),
-        )
+            unlocks = UnlockProgress(
+                career = sum(base.unlocks.career, local.unlocks.career, cloud.unlocks.career),
+                finished = local.unlocks.finished + cloud.unlocks.finished,
+                seen = local.unlocks.seen + cloud.unlocks.seen,
+            ),
+        ) // a mission that only the sum completes is settled when the phone saves it (ProfileRepository.change)
     }
 
     fun stats(base: PlayerStats, local: PlayerStats, cloud: PlayerStats) = PlayerStats(
@@ -94,17 +101,20 @@ object SaveMerge {
         val b = base.on(day)
         val l = local.on(day)
         val c = cloud.on(day)
-        return MissionTally(
-            day = day,
-            matches = added(b.matches, l.matches, c.matches),
-            wins = added(b.wins, l.wins, c.wins),
-            takedowns = added(b.takedowns, l.takedowns, c.takedowns),
-            captured = maxOf(l.captured + c.captured - b.captured, l.captured, c.captured),
-            held = max(l.held, c.held),
-            survived = added(b.survived, l.survived, c.survived),
-            collected = l.collected + c.collected,
-        )
+        return sum(b, l, c)
     }
+
+    /** What both sides did, for tallies of the same day (or without one). */
+    private fun sum(b: MissionTally, l: MissionTally, c: MissionTally) = MissionTally(
+        day = l.day,
+        matches = added(b.matches, l.matches, c.matches),
+        wins = added(b.wins, l.wins, c.wins),
+        takedowns = added(b.takedowns, l.takedowns, c.takedowns),
+        captured = maxOf(l.captured + c.captured - b.captured, l.captured, c.captured),
+        held = max(l.held, c.held),
+        survived = added(b.survived, l.survived, c.survived),
+        collected = l.collected + c.collected,
+    )
 
     /** A count that only grows: what both sides added on top of [base]. */
     private fun added(base: Int, local: Int, cloud: Int): Int = maxOf(local + cloud - base, local, cloud)
@@ -126,6 +136,7 @@ object SaveCodec {
         val p = save.profile
         val m = p.missions
         val s = save.stats
+        val u = p.unlocks
         return mapOf(
             "version" to VERSION,
             "coins" to p.coins,
@@ -142,6 +153,16 @@ object SaveCodec {
                 "held" to m.held.toDouble(),
                 "survived" to m.survived,
                 "collected" to m.collected.sorted(),
+            ),
+            "unlocks" to mapOf(
+                "matches" to u.career.matches,
+                "wins" to u.career.wins,
+                "takedowns" to u.career.takedowns,
+                "captured" to u.career.captured.toDouble(),
+                "held" to u.career.held.toDouble(),
+                "survived" to u.career.survived,
+                "finished" to u.finished.sorted(),
+                "seen" to u.seen.sorted(),
             ),
             "stats" to mapOf(
                 "gamesPlayed" to s.gamesPlayed,
@@ -165,11 +186,14 @@ object SaveCodec {
         val stats = map["stats"] as? Map<*, *> ?: emptyMap<String, Any>()
         val look = map["look"] as? Map<*, *> ?: emptyMap<String, Any>()
         val lookDefaults = PlayerLook()
+        // Saved by a version without unlock missions: its owner had these items for free, and keeps them.
+        val unlocks = map["unlocks"] as? Map<*, *>
+        val kept = if (unlocks == null) UnlockMissions.ONCE_FREE else emptySet()
         return SaveGame(
             profile = PlayerProfile(
                 coins = map.int("coins") ?: profileDefaults.coins,
                 lifetimeCoins = map.int("lifetimeCoins") ?: 0,
-                ownedItemIds = map.strings("ownedItems"),
+                ownedItemIds = map.strings("ownedItems") + kept,
                 lastDailyClaim = map.long("dailyClaimDay") ?: profileDefaults.lastDailyClaim,
                 dailyStreak = map.int("dailyStreak") ?: 0,
                 missions = MissionTally(
@@ -181,6 +205,18 @@ object SaveCodec {
                     held = missions.float("held") ?: 0f,
                     survived = missions.int("survived") ?: 0,
                     collected = missions.strings("collected"),
+                ),
+                unlocks = if (unlocks == null) UnlockProgress() else UnlockProgress(
+                    career = MissionTally(
+                        matches = unlocks.int("matches") ?: 0,
+                        wins = unlocks.int("wins") ?: 0,
+                        takedowns = unlocks.int("takedowns") ?: 0,
+                        captured = unlocks.float("captured") ?: 0f,
+                        held = unlocks.float("held") ?: 0f,
+                        survived = unlocks.int("survived") ?: 0,
+                    ),
+                    finished = unlocks.strings("finished"),
+                    seen = unlocks.strings("seen"),
                 ),
             ),
             stats = PlayerStats(

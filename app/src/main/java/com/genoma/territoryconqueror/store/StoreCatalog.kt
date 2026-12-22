@@ -3,6 +3,8 @@ package com.genoma.territoryconqueror.store
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Perk
+import com.genoma.territoryconqueror.data.UnlockMission
+import com.genoma.territoryconqueror.data.UnlockMissions
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 
@@ -35,7 +37,7 @@ data class StoreItem(
     val category: StoreCategory,
     val name: String,
     val description: String,
-    /** In coins. 0 means free: everyone owns it from the start. */
+    /** In coins. 0 means free: owned from the start, or unlocked by a mission ([unlock]). */
     val price: Int,
     /** For [StoreCategory.THEMES]: the theme this item unlocks. */
     val themeId: String? = null,
@@ -45,7 +47,11 @@ data class StoreItem(
     val mapId: String? = null,
     val rarity: Rarity = Rarity.COMMON,
 ) {
-    val isFree: Boolean get() = price == 0
+    /** Everyone owns it from the start. */
+    val isFree: Boolean get() = price == 0 && unlock == null
+
+    /** The mission that unlocks it, or null if it is free or for sale. */
+    val unlock: UnlockMission? get() = UnlockMissions.forItem(id)
 
     /** What the character does better ([Perk.NONE] for themes, maps and the free characters). */
     val perk: Perk get() = CharacterPerks.of(characterId)

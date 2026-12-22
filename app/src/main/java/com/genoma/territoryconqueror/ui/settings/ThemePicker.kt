@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.map.GameMaps
@@ -137,7 +138,7 @@ private fun PickerCard(
             .gameClickable(shape, onClick = onLocked)
             .semantics {
                 contentDescription = label
-                stateDescription = "Locked, ${item.price} coins. Opens the store"
+                stateDescription = "Locked, ${item.unlock?.title ?: "${item.price} coins"}. Opens the store"
             }
     }
     Column(
@@ -186,11 +187,22 @@ private fun PickerCard(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            if (!owned) {
+            if (!owned && item.unlock == null) {
                 CoinIcon(size = 14.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(formatCoins(item.price), style = TcType.Small, color = TcColors.TextSecondary)
             }
+        }
+        val mission = item.unlock
+        if (!owned && mission != null) {
+            Text(
+                mission.title,
+                style = TcType.Small,
+                color = TcColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { },
+            )
         }
     }
 }

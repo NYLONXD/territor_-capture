@@ -70,6 +70,7 @@ import com.genoma.territoryconqueror.ui.components.CoinBadge
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.GlyphIcon
+import com.genoma.territoryconqueror.ui.components.LockBadge
 import com.genoma.territoryconqueror.ui.components.MapPreview
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
@@ -77,6 +78,7 @@ import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.ThemePreview
 import com.genoma.territoryconqueror.ui.components.formatCoins
 import com.genoma.territoryconqueror.ui.components.gameClickable
+import com.genoma.territoryconqueror.ui.home.MissionBar
 import com.genoma.territoryconqueror.ui.home.ScreenHeader
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
@@ -148,6 +150,7 @@ fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                                 (item.characterId != null && item.characterId == settings.characterId) ||
                                 (item.mapId != null && item.mapId == settings.mapId),
                             coins = profile.coins,
+                            missionProgress = item.unlock?.let(profile::progress) ?: 0,
                             flipped = flippedId == item.id,
                             onFlip = { flippedId = if (flippedId == item.id) null else item.id },
                             onBuy = { viewModel.buyAndUse(item) },
@@ -190,6 +193,7 @@ private fun FlipCard(
     owned: Boolean,
     inUse: Boolean,
     coins: Int,
+    missionProgress: Int,
     flipped: Boolean,
     onFlip: () -> Unit,
     onBuy: () -> Unit,
@@ -205,6 +209,7 @@ private fun FlipCard(
     val status = when {
         inUse -> "in use"
         owned -> "owned"
+        item.unlock != null -> "locked: ${item.unlock?.title}"
         else -> "${formatCoins(item.price)} coins"
     }
     Box(
@@ -228,7 +233,7 @@ private fun FlipCard(
                 modifier = Modifier.graphicsLayer { rotationY = 180f },
                 onClick = onFlip,
                 description = "Back of the ${item.name} card. Tap to turn it back.",
-            ) { CardBack(item, owned, inUse, coins, style, onBuy, onUse) }
+            ) { CardBack(item, owned, inUse, coins, missionProgress, style, onBuy, onUse) }
         }
     }
 }
@@ -285,6 +290,7 @@ private fun ColumnScope.CardFront(item: StoreItem, owned: Boolean, inUse: Boolea
         }
         RarityPill(item.rarity, style, Modifier.align(Alignment.TopStart).padding(8.dp))
         if (inUse) CheckBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+        if (!owned && item.unlock != null) LockBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
         // "There is more on the other side."
         Box(
             Modifier
@@ -303,7 +309,7 @@ private fun ColumnScope.CardFront(item: StoreItem, owned: Boolean, inUse: Boolea
     Spacer(Modifier.height(2.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            perkTitle(item),
+            item.unlock?.title?.takeIf { !owned } ?: perkTitle(item),
             style = TcType.Small,
             color = TcColors.TextSecondary,
             maxLines = 1,
@@ -314,6 +320,7 @@ private fun ColumnScope.CardFront(item: StoreItem, owned: Boolean, inUse: Boolea
         when {
             inUse -> Text("In use", style = TcType.Label, color = TcColors.playerInk(0))
             owned -> Text("Owned", style = TcType.Label, color = TcColors.playerInk(0))
+            item.unlock != null -> Unit // the lock and the mission say it all
             else -> PriceTag(item.price)
         }
     }
@@ -325,6 +332,7 @@ private fun ColumnScope.CardBack(
     owned: Boolean,
     inUse: Boolean,
     coins: Int,
+    missionProgress: Int,
     style: RarityStyle,
     onBuy: () -> Unit,
     onUse: () -> Unit,
@@ -363,6 +371,14 @@ private fun ColumnScope.CardBack(
         Text(perkText(item), style = TcType.Small, color = TcColors.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
     Spacer(Modifier.weight(1f))
+    val mission = item.unlock
+    if (!owned && mission != null) {
+        Text("Mission: ${mission.title}", style = TcType.BodyStrong, color = TcColors.TextPrimary, maxLines = 2)
+        Spacer(Modifier.height(6.dp))
+        MissionBar(missionProgress, mission.target)
+        Spacer(Modifier.height(4.dp))
+        return
+    }
     val missing = item.price - coins
     if (!owned && missing > 0) {
         Text(

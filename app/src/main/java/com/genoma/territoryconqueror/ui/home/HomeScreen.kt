@@ -166,7 +166,7 @@ fun HomeScreen(
         when (card) {
             HomeCard.NONE -> Unit
             HomeCard.DAILY -> DailyRewardCard(daily, onCollect = viewModel::collectDaily, onClose = { card = HomeCard.NONE })
-            HomeCard.MISSIONS -> MissionsCard(missions, tally, onCollect = viewModel::collect, onClose = { card = HomeCard.NONE })
+            HomeCard.MISSIONS -> MissionsCard(missions, tally, profile, onCollect = viewModel::collect, onClose = { card = HomeCard.NONE })
         }
     }
 }

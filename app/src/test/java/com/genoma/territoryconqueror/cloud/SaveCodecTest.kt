@@ -4,6 +4,7 @@ import com.genoma.territoryconqueror.data.MissionTally
 import com.genoma.territoryconqueror.data.PlayerLook
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.PlayerStats
+import com.genoma.territoryconqueror.data.UnlockMissions
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,12 +44,12 @@ class SaveCodecTest {
 
     @Test
     fun `missing or malformed fields take their defaults`() {
-        assertEquals(SaveGame.FRESH, SaveCodec.fromMap(emptyMap<String, Any>()))
+        assertEquals(SaveGame(PlayerProfile(ownedItemIds = UnlockMissions.ONCE_FREE)), SaveCodec.fromMap(emptyMap<String, Any>())) // from before unlock missions
 
         val odd = mapOf("coins" to "lots", "ownedItems" to listOf("theme.candy", 7, null), "missions" to "none", "stats" to mapOf("bestPercent" to Double.NaN))
         val read = SaveCodec.fromMap(odd)
         assertEquals(PlayerProfile.STARTER_COINS, read.profile.coins)
-        assertEquals(setOf("theme.candy"), read.profile.ownedItemIds)
+        assertEquals(setOf("theme.candy") + UnlockMissions.ONCE_FREE, read.profile.ownedItemIds)
         assertEquals(MissionTally(), read.profile.missions)
         assertEquals(0f, read.stats.bestPercent)
     }

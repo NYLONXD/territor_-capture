@@ -54,6 +54,7 @@ class AppContainer(context: Context) {
     )
 
     init {
+        appScope.launch { profileRepository.startUnlocks(playedBefore = settingsRepository.hasSavedAnything()) }
         // Keep audio and haptics in sync with the user's settings.
         appScope.launch {
             settingsRepository.settings.collect { settings ->

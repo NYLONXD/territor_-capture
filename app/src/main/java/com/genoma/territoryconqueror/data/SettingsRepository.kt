@@ -12,6 +12,7 @@ import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.core.model.MapSize
 import com.genoma.territoryconqueror.map.GameMaps
+import com.genoma.territoryconqueror.store.StoreItem
 import com.genoma.territoryconqueror.theme.GameThemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +50,18 @@ class SettingsRepository(
     suspend fun setCharacterId(id: String) = dataStore.edit { it[CHARACTER_ID] = id }
     suspend fun setMapId(id: String) = dataStore.edit { it[MAP_ID] = id }
     suspend fun setControlStyle(style: ControlStyle) = dataStore.edit { it[CONTROL_STYLE] = style.name }
+
+    /** Equips a store item: play as this character, in this theme, on this map (from the next match). */
+    suspend fun use(item: StoreItem) {
+        item.themeId?.let { setThemeId(it) }
+        item.characterId?.let { setCharacterId(it) }
+        item.mapId?.let { setMapId(it) }
+    }
+
+    /** True if anything was ever saved here: the app has been used on this phone. */
+    suspend fun hasSavedAnything(): Boolean = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .first().asMap().isNotEmpty()
 
     suspend fun setMatchMode(mode: MatchMode) = dataStore.edit { it[MATCH_MODE] = mode.name }
     suspend fun setMapSize(size: MapSize) = dataStore.edit { it[MAP_SIZE] = size.name }

@@ -20,6 +20,8 @@ data class PlayerProfile(
     val dailyStreak: Int = 0,
     /** What was done on the last day played, for the daily missions. */
     val missions: MissionTally = MissionTally(),
+    /** The permanent missions that unlock items. */
+    val unlocks: UnlockProgress = UnlockProgress(),
 ) {
     fun owns(item: StoreItem): Boolean = item.isFree || item.id in ownedItemIds
 
@@ -42,7 +44,33 @@ data class PlayerProfile(
 
     /** After a finished match that earned [coins]. */
     fun withMatch(coins: Int, result: MatchResult, playerId: Int, today: Long): PlayerProfile =
-        withReward(coins).copy(missions = missions.on(today).plus(result, playerId))
+        withReward(coins).copy(
+            missions = missions.on(today).plus(result, playerId),
+            unlocks = unlocks.copy(career = unlocks.career.plus(result, playerId)),
+        ).settleUnlocks()
+
+    /** How far [mission] is, up to its target. Full once finished, or if its item is owned anyway. */
+    fun progress(mission: UnlockMission): Int =
+        if (isDone(mission)) mission.target else unlocks.career.progress(mission.goal, mission.target)
+
+    fun isDone(mission: UnlockMission): Boolean =
+        mission.id in unlocks.finished || (mission.itemId != null && mission.itemId in ownedItemIds)
+
+    /** Gives the reward of every unlock mission that has just been completed. */
+    fun settleUnlocks(): PlayerProfile = UnlockMissions.all.fold(this) { profile, mission ->
+        if (profile.isDone(mission) || profile.progress(mission) < mission.target) return@fold profile
+        val rewarded = when (val reward = mission.reward) {
+            is UnlockReward.Item -> profile.copy(ownedItemIds = profile.ownedItemIds + reward.itemId)
+            is UnlockReward.Coins -> profile.withReward(reward.amount)
+        }
+        rewarded.copy(unlocks = profile.unlocks.copy(finished = profile.unlocks.finished + mission.id))
+    }
+
+    /** Finished missions whose popup the player hasn't closed yet, in order. */
+    val unlocksToShow: List<UnlockMission>
+        get() = UnlockMissions.all.filter { it.id in unlocks.finished && it.id !in unlocks.seen }
+
+    fun withUnlockSeen(missionId: String): PlayerProfile = copy(unlocks = unlocks.copy(seen = unlocks.seen + missionId))
 
     /** After collecting the reward of one of today's missions. Unchanged if there is none to collect. */
     fun claimMission(mission: Mission, today: Long): PlayerProfile {
@@ -54,6 +82,7 @@ data class PlayerProfile(
     /** Pure function: what buying [item] would do. [ProfileRepository.purchase] saves the result. */
     fun purchase(item: StoreItem): PurchaseResult = when {
         owns(item) -> PurchaseResult.AlreadyOwned
+        item.unlock != null -> PurchaseResult.NeedsMission(item.unlock!!)
         coins < item.price -> PurchaseResult.NotEnoughCoins(missing = item.price - coins)
         else -> PurchaseResult.Purchased(copy(coins = coins - item.price, ownedItemIds = ownedItemIds + item.id))
     }
@@ -66,6 +95,9 @@ data class PlayerProfile(
 sealed interface PurchaseResult {
     data class Purchased(val profile: PlayerProfile) : PurchaseResult
     data object AlreadyOwned : PurchaseResult
+
+    /** Not for sale: a mission unlocks it. */
+    data class NeedsMission(val mission: UnlockMission) : PurchaseResult
     data class NotEnoughCoins(val missing: Int) : PurchaseResult
 }
 

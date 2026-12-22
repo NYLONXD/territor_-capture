@@ -2,7 +2,9 @@ package com.genoma.territoryconqueror.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.store.StoreCatalog
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +91,35 @@ class ProfileRepositoryTest {
         assertEquals(1, results.count { it is PurchaseResult.Purchased })
         assertTrue(results.any { it is PurchaseResult.NotEnoughCoins })
         assertEquals(0, saved().coins)
+    }
+
+    @Test
+    fun `a phone from before unlock missions keeps the once free items`() = runBlocking {
+        val old = MemoryDataStore()
+        old.edit { it[intPreferencesKey("coins")] = 640 } // all an old version saved
+        val upgraded = ProfileRepository(old, scope)
+        upgraded.startUnlocks(playedBefore = true)
+        val profile = upgraded.load()
+        assertEquals(640, profile.coins)
+        assertTrue(profile.ownedItemIds.containsAll(UnlockMissions.ONCE_FREE))
+        assertTrue(profile.unlocksToShow.isEmpty())
+
+        // Used before, but without a finished match: nothing in the profile, only settings.
+        val unplayed = ProfileRepository(MemoryDataStore(), scope)
+        unplayed.startUnlocks(playedBefore = true)
+        assertTrue(unplayed.load().ownedItemIds.containsAll(UnlockMissions.ONCE_FREE))
+    }
+
+    @Test
+    fun `a new phone starts locked, stays so after restarts, and shows a popup until it is closed`() = runBlocking {
+        repository.startUnlocks(playedBefore = false)
+        ProfileRepository(store, scope).startUnlocks(playedBefore = true) // next start: settings exist by now
+        assertTrue(repository.load().ownedItemIds.isEmpty())
+
+        repository.recordMatch(10, testMatch(won = true), PlayerIds.HUMAN, today)
+        assertTrue(ProfileRepository(store, scope).load().unlocksToShow.any { it.id == "unlock-cat" })
+        repository.markUnlockSeen("unlock-cat")
+        assertTrue(ProfileRepository(store, scope).load().unlocksToShow.none { it.id == "unlock-cat" })
     }
 
     @Test

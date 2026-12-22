@@ -23,7 +23,7 @@ class StoreCatalogTest {
     }
 
     @Test
-    fun `every map can be found in the store, the classic page and one more are free`() {
+    fun `every map can be found in the store, the classic page is free`() {
         for (map in GameMaps.all) {
             val item = StoreCatalog.forMap(map.id)
             assertNotNull("${map.id} has no store listing", item)
@@ -32,7 +32,7 @@ class StoreCatalogTest {
         }
         assertEquals(GameMaps.all.size, StoreCatalog.maps.size)
         assertTrue(StoreCatalog.forMap(GameMaps.DEFAULT_ID)!!.isFree)
-        assertTrue(StoreCatalog.maps.count { it.isFree } >= 2)
+        assertTrue(StoreCatalog.maps.count { it.isFree } == 1) // Meadow is a mission reward
         assertTrue(StoreCatalog.maps.any { it.rarity == Rarity.LEGENDARY })
     }
 
@@ -43,11 +43,8 @@ class StoreCatalogTest {
     }
 
     @Test
-    fun `the default theme and Midnight are free`() {
-        // Everyone starts on the default; Midnight was the only look before themes, so players
-        // who were using it keep it.
+    fun `the default theme is free`() {
         assertTrue(StoreCatalog.forTheme(GameThemes.DEFAULT_ID)!!.isFree)
-        assertTrue(StoreCatalog.forTheme(GameThemes.Midnight.id)!!.isFree)
     }
 
     @Test
@@ -58,7 +55,7 @@ class StoreCatalogTest {
             assertEquals(character.id, item!!.characterId)
         }
         assertTrue(StoreCatalog.forCharacter(GameCharacters.DEFAULT_ID)!!.isFree)
-        assertTrue(StoreCatalog.characters.count { it.isFree } >= 3)
+        assertTrue(StoreCatalog.characters.any { it.isFree })
         assertTrue(StoreCatalog.characters.any { !it.isFree })
     }
 
@@ -70,7 +67,7 @@ class StoreCatalogTest {
     @Test
     fun `free items are common, and a higher rarity always costs more`() {
         for (item in StoreCatalog.all) {
-            assertEquals("${item.id}: free if and only if common", item.isFree, item.rarity == Rarity.COMMON)
+            assertEquals("${item.id}: no price if and only if common", item.price == 0, item.rarity == Rarity.COMMON)
         }
         for (items in listOf(StoreCatalog.characters, StoreCatalog.maps, StoreCatalog.themes)) {
             for (a in items) for (b in items) {
@@ -83,7 +80,7 @@ class StoreCatalogTest {
     @Test
     fun `paid characters have a perk and free ones none`() {
         for (item in StoreCatalog.characters) {
-            assertEquals("${item.id}: a perk if and only if it costs coins", !item.isFree, !item.perk.isNone)
+            assertEquals("${item.id}: a perk if and only if it costs coins", item.price > 0, !item.perk.isNone)
         }
         for (id in CharacterPerks.ids) assertNotNull("perk for unknown character $id", GameCharacters.byIdOrNull(id))
     }

@@ -29,7 +29,7 @@ class SaveMergeTest {
 
     @Test
     fun `a fresh guest who signs in gets the account's save`() {
-        val account = save(coins = 900, earned = 1200, owned = setOf("theme.candy"), games = 30, best = 41f, look = PlayerLook("candy", "cat", "Alex"))
+        val account = save(coins = 900, earned = 1200, owned = setOf("theme.candy", "character.cat"), games = 30, best = 41f, look = PlayerLook("candy", "cat", "Alex"))
         assertEquals(account, SaveMerge.merge(fresh, fresh, account))
     }
 
@@ -137,12 +137,12 @@ class SaveMergeTest {
 
     @Test
     fun `the map follows the same rules - this phone's change wins, and it must be owned`() {
-        val owned = setOf("map.desert")
+        val owned = setOf("map.desert", "map.meadow")
         val base = save(owned = owned, look = PlayerLook(mapId = "classic"))
         val phone = save(owned = owned, look = PlayerLook(mapId = "desert"))
         val account = save(owned = owned, look = PlayerLook(mapId = "meadow"))
         assertEquals("desert", SaveMerge.merge(base, phone, account).look.mapId)
-        assertEquals("meadow", SaveMerge.merge(base, base, account).look.mapId) // free, so owned by everyone
+        assertEquals("meadow", SaveMerge.merge(base, base, account).look.mapId)
 
         val notOwned = save(look = PlayerLook(mapId = "anime"))
         assertEquals(PlayerLook().mapId, SaveMerge.merge(fresh, fresh, notOwned).look.mapId)

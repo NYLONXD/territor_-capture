@@ -36,11 +36,12 @@ class StoreViewModel(
         viewModelScope.launch {
             when (val result = profiles.purchase(item)) {
                 is PurchaseResult.Purchased -> {
-                    putToUse(item)
+                    settingsRepository.use(item)
                     _message.value = "${item.name} unlocked and in use."
                 }
 
-                PurchaseResult.AlreadyOwned -> putToUse(item)
+                PurchaseResult.AlreadyOwned -> settingsRepository.use(item)
+                is PurchaseResult.NeedsMission -> _message.value = "${result.mission.title} to unlock ${item.name}."
                 is PurchaseResult.NotEnoughCoins -> _message.value = "You need ${result.missing} more coins for ${item.name}."
             }
         }
@@ -50,15 +51,9 @@ class StoreViewModel(
     fun use(item: StoreItem) {
         if (!profile.value.owns(item)) return
         viewModelScope.launch {
-            putToUse(item)
+            settingsRepository.use(item)
             _message.value = "${item.name} is now in use."
         }
-    }
-
-    private suspend fun putToUse(item: StoreItem) {
-        item.themeId?.let { settingsRepository.setThemeId(it) }
-        item.characterId?.let { settingsRepository.setCharacterId(it) }
-        item.mapId?.let { settingsRepository.setMapId(it) }
     }
 
     fun dismissMessage() {

@@ -7,7 +7,19 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /** What a mission counts. */
-enum class MissionGoal { MATCHES, WINS, TAKEDOWNS, CAPTURED, HELD, SURVIVED }
+enum class MissionGoal {
+    MATCHES, WINS, TAKEDOWNS, CAPTURED, HELD, SURVIVED;
+
+    /** "Win 5 matches". */
+    fun title(target: Int): String = when (this) {
+        MATCHES -> if (target == 1) "Play a match" else "Play $target matches"
+        WINS -> if (target == 1) "Win a match" else "Win $target matches"
+        TAKEDOWNS -> if (target == 1) "Take out a rival" else "Take out $target rivals"
+        CAPTURED -> "Capture $target% of the page in total"
+        HELD -> "Hold $target% at once in a match"
+        SURVIVED -> if (target == 1) "Survive a match to the end" else "Survive $target matches to the end"
+    }
+}
 
 /** One small task for today. */
 data class Mission(
@@ -18,15 +30,7 @@ data class Mission(
     /** In coins. */
     val reward: Int,
 ) {
-    val title: String
-        get() = when (goal) {
-            MissionGoal.MATCHES -> "Play $target matches"
-            MissionGoal.WINS -> if (target == 1) "Win a match" else "Win $target matches"
-            MissionGoal.TAKEDOWNS -> "Take out $target rivals"
-            MissionGoal.CAPTURED -> "Capture $target% of the page in total"
-            MissionGoal.HELD -> "Hold $target% at once in a match"
-            MissionGoal.SURVIVED -> if (target == 1) "Survive a match to the end" else "Survive $target matches to the end"
-        }
+    val title: String get() = goal.title(target)
 }
 
 /**
@@ -86,9 +90,11 @@ data class MissionTally(
     }
 
     /** How far [mission] is, up to its target. */
-    fun progress(mission: Mission): Int = min(
-        mission.target,
-        when (mission.goal) {
+    fun progress(mission: Mission): Int = progress(mission.goal, mission.target)
+
+    fun progress(goal: MissionGoal, target: Int): Int = min(
+        target,
+        when (goal) {
             MissionGoal.MATCHES -> matches
             MissionGoal.WINS -> wins
             MissionGoal.TAKEDOWNS -> takedowns
