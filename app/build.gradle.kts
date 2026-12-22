@@ -22,7 +22,7 @@ android {
         applicationId = "com.genoma.territoryconqueror"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
+        versionCode = 3
         versionName = "3.1.1"
 
         // Default online server. Override without code changes by adding to local.properties or
