@@ -8,6 +8,7 @@ import com.genoma.territoryconqueror.cloud.CloudSave
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
 import com.genoma.territoryconqueror.data.StatsRepository
+import com.genoma.territoryconqueror.data.TrustedClock
 import com.genoma.territoryconqueror.data.cloudDataStore
 import com.genoma.territoryconqueror.data.profileDataStore
 import com.genoma.territoryconqueror.data.settingsDataStore
@@ -42,6 +43,9 @@ class AppContainer(context: Context) {
     val internet = InternetMonitor(appContext)
     val accounts = AccountRepository(appContext)
 
+    /** The real time, for the chest: the phone's own clock can be changed. */
+    val clock = TrustedClock()
+
     /** The signed-in player's Firestore document and cloud save. Null in builds without Firebase. */
     val cloudSave: CloudSave? = if (!accounts.isConfigured) null else CloudSave(
         firestore = FirebaseFirestore.getInstance(),
@@ -54,6 +58,7 @@ class AppContainer(context: Context) {
     )
 
     init {
+        appScope.launch { clock.keepTrying(internet.online) }
         appScope.launch { profileRepository.startUnlocks(playedBefore = settingsRepository.hasSavedAnything()) }
         // Keep audio and haptics in sync with the user's settings.
         appScope.launch {

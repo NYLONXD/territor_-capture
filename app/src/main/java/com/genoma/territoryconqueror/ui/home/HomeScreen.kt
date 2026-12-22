@@ -75,7 +75,7 @@ private enum class HomeCard { NONE, DAILY, MISSIONS }
 
 /**
  * The home screen. Who you are at the top left, coins and settings at the top right, the daily gift
- * and missions on the left, and at the bottom a hill of your own land: your character stands on it,
+ * and missions on the left, the 24-hour chest on the right, and at the bottom a hill of your own land: your character stands on it,
  * over the big Start button (it opens the match setup), with the shop and online play to either side. Bots play a real match
  * behind it all.
  */
@@ -144,6 +144,14 @@ fun HomeScreen(
             Row(side.offset(y = (-40).dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { sideButtons() }
         }
 
+        // The 24-hour chest, across from them
+        HomeChest(
+            openedAt = profile.chestOpenedAt,
+            now = viewModel::now,
+            onOpen = viewModel::openChest,
+            modifier = Modifier.align(Alignment.CenterEnd).displayCutoutPadding().padding(end = 28.dp).offset(y = if (maxHeight >= 390.dp) (-18).dp else (-34).dp),
+        )
+
         // Top bar
         Box(Modifier.fillMaxWidth().displayCutoutPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
             ProfileChip(displayName(settings, account), settings.characterId, profile, onProfile, Modifier.align(Alignment.TopStart))
@@ -162,6 +170,9 @@ fun HomeScreen(
                 CircleIconButton(Glyph.SLIDERS, "Settings", onSettings, solid, size = 44.dp)
             }
         }
+
+        val chestReward by viewModel.chestReward.collectAsStateWithLifecycle()
+        chestReward?.let { ChestOpening(it, onLidOpen = viewModel::onChestLidOpen, onDone = viewModel::closeChest) }
 
         when (card) {
             HomeCard.NONE -> Unit

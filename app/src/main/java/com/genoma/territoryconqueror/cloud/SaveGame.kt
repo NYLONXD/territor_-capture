@@ -70,6 +70,7 @@ object SaveMerge {
                 finished = local.unlocks.finished + cloud.unlocks.finished,
                 seen = local.unlocks.seen + cloud.unlocks.seen,
             ),
+            chestOpenedAt = max(local.chestOpenedAt, cloud.chestOpenedAt),
         ) // a mission that only the sum completes is settled when the phone saves it (ProfileRepository.change)
     }
 
@@ -144,6 +145,7 @@ object SaveCodec {
             "ownedItems" to p.ownedItemIds.sorted(),
             "dailyClaimDay" to p.lastDailyClaim,
             "dailyStreak" to p.dailyStreak,
+            "chestOpenedAt" to p.chestOpenedAt,
             "missions" to mapOf(
                 "day" to m.day,
                 "matches" to m.matches,
@@ -206,6 +208,7 @@ object SaveCodec {
                     survived = missions.int("survived") ?: 0,
                     collected = missions.strings("collected"),
                 ),
+                chestOpenedAt = map.long("chestOpenedAt") ?: profileDefaults.chestOpenedAt,
                 unlocks = if (unlocks == null) UnlockProgress() else UnlockProgress(
                     career = MissionTally(
                         matches = unlocks.int("matches") ?: 0,

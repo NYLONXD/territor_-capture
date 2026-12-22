@@ -66,6 +66,19 @@ class ProfileRepository(
     /** The popup of this finished unlock mission was closed: never show it again. */
     suspend fun markUnlockSeen(missionId: String) = change { it.withUnlockSeen(missionId) }
 
+    /**
+     * Opens the chest at [now] (real time, from [TrustedClock]); the next 24 hours start then.
+     * @return what was inside, already added, or null if it is still locked. Two quick taps open it once.
+     */
+    suspend fun openChest(now: Long): ChestReward? {
+        var found: ChestReward? = null
+        change { before ->
+            val reward = ChestRewards.pick(before)
+            before.openChest(now, reward).also { after -> found = reward.takeIf { after !== before } }
+        }
+        return found
+    }
+
     /** Collects today's gift. Does nothing if it was collected already. */
     suspend fun claimDaily(today: Long) = change { it.claimDaily(today) }
 
@@ -125,6 +138,7 @@ class ProfileRepository(
                 finished = this[UNLOCKS_FINISHED] ?: emptySet(),
                 seen = this[UNLOCKS_SEEN] ?: emptySet(),
             ),
+            chestOpenedAt = this[CHEST_OPENED_AT] ?: defaults.chestOpenedAt,
         )
     }
 
@@ -153,6 +167,7 @@ class ProfileRepository(
         this[CAREER_SURVIVED] = career.survived
         this[UNLOCKS_FINISHED] = profile.unlocks.finished
         this[UNLOCKS_SEEN] = profile.unlocks.seen
+        this[CHEST_OPENED_AT] = profile.chestOpenedAt
     }
 
     private companion object {
@@ -180,5 +195,6 @@ class ProfileRepository(
         val CAREER_SURVIVED = intPreferencesKey("career_survived")
         val UNLOCKS_FINISHED = stringSetPreferencesKey("unlocks_finished")
         val UNLOCKS_SEEN = stringSetPreferencesKey("unlocks_seen")
+        val CHEST_OPENED_AT = longPreferencesKey("chest_opened_at")
     }
 }

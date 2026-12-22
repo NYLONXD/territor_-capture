@@ -123,6 +123,17 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `the chest opens once however often it is tapped, and stays shut after a restart`() = runBlocking {
+        val now = 1_790_000_000_000L
+        val found = List(5) { async(Dispatchers.Default) { repository.openChest(now) } }.awaitAll()
+        assertEquals(1, found.count { it != null })
+        val restarted = ProfileRepository(store, scope)
+        assertEquals(now, restarted.load().chestOpenedAt)
+        assertEquals(null, restarted.openChest(now + ChestRewards.COOLDOWN_MS - 1))
+        assertTrue(restarted.openChest(now + ChestRewards.COOLDOWN_MS) != null)
+    }
+
+    @Test
     fun `tapping Collect twice pays once`() = runBlocking {
         List(5) { async(Dispatchers.Default) { repository.claimDaily(today) } }.awaitAll()
         val after = saved()

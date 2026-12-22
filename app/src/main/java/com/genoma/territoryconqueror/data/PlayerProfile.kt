@@ -22,6 +22,8 @@ data class PlayerProfile(
     val missions: MissionTally = MissionTally(),
     /** The permanent missions that unlock items. */
     val unlocks: UnlockProgress = UnlockProgress(),
+    /** When the chest was last opened, in real time ([TrustedClock], never the phone's clock), or [ChestStatus.NEVER]. */
+    val chestOpenedAt: Long = ChestStatus.NEVER,
 ) {
     fun owns(item: StoreItem): Boolean = item.isFree || item.id in ownedItemIds
 
@@ -40,6 +42,16 @@ data class PlayerProfile(
         val status = daily(today)
         if (!status.claimable) return this
         return withReward(status.coins).copy(lastDailyClaim = today, dailyStreak = status.streak)
+    }
+
+    /** After opening the chest at [now] (real time) and finding [reward]. Unchanged if it is still locked. */
+    fun openChest(now: Long, reward: ChestReward): PlayerProfile {
+        if (ChestStatus.of(chestOpenedAt, now) != ChestStatus.Ready) return this
+        val rewarded = when (reward) {
+            is ChestReward.Coins -> withReward(reward.amount)
+            is ChestReward.Item -> copy(ownedItemIds = ownedItemIds + reward.itemId)
+        }
+        return rewarded.copy(chestOpenedAt = now)
     }
 
     /** After a finished match that earned [coins]. */
