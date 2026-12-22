@@ -319,13 +319,14 @@ class Room internal constructor(
     private fun startMatch(requester: ClientConnection) {
         val players = seats.filterNotNull().filter { it.connection != null }.sortedBy { it.index }
         val humans = players.size
-        val playerCount = if (settings.fillWithBots) RoomInfo.SEATS else humans
+        val playerCount = settings.playerCount(humans)
         if (playerCount < 2) {
             requester.send(ServerMessage.Error(ErrorCode.NOT_ENOUGH_PLAYERS, "You need a friend in the room, or turn on bots"))
             return
         }
 
         val config = GameConfig(
+            boardSize = settings.mapSize.cells,
             difficulty = settings.difficulty,
             matchDurationSeconds = settings.matchDurationSeconds,
             captureEnemyTerritory = settings.captureEnemyTerritory,

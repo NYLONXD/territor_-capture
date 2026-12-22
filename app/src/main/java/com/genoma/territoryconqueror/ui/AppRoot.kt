@@ -53,12 +53,14 @@ import com.genoma.territoryconqueror.ui.signin.SignInScreen
 import com.genoma.territoryconqueror.ui.signin.SignInViewModel
 import com.genoma.territoryconqueror.ui.store.StoreScreen
 import com.genoma.territoryconqueror.ui.store.StoreViewModel
+import com.genoma.territoryconqueror.ui.setup.MatchSetupScreen
+import com.genoma.territoryconqueror.ui.setup.MatchSetupViewModel
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TerritoryTheme
 import kotlinx.coroutines.delay
 
 /** [START] is the loading screen (the logo) shown at launch, before [SIGN_IN] or [HOME]. */
-enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY, STORE, PROFILE }
+enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY, STORE, PROFILE, SETUP }
 
 /**
  * Top-level navigation. With a handful of screens and no deep links a saveable enum is simpler than a
@@ -80,6 +82,8 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
         // Where Back goes from screens that can be opened from more than one place.
         var storeBack by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var onlineBack by rememberSaveable { mutableStateOf(Screen.HOME) }
+        val setupViewModel: MatchSetupViewModel = viewModel(factory = MatchSetupViewModel.factory(container))
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
         val onlineViewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.factory(container))
@@ -124,6 +128,12 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         fun openStore(from: Screen) {
             storeBack = from
             screen = Screen.STORE
+        }
+
+        fun openOnline(from: Screen) {
+            onlineBack = from
+            onlineViewModel.dismissErrors()
+            screen = if (online.room != null) Screen.LOBBY else Screen.ONLINE
         }
 
         fun startGame() {
@@ -201,16 +211,20 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
 
                         Screen.HOME -> HomeScreen(
                             viewModel = homeViewModel,
-                            onPlay = ::startGame,
+                            onStart = { screen = Screen.SETUP },
                             onSettings = { screen = Screen.SETTINGS },
                             onInstructions = { screen = Screen.INSTRUCTIONS },
-                            onPlayOnline = {
-                                onlineViewModel.dismissErrors()
-                                screen = if (online.room != null) Screen.LOBBY else Screen.ONLINE
-                            },
+                            onPlayOnline = { openOnline(Screen.HOME) },
                             onProfile = { screen = Screen.PROFILE },
                             onStore = { openStore(Screen.HOME) },
                             account = account,
+                        )
+
+                        Screen.SETUP -> MatchSetupScreen(
+                            setupViewModel,
+                            onBack = { screen = Screen.HOME },
+                            onPlaySolo = ::startGame,
+                            onPlayWithFriends = { openOnline(Screen.SETUP) },
                         )
 
                         Screen.GAME -> GameScreen(
@@ -240,8 +254,8 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             accountError = signInState.error,
                             onDismissAccountError = signInViewModel::dismissError,
                         )
-                        Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = ::startGame)
-                        Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = Screen.HOME })
+                        Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = { screen = Screen.SETUP })
+                        Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = onlineBack })
                         Screen.LOBBY -> LobbyScreen(onlineViewModel, onLeave = {
                             onlineViewModel.leaveRoom()
                             screen = Screen.ONLINE

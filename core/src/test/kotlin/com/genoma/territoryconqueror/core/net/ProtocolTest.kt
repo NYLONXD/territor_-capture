@@ -26,7 +26,7 @@ class ProtocolTest {
 
     @Test
     fun `client messages survive a round trip`() {
-        val settings = RoomSettings(fillWithBots = false, difficulty = Difficulty.EASY, matchDurationSeconds = 300, captureEnemyTerritory = true)
+        val settings = RoomSettings(bots = 2, mapSize = com.genoma.territoryconqueror.core.model.MapSize.SMALL, difficulty = Difficulty.EASY, matchDurationSeconds = 300, captureEnemyTerritory = true)
         roundTrip(ClientMessage.CreateRoom(Protocol.VERSION, "Ünïcødé ✓", "cat", settings))
         roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "ufo", "AB2CD", rejoinToken = "f00dcafe"))
         roundTrip(ClientMessage.JoinRoom(Protocol.VERSION, "Sam", "", "AB2CD", rejoinToken = null))

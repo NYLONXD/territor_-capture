@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
+import com.genoma.territoryconqueror.core.model.MapSize
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,11 @@ class SettingsRepository(
     suspend fun setMapId(id: String) = dataStore.edit { it[MAP_ID] = id }
     suspend fun setControlStyle(style: ControlStyle) = dataStore.edit { it[CONTROL_STYLE] = style.name }
 
+    suspend fun setMatchMode(mode: MatchMode) = dataStore.edit { it[MATCH_MODE] = mode.name }
+    suspend fun setMapSize(size: MapSize) = dataStore.edit { it[MAP_SIZE] = size.name }
+    suspend fun setSoloBots(count: Int) = dataStore.edit { it[SOLO_BOTS] = count }
+    suspend fun setRoomBots(count: Int) = dataStore.edit { it[ROOM_BOTS] = count }
+
     /** Replaces the theme, character, name and map with [transform] of them, in one step (for the cloud save). */
     suspend fun changeLook(transform: (PlayerLook) -> PlayerLook) = dataStore.edit { prefs ->
         val look = transform(prefs.toSettings().look)
@@ -85,6 +91,10 @@ class SettingsRepository(
             mapId = this[MAP_ID]?.takeIf { GameMaps.byIdOrNull(it) != null } ?: defaults.mapId,
             controlStyle = this[CONTROL_STYLE]?.let { name -> ControlStyle.entries.firstOrNull { it.name == name } }
                 ?: defaults.controlStyle,
+            matchMode = this[MATCH_MODE]?.let { name -> MatchMode.entries.firstOrNull { it.name == name } } ?: defaults.matchMode,
+            mapSize = this[MAP_SIZE]?.let { name -> MapSize.entries.firstOrNull { it.name == name } } ?: defaults.mapSize,
+            soloBots = this[SOLO_BOTS]?.takeIf { it in GameSettings.SOLO_BOTS } ?: defaults.soloBots,
+            roomBots = this[ROOM_BOTS]?.takeIf { it in GameSettings.ROOM_BOTS } ?: defaults.roomBots,
         )
     }
 
@@ -103,5 +113,9 @@ class SettingsRepository(
         val CHARACTER_ID = stringPreferencesKey("character_id")
         val MAP_ID = stringPreferencesKey("map_id")
         val CONTROL_STYLE = stringPreferencesKey("control_style")
+        val MATCH_MODE = stringPreferencesKey("match_mode")
+        val MAP_SIZE = stringPreferencesKey("map_size")
+        val SOLO_BOTS = intPreferencesKey("solo_bots")
+        val ROOM_BOTS = intPreferencesKey("room_bots")
     }
 }

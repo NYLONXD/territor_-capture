@@ -7,6 +7,7 @@ import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchResult
+import com.genoma.territoryconqueror.core.model.MapSize
 import com.genoma.territoryconqueror.core.model.MatchRules
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.PlayerStanding
@@ -27,8 +28,17 @@ import kotlin.math.roundToInt
  * 4. After the match the room returns to the lobby (a RoomUpdate) and the host can start again.
  */
 object Protocol {
-    /** Bump on any incompatible change. Client and server must match. */
-    const val VERSION = 2
+    /**
+     * Bump on any incompatible change. Version 3 added the page size and the number of bots to
+     * [RoomSettings].
+     */
+    const val VERSION = 3
+
+    /**
+     * The oldest app version the server still serves. Version 2 apps know bots only as on (3) or off
+     * and nothing about page sizes, but they can play any match: its config says how large it is.
+     */
+    const val OLDEST_VERSION = 2
 
     const val MAX_NAME_LENGTH = 16
     const val ROOM_CODE_LENGTH = 5
@@ -90,7 +100,8 @@ object Protocol {
     // Client messages
     // ---------------------------------------------------------------------------------------------
 
-    fun encode(message: ClientMessage): ByteArray {
+    /** @param version the protocol version of the sending app. */
+    fun encode(message: ClientMessage, version: Int = VERSION): ByteArray {
         val w = ByteWriter(64)
         when (message) {
             is ClientMessage.CreateRoom -> {
@@ -98,7 +109,7 @@ object Protocol {
                 w.varInt(message.protocolVersion)
                 w.string(message.name, MAX_STRING_BYTES)
                 w.string(message.character, MAX_STRING_BYTES)
-                writeSettings(w, message.settings)
+                writeSettings(w, message.settings, message.protocolVersion)
             }
 
             is ClientMessage.JoinRoom -> {
@@ -113,7 +124,7 @@ object Protocol {
             ClientMessage.LeaveRoom -> w.byte(C_LEAVE)
             is ClientMessage.UpdateSettings -> {
                 w.byte(C_SETTINGS)
-                writeSettings(w, message.settings)
+                writeSettings(w, message.settings, version)
             }
 
             ClientMessage.StartMatch -> w.byte(C_START)
@@ -130,11 +141,15 @@ object Protocol {
         return w.toByteArray()
     }
 
-    fun decodeClient(bytes: ByteArray): ClientMessage {
+    /** @param version what the client said it speaks when it created or joined its room. */
+    fun decodeClient(bytes: ByteArray, version: Int = VERSION): ClientMessage {
         if (bytes.size > MAX_CLIENT_FRAME) throw ProtocolException("Frame too large")
         val r = ByteReader(bytes)
         val message = when (val type = r.uByte()) {
-            C_CREATE -> ClientMessage.CreateRoom(r.varInt(), r.string(MAX_STRING_BYTES), r.string(MAX_STRING_BYTES), readSettings(r))
+            C_CREATE -> {
+                val spoken = r.varInt()
+                ClientMessage.CreateRoom(spoken, r.string(MAX_STRING_BYTES), r.string(MAX_STRING_BYTES), readSettings(r, spoken))
+            }
             C_JOIN -> ClientMessage.JoinRoom(
                 protocolVersion = r.varInt(),
                 name = r.string(MAX_STRING_BYTES),
@@ -144,7 +159,7 @@ object Protocol {
             )
 
             C_LEAVE -> ClientMessage.LeaveRoom
-            C_SETTINGS -> ClientMessage.UpdateSettings(readSettings(r))
+            C_SETTINGS -> ClientMessage.UpdateSettings(readSettings(r, version))
             C_START -> ClientMessage.StartMatch
             C_INPUT -> {
                 val step = r.uByte()
@@ -163,7 +178,8 @@ object Protocol {
     // Server messages
     // ---------------------------------------------------------------------------------------------
 
-    fun encode(message: ServerMessage): ByteArray {
+    /** @param version the protocol version of the client this goes to. */
+    fun encode(message: ServerMessage, version: Int = VERSION): ByteArray {
         if (message is ServerMessage.Snapshot) return message.encoded
         val w = ByteWriter(128)
         when (message) {
@@ -175,7 +191,7 @@ object Protocol {
 
             is ServerMessage.RoomUpdate -> {
                 w.byte(S_ROOM)
-                writeRoom(w, message.room)
+                writeRoom(w, message.room, version)
                 w.byte(message.yourSeat)
                 w.string(message.rejoinToken, TOKEN_BYTES)
             }
@@ -243,27 +259,30 @@ object Protocol {
     fun headingOf(step: Int): Float =
         if (step == NO_HEADING) Heading.NONE else Heading.normalize((step * 2 * PI / HEADING_STEPS).toFloat())
 
-    private fun writeSettings(w: ByteWriter, s: RoomSettings) {
-        w.bool(s.fillWithBots)
+    private fun writeSettings(w: ByteWriter, s: RoomSettings, version: Int) {
+        if (version >= 3) w.byte(s.bots) else w.bool(s.bots > 0)
         w.enum(s.difficulty)
         w.varInt(s.matchDurationSeconds)
         w.bool(s.captureEnemyTerritory)
+        if (version >= 3) w.enum(s.mapSize)
     }
 
-    private fun readSettings(r: ByteReader): RoomSettings {
-        val fill = r.bool()
+    private fun readSettings(r: ByteReader, version: Int): RoomSettings {
+        val bots = if (version >= 3) r.uByte() else if (r.bool()) RoomSettings.MAX_BOTS else 0
         val difficulty = r.enum(Difficulty.entries.toTypedArray())
         val duration = r.varInt()
         val capture = r.bool()
+        val size = if (version >= 3) r.enum(MapSize.entries.toTypedArray()) else MapSize.MEDIUM
         if (duration !in RoomSettings.MATCH_DURATIONS) throw ProtocolException("Unsupported match duration")
-        return RoomSettings(fill, difficulty, duration, capture)
+        if (bots > RoomSettings.MAX_BOTS) throw ProtocolException("Too many bots")
+        return RoomSettings(bots, difficulty, duration, capture, size)
     }
 
-    private fun writeRoom(w: ByteWriter, room: RoomInfo) {
+    private fun writeRoom(w: ByteWriter, room: RoomInfo, version: Int) {
         w.string(room.code, MAX_STRING_BYTES)
         w.enum(room.state)
         w.byte(room.hostSeat)
-        writeSettings(w, room.settings)
+        writeSettings(w, room.settings, version)
         w.byte(room.members.size)
         for (m in room.members) {
             w.byte(m.seat)
@@ -277,7 +296,7 @@ object Protocol {
         val code = r.string(MAX_STRING_BYTES)
         val state = r.enum(RoomState.entries.toTypedArray())
         val host = r.uByte()
-        val settings = readSettings(r)
+        val settings = readSettings(r, VERSION)
         val count = r.uByte()
         if (count > RoomInfo.SEATS) throw ProtocolException("Too many members")
         val members = List(count) {
@@ -497,18 +516,26 @@ enum class RoomState { LOBBY, PLAYING }
 
 /** What the host can change in the lobby. */
 data class RoomSettings(
-    /** Fill empty seats with bots (always 4 players). Off: humans only, at least 2. */
-    val fillWithBots: Boolean = true,
+    /** Bots to add, as far as there are empty seats. 0: humans only, at least 2. */
+    val bots: Int = MAX_BOTS,
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val matchDurationSeconds: Int = 180,
     val captureEnemyTerritory: Boolean = true,
+    val mapSize: MapSize = MapSize.MEDIUM,
 ) {
     init {
+        require(bots in 0..MAX_BOTS) { "bots must be 0..$MAX_BOTS" }
         require(matchDurationSeconds in MATCH_DURATIONS) { "Unsupported match duration" }
     }
 
+    /** How many play when [humans] people start the match: bots only take seats that are free. */
+    fun playerCount(humans: Int): Int = minOf(RoomInfo.SEATS, humans + bots)
+
     companion object {
         val MATCH_DURATIONS = listOf(120, 180, 300)
+
+        /** There is always at least one human. */
+        const val MAX_BOTS = RoomInfo.SEATS - 1
     }
 }
 

@@ -75,7 +75,7 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
                 )
             }
             Spacer(Modifier.width(24.dp))
-            PrimaryButton("Play", onPlay, Modifier.width(180.dp), glyph = Glyph.PLAY)
+            PrimaryButton("Start", onPlay, Modifier.width(180.dp), glyph = Glyph.PLAY)
         }
     }
 }

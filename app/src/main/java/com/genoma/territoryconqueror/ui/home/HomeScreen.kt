@@ -76,13 +76,13 @@ private enum class HomeCard { NONE, DAILY, MISSIONS }
 /**
  * The home screen. Who you are at the top left, coins and settings at the top right, the daily gift
  * and missions on the left, and at the bottom a hill of your own land: your character stands on it,
- * over the big Play button, with the shop and online play to either side. Bots play a real match
+ * over the big Start button (it opens the match setup), with the shop and online play to either side. Bots play a real match
  * behind it all.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onPlay: () -> Unit,
+    onStart: () -> Unit,
     onSettings: () -> Unit,
     onInstructions: () -> Unit,
     onPlayOnline: () -> Unit = {},
@@ -114,7 +114,7 @@ fun HomeScreen(
         HomeHill(rise, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(hillHeight)) {
             HillButtons(
                 matchInfo = matchInfo(settings.difficulty, settings.matchDurationSeconds, settings.captureEnemyTerritory),
-                onPlay = onPlay,
+                onStart = onStart,
                 onStore = onStore,
                 onPlayOnline = onPlayOnline,
                 sideOffset = rise,
@@ -171,11 +171,11 @@ fun HomeScreen(
     }
 }
 
-/** Shop, Play and Online along the curve of the hill. */
+/** Shop, Start and Online along the curve of the hill. */
 @Composable
 private fun HillButtons(
     matchInfo: String,
-    onPlay: () -> Unit,
+    onStart: () -> Unit,
     onStore: () -> Unit,
     onPlayOnline: () -> Unit,
     sideOffset: Dp,
@@ -191,7 +191,7 @@ private fun HillButtons(
         RaisedButton("Shop", Glyph.STORE, onStore, TcColors.Surface, sideLip, Modifier.padding(top = sideOffset + 18.dp).weight(1f, fill = false).widthIn(max = 168.dp))
         Column(Modifier.padding(top = 34.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             RaisedButton(
-                "Play", Glyph.PLAY, onPlay, Color(play.base), Color(play.dark), Modifier.width(236.dp),
+                "Start", Glyph.PLAY, onStart, Color(play.base), Color(play.dark), Modifier.width(236.dp),
                 height = 72.dp, style = TcType.Title, iconSize = 26.dp,
             )
             Spacer(Modifier.height(6.dp))

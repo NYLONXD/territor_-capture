@@ -2,6 +2,9 @@ package com.genoma.territoryconqueror.data
 
 import com.genoma.territoryconqueror.character.GameCharacters
 import com.genoma.territoryconqueror.core.model.Difficulty
+import com.genoma.territoryconqueror.core.model.MapSize
+import com.genoma.territoryconqueror.core.model.PlayerIds
+import com.genoma.territoryconqueror.core.net.RoomSettings
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameThemes
 
@@ -12,6 +15,14 @@ enum class ControlStyle {
 
     /** The whole screen is an invisible joystick: swipe anywhere to steer. */
     SWIPE,
+}
+
+/** Who the next match is played with. */
+enum class MatchMode {
+    SOLO,
+
+    /** An online room. */
+    FRIENDS,
 }
 
 /** User preferences, persisted with DataStore by [SettingsRepository]. */
@@ -38,12 +49,33 @@ data class GameSettings(
     val mapId: String = GameMaps.DEFAULT_ID,
     /** Joystick or swipe anywhere. A phone setting: not part of the cloud save. */
     val controlStyle: ControlStyle = ControlStyle.JOYSTICK,
+    /** The last choices on the match setup page (with [matchDurationSeconds]). */
+    val matchMode: MatchMode = MatchMode.SOLO,
+    val mapSize: MapSize = MapSize.MEDIUM,
+    /** Rivals in a solo match, [SOLO_BOTS]. */
+    val soloBots: Int = 2,
+    /** Bots for the free seats of a room you create, [ROOM_BOTS]. */
+    val roomBots: Int = RoomSettings.MAX_BOTS,
 ) {
+    /** The settings of a room this player creates. */
+    val roomSettings: RoomSettings
+        get() = RoomSettings(
+            bots = roomBots,
+            difficulty = difficulty,
+            matchDurationSeconds = matchDurationSeconds,
+            captureEnemyTerritory = captureEnemyTerritory,
+            mapSize = mapSize,
+        )
+
     /** The part of the settings that belongs to the player rather than the phone (cloud-saved). */
     val look: PlayerLook get() = PlayerLook(themeId = themeId, characterId = characterId, playerName = playerName, mapId = mapId)
 
     companion object {
-        val MATCH_DURATIONS = listOf(120, 180, 300)
+        val MATCH_DURATIONS = RoomSettings.MATCH_DURATIONS
+
+        /** A match holds [PlayerIds.MAX] players, you included. */
+        val SOLO_BOTS = 1..PlayerIds.MAX - 1
+        val ROOM_BOTS = 0..RoomSettings.MAX_BOTS
     }
 }
 

@@ -2,10 +2,13 @@ package com.genoma.territoryconqueror.server
 
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.GameEvent
+import com.genoma.territoryconqueror.core.model.MapSize
 import com.genoma.territoryconqueror.core.model.MatchResult
 import com.genoma.territoryconqueror.core.net.ClientMessage
 import com.genoma.territoryconqueror.core.net.ErrorCode
+import com.genoma.territoryconqueror.core.net.Member
 import com.genoma.territoryconqueror.core.net.Protocol
+import com.genoma.territoryconqueror.core.net.RoomInfo
 import com.genoma.territoryconqueror.core.net.RoomSettings
 import com.genoma.territoryconqueror.core.net.RoomState
 import com.genoma.territoryconqueror.core.net.ServerMessage
@@ -28,6 +31,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -92,7 +96,7 @@ class ServerTest {
     fun `a fifth player is turned away and a lone host needs bots`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Host", "cat", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Host", "cat", RoomSettings(bots = 0)))
         val code = host.expect<ServerMessage.RoomUpdate>().room.code
 
         host.send(ClientMessage.StartMatch)
@@ -123,7 +127,7 @@ class ServerTest {
     fun `two friends play a whole match and return to the lobby`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = true, matchDurationSeconds = 120, captureEnemyTerritory = true)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(bots = 3, matchDurationSeconds = 120, captureEnemyTerritory = true)))
         val created = host.expect<ServerMessage.RoomUpdate>()
         assertEquals(0, created.yourSeat)
         assertEquals(5, created.room.code.length)
@@ -159,7 +163,7 @@ class ServerTest {
     fun `a dropped player rejoins the running match with their token`() = testApplication {
         val client = setUp()
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(bots = 0)))
         val code = host.expect<ServerMessage.RoomUpdate>().room.code
         val guest = client.webSocketSession("/ws")
         guest.send(ClientMessage.JoinRoom(Protocol.VERSION, "Bo", "cat", code))
@@ -190,7 +194,7 @@ class ServerTest {
         val manager = RoomManager(scope = scope, tickNanos = 500_000L, clock = { System.nanoTime() + skew.get() })
         val client = setUp(manager)
         val host = client.webSocketSession("/ws")
-        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(fillWithBots = false)))
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(bots = 0)))
         val created = host.expect<ServerMessage.RoomUpdate>()
         val code = created.room.code
         val guest = client.webSocketSession("/ws")
@@ -219,11 +223,48 @@ class ServerTest {
             while (update.room.hostSeat != 1) update = guest.expect()
         }
         // Host-only actions now work for Bo: alone in the room, they need bots to start.
-        guest.send(ClientMessage.UpdateSettings(RoomSettings(fillWithBots = true)))
-        while (!update.room.settings.fillWithBots) update = guest.expect()
+        guest.send(ClientMessage.UpdateSettings(RoomSettings(bots = 3)))
+        while (update.room.settings.bots == 0) update = guest.expect()
         guest.send(ClientMessage.StartMatch)
         guest.expect<ServerMessage.MatchStart>()
         guest.close()
+    }
+
+    @Test
+    fun `the chosen page size and number of bots are played`() = testApplication {
+        val client = setUp()
+        val host = client.webSocketSession("/ws")
+        host.send(ClientMessage.CreateRoom(Protocol.VERSION, "Ana", "cat", RoomSettings(bots = 1, mapSize = MapSize.LARGE)))
+        assertEquals(MapSize.LARGE, host.expect<ServerMessage.RoomUpdate>().room.settings.mapSize)
+        host.send(ClientMessage.StartMatch)
+        val config = host.expect<ServerMessage.MatchStart>().config
+        assertEquals(240, config.boardSize)
+        assertEquals(2, config.playerCount)
+        SnapshotApplier(config).apply(host.expect<ServerMessage.Snapshot>().frame, ArrayList()) // fits the larger page
+        host.close()
+    }
+
+    @Test
+    fun `an app from before page sizes can still create and join rooms`() = testApplication {
+        val client = setUp()
+        val old = client.webSocketSession("/ws")
+        old.send(Frame.Binary(true, Protocol.encode(ClientMessage.CreateRoom(2, "Old", "cat", RoomSettings(bots = 3)), version = 2)))
+        // What it gets back is laid out the old way, byte for byte: seat token last.
+        val frame = old.incoming.receive() as Frame.Binary
+        val room = RoomInfo("", RoomState.LOBBY, 0, RoomSettings(bots = 3), listOf(Member(0, "Old", true, "cat")))
+        val code = String(frame.data, 2, 5, Charsets.US_ASCII)
+        val token = String(frame.data, frame.data.size - 32, 32, Charsets.US_ASCII)
+        assertArrayEquals(Protocol.encode(ServerMessage.RoomUpdate(room.copy(code = code), 0, token), version = 2), frame.data)
+
+        // A new app joins it, and the match starts for both.
+        val new = client.webSocketSession("/ws")
+        new.send(ClientMessage.JoinRoom(Protocol.VERSION, "New", "cat", code))
+        assertEquals(RoomSettings(bots = 3), new.expect<ServerMessage.RoomUpdate>().room.settings)
+        old.send(Frame.Binary(true, Protocol.encode(ClientMessage.UpdateSettings(RoomSettings(bots = 0)), version = 2)))
+        old.send(ClientMessage.StartMatch)
+        assertEquals(2, new.expect<ServerMessage.MatchStart>().config.playerCount)
+        old.close()
+        new.close()
     }
 
     private class View(val names: List<String>, val playerId: Int, val result: MatchResult, val snapshots: Int)

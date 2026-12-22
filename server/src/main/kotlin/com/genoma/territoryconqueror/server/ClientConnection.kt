@@ -40,6 +40,10 @@ class ClientConnection(
     @Volatile
     private var room: Room? = null
 
+    /** The protocol version this app speaks: older ones get room messages they can read. */
+    @Volatile
+    private var version = Protocol.VERSION
+
     /** Queues a snapshot unless the client is behind. Never suspends. */
     fun trySendSnapshot(bytes: ByteArray): Boolean {
         synchronized(lock) {
@@ -67,7 +71,7 @@ class ClientConnection(
         return !closing
     }
 
-    fun send(message: ServerMessage): Boolean = sendReliable(Protocol.encode(message))
+    fun send(message: ServerMessage): Boolean = sendReliable(Protocol.encode(message, version))
 
     /** Ends the connection once the queued messages are written (e.g. replaced by a rejoin). */
     fun close() {
@@ -115,7 +119,7 @@ class ClientConnection(
                 }
 
                 val message = try {
-                    Protocol.decodeClient(frame.data)
+                    Protocol.decodeClient(frame.data, version)
                 } catch (e: ProtocolException) {
                     log.debug("Client {} sent a bad message: {}", id, e.message)
                     session.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "bad message"))
@@ -138,7 +142,7 @@ class ClientConnection(
 
             is ClientMessage.CreateRoom -> {
                 if (current != null) return error(ErrorCode.BAD_REQUEST, "Already in a room")
-                if (message.protocolVersion != Protocol.VERSION) return versionMismatch()
+                if (!accept(message.protocolVersion)) return versionMismatch()
                 val name = Protocol.cleanName(message.name) ?: return error(ErrorCode.BAD_NAME, "Choose a name first")
                 val created = rooms.create() ?: return error(ErrorCode.SERVER_FULL, "The server is full, try again later")
                 enter(created, name, message.character, rejoinToken = null, settings = message.settings)
@@ -146,7 +150,7 @@ class ClientConnection(
 
             is ClientMessage.JoinRoom -> {
                 if (current != null) return error(ErrorCode.BAD_REQUEST, "Already in a room")
-                if (message.protocolVersion != Protocol.VERSION) return versionMismatch()
+                if (!accept(message.protocolVersion)) return versionMismatch()
                 val name = Protocol.cleanName(message.name) ?: return error(ErrorCode.BAD_NAME, "Choose a name first")
                 val code = Protocol.cleanRoomCode(message.code)
                 val target = code?.let(rooms::find) ?: return error(ErrorCode.ROOM_NOT_FOUND, "No room with that code")
@@ -172,6 +176,12 @@ class ClientConnection(
         }
         val failure = reply.await()
         if (failure == null) room = target else send(failure)
+    }
+
+    private fun accept(spoken: Int): Boolean {
+        if (spoken !in Protocol.OLDEST_VERSION..Protocol.VERSION) return false
+        version = spoken
+        return true
     }
 
     private fun versionMismatch() =

@@ -42,17 +42,7 @@ class OnlineViewModel(private val container: AppContainer) : ViewModel() {
         val url = validServer(serverInput) ?: return
         remember(name, serverInput)
         val s = container.settingsRepository.current
-        online.createRoom(
-            url,
-            name,
-            s.characterId,
-            RoomSettings(
-                fillWithBots = true,
-                difficulty = s.difficulty,
-                matchDurationSeconds = s.matchDurationSeconds.takeIf { it in RoomSettings.MATCH_DURATIONS } ?: 180,
-                captureEnemyTerritory = s.captureEnemyTerritory,
-            ),
-        )
+        online.createRoom(url, name, s.characterId, s.roomSettings)
     }
 
     fun joinRoom(nameInput: String, serverInput: String, codeInput: String) {

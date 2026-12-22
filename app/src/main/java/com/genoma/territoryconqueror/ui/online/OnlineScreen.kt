@@ -44,6 +44,7 @@ import com.genoma.territoryconqueror.ui.components.UppercaseTransformation
 import com.genoma.territoryconqueror.ui.home.ScreenHeader
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
+import com.genoma.territoryconqueror.ui.setup.roomSummary
 
 /**
  * "Play online": pick a name, then create a room or join a friend's with its code. The server
@@ -107,6 +108,8 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
                     style = TcType.Small,
                     color = TcColors.TextSecondary,
                 )
+                Spacer(Modifier.height(6.dp))
+                Text(roomSummary(settings.roomSettings), style = TcType.BodyStrong, color = TcColors.TextPrimary)
                 Spacer(Modifier.height(14.dp))
                 PrimaryButton("Create room", ::create, Modifier.fillMaxWidth(), glyph = Glyph.PLAY, enabled = !connecting)
             }

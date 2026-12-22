@@ -42,8 +42,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.core.net.Member
 import com.genoma.territoryconqueror.core.net.Protocol
+import com.genoma.territoryconqueror.core.model.MapSize
 import com.genoma.territoryconqueror.core.net.RoomInfo
 import com.genoma.territoryconqueror.core.net.RoomSettings
+import com.genoma.territoryconqueror.data.GameSettings
 import com.genoma.territoryconqueror.online.OnlineRepository
 import com.genoma.territoryconqueror.ui.components.CharacterImage
 import com.genoma.territoryconqueror.ui.components.CircleIconButton
@@ -55,6 +57,8 @@ import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.SegmentedControl
 import com.genoma.territoryconqueror.ui.components.SettingSwitchRow
 import com.genoma.territoryconqueror.ui.home.difficultyLabel
+import com.genoma.territoryconqueror.ui.setup.botsLabel
+import com.genoma.territoryconqueror.ui.setup.mapSizeLabel
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.delay
@@ -173,13 +177,9 @@ private class Lineup(val humanIds: Map<Int, Int>, val botIdsForEmptySeats: Map<I
 private fun predictLineup(room: RoomInfo): Lineup {
     val connected = room.members.filter { it.connected }.sortedBy { it.seat }
     val humanIds = connected.withIndex().associate { (id, m) -> m.seat to id }
-    val playerCount = if (room.settings.fillWithBots) RoomInfo.SEATS else connected.size
+    val playerCount = room.settings.playerCount(connected.size)
     val emptySeats = (0 until RoomInfo.SEATS).filter { seat -> room.members.none { it.seat == seat } }
-    val botIds = if (room.settings.fillWithBots) {
-        emptySeats.zip(connected.size until RoomInfo.SEATS).toMap()
-    } else {
-        emptyMap()
-    }
+    val botIds = emptySeats.zip(connected.size until playerCount).toMap()
     return Lineup(humanIds, botIds, playerCount)
 }
 
@@ -235,11 +235,25 @@ private fun SeatRow(seat: Int, room: RoomInfo, lineup: Lineup, isMe: Boolean) {
 
 @Composable
 private fun HostSettings(settings: RoomSettings, onChange: (RoomSettings) -> Unit) {
-    SettingSwitchRow("Bots", "Fill empty seats with computer players", settings.fillWithBots) {
-        onChange(settings.copy(fillWithBots = it))
-    }
-    if (settings.fillWithBots) {
-        Spacer(Modifier.height(4.dp))
+    Text("Map size", style = TcType.BodyStrong, color = TcColors.TextPrimary)
+    Spacer(Modifier.height(6.dp))
+    SegmentedControl(
+        options = MapSize.entries,
+        selected = settings.mapSize,
+        label = ::mapSizeLabel,
+        onSelect = { onChange(settings.copy(mapSize = it)) },
+    )
+    Spacer(Modifier.height(10.dp))
+    Text("Bots for empty seats", style = TcType.BodyStrong, color = TcColors.TextPrimary)
+    Spacer(Modifier.height(6.dp))
+    SegmentedControl(
+        options = GameSettings.ROOM_BOTS.toList(),
+        selected = settings.bots,
+        label = ::botsLabel,
+        onSelect = { onChange(settings.copy(bots = it)) },
+    )
+    Spacer(Modifier.height(10.dp))
+    if (settings.bots > 0) {
         SegmentedControl(
             options = Difficulty.entries,
             selected = settings.difficulty,
@@ -263,7 +277,8 @@ private fun HostSettings(settings: RoomSettings, onChange: (RoomSettings) -> Uni
 @Composable
 private fun SettingsSummary(settings: RoomSettings) {
     Spacer(Modifier.height(6.dp))
-    SummaryLine("Bots", if (settings.fillWithBots) "${difficultyLabel(settings.difficulty)}, fill empty seats" else "Off: players only")
+    SummaryLine("Map size", mapSizeLabel(settings.mapSize))
+    SummaryLine("Bots", if (settings.bots > 0) "Up to ${settings.bots}, ${difficultyLabel(settings.difficulty)}" else "None: players only")
     SummaryLine("Capture enemy territory", if (settings.captureEnemyTerritory) "On" else "Off")
     SummaryLine("Match length", "${settings.matchDurationSeconds / 60} min")
 }

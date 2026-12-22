@@ -122,6 +122,8 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     fun startMatch(density: Float) {
         val settings = container.settingsRepository.current
         val config = GameConfig(
+            boardSize = settings.mapSize.cells,
+            playerCount = settings.soloBots + 1,
             difficulty = settings.difficulty,
             matchDurationSeconds = settings.matchDurationSeconds,
             captureEnemyTerritory = settings.captureEnemyTerritory,

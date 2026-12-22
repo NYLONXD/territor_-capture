@@ -64,6 +64,6 @@ class PlayerPalette(val theme: GameTheme, val map: GameMap = GameMaps.Classic) {
         const val WHITE = 0xFFFFFFFF.toInt()
 
         /** Names used in solo matches, by player id. */
-        val SOLO_NAMES = listOf("You", "Ember", "Saffron")
+        val SOLO_NAMES = listOf("You", "Ember", "Saffron", "Iris")
     }
 }
