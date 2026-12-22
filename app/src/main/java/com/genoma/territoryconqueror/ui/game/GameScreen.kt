@@ -37,6 +37,8 @@ fun GameScreen(
     onLeaveRoom: () -> Unit = {},
     /** Online: the room is back in its lobby (the match is over on the server). */
     roomInLobby: Boolean = false,
+    /** Runs what comes after the match result, now or once the unlock popups were seen. */
+    afterResult: (proceed: () -> Unit) -> Unit = { it() },
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val hud by viewModel.hud.collectAsStateWithLifecycle()
@@ -74,7 +76,7 @@ fun GameScreen(
         when (overlay) {
             GameOverlay.None -> viewModel.pause()
             GameOverlay.Paused -> viewModel.resume()
-            is GameOverlay.GameOver -> if (isOnline) onBackToRoom() else onExitToMenu()
+            is GameOverlay.GameOver -> afterResult(if (isOnline) onBackToRoom else onExitToMenu)
         }
     }
 
@@ -122,8 +124,8 @@ fun GameScreen(
 
                 is GameOverlay.GameOver -> GameOverOverlay(
                     state = current,
-                    onPrimary = if (current.online) onBackToRoom else viewModel::restart,
-                    onSecondary = if (current.online) onLeaveRoom else onExitToMenu,
+                    onPrimary = { afterResult(if (current.online) onBackToRoom else viewModel::restart) },
+                    onSecondary = { afterResult(if (current.online) onLeaveRoom else onExitToMenu) },
                     onCoinLanded = viewModel::onCoinLanded,
                 )
             }

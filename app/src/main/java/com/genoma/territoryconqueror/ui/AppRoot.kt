@@ -18,6 +18,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.genoma.territoryconqueror.ui.components.LocalDemoMatch
 import com.genoma.territoryconqueror.ui.components.NoInternetPopup
 import com.genoma.territoryconqueror.ui.components.rememberDemoMatch
 import com.genoma.territoryconqueror.ui.game.GameScreen
+import com.genoma.territoryconqueror.ui.game.GameOverlay
 import com.genoma.territoryconqueror.ui.game.GameViewModel
 import com.genoma.territoryconqueror.ui.home.HomeScreen
 import com.genoma.territoryconqueror.ui.home.HomeViewModel
@@ -57,7 +59,9 @@ import com.genoma.territoryconqueror.ui.setup.MatchSetupScreen
 import com.genoma.territoryconqueror.ui.setup.MatchSetupViewModel
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TerritoryTheme
+import com.genoma.territoryconqueror.ui.unlock.UnlockPopups
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** [START] is the loading screen (the logo) shown at launch, before [SIGN_IN] or [HOME]. */
 enum class Screen { START, SIGN_IN, HOME, GAME, SETTINGS, INSTRUCTIONS, ONLINE, LOBBY, STORE, PROFILE, SETUP }
@@ -157,6 +161,15 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             container.online.leaveRoom()
         }
 
+        // Finished unlock missions celebrate after the match result was closed (on it, before what
+        // comes next), or on any menu: never during a match.
+        val profile by container.profileRepository.profile.collectAsStateWithLifecycle()
+        val overlay by gameViewModel.overlay.collectAsStateWithLifecycle()
+        var afterUnlocks by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val showingResult = screen == Screen.GAME && overlay is GameOverlay.GameOver
+        LaunchedEffect(showingResult) { if (!showingResult) afterUnlocks = null }
+        val scope = rememberCoroutineScope()
+
         // In a room now: show its lobby.
         LaunchedEffect(online.status) {
             if (online.status == OnlineRepository.Status.IN_ROOM && screen == Screen.ONLINE) screen = Screen.LOBBY
@@ -234,6 +247,9 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onBackToRoom = ::backToRoom,
                             onLeaveRoom = ::leaveRoom,
                             roomInLobby = online.room?.state == RoomState.LOBBY,
+                            afterResult = { proceed ->
+                                if (container.profileRepository.profile.value.unlocksToShow.isEmpty()) proceed() else afterUnlocks = proceed
+                            },
                         )
 
                         Screen.SETTINGS -> SettingsScreen(
@@ -271,6 +287,23 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                     visible = signInState.busy || connecting,
                     label = if (signInState.busy) signInState.busyLabel else "Connecting",
                     blockTouches = signInState.busy,
+                )
+
+                UnlockPopups(
+                    pending = profile.unlocksToShow,
+                    visible = when (screen) {
+                        Screen.START, Screen.SIGN_IN -> false
+                        Screen.GAME -> showingResult && afterUnlocks != null
+                        else -> true
+                    },
+                    onShown = { container.soundEngine.play(SoundEffect.VICTORY, volume = 0.8f) },
+                    onApply = { item -> scope.launch { container.settingsRepository.use(item) } },
+                    onSeen = { mission -> scope.launch { container.profileRepository.markUnlockSeen(mission.id) } },
+                    onAllSeen = {
+                        val proceed = afterUnlocks
+                        afterUnlocks = null
+                        proceed?.invoke()
+                    },
                 )
 
                 // No internet: ask for it over every menu until it's back. A match already running
