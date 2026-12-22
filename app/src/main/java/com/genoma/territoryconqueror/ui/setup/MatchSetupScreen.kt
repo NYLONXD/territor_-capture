@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,7 +65,7 @@ fun MatchSetupScreen(
     val solo = settings.matchMode == MatchMode.SOLO
     BackHandler(onBack = onBack)
 
-    // The header and the Play button stay put; the choices scroll between them on short screens.
+    // The header and the Play button stay put; the choices scroll beside it on short screens.
     Column(
         Modifier
             .fillMaxSize()
@@ -73,17 +74,21 @@ fun MatchSetupScreen(
     ) {
         ScreenHeader("Match setup", onBack)
         Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(0.85f).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModeCard("Solo with bots", "You against the computer.", Glyph.PLAY, 0, solo) { viewModel.setMode(MatchMode.SOLO) }
-                ModeCard("Play with friends", "Create a room, or join one with a code.", Glyph.PEOPLE, 3, !solo) { viewModel.setMode(MatchMode.FRIENDS) }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(0.85f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ModeCard("Solo with bots", "You against the computer.", Glyph.PLAY, 0, solo) { viewModel.setMode(MatchMode.SOLO) }
+                    ModeCard("Play with friends", "Create a room, or join one with a code.", Glyph.PEOPLE, 3, !solo) { viewModel.setMode(MatchMode.FRIENDS) }
+                }
+                Spacer(Modifier.height(10.dp))
+                val play = LocalGameTheme.current.players[2] // the same sunny button as Start on the home screen
+                RaisedButton(
+                    "Play", Glyph.PLAY, if (solo) onPlaySolo else onPlayWithFriends, Color(play.base), Color(play.dark),
+                    Modifier.fillMaxWidth(),
+                    height = 68.dp, style = TcType.Title, iconSize = 26.dp,
+                )
             }
-            Panel(Modifier.weight(1.15f), padding = 16.dp) {
+            Column(Modifier.weight(1.15f).verticalScroll(rememberScrollState())) { Panel(Modifier.fillMaxWidth(), padding = 16.dp) {
                 Choice("Map size") {
                     SegmentedControl(MapSize.entries, settings.mapSize, label = ::mapSizeLabel, onSelect = viewModel::setMapSize)
                 }
@@ -104,15 +109,8 @@ fun MatchSetupScreen(
                     Spacer(Modifier.height(10.dp))
                     Text("These are for a room you create. In a friend's room, the host decides.", style = TcType.Small, color = TcColors.TextMuted)
                 }
-            }
+            } }
         }
-        Spacer(Modifier.height(10.dp))
-        val play = LocalGameTheme.current.players[2] // the same sunny button as Start on the home screen
-        RaisedButton(
-            "Play", Glyph.PLAY, if (solo) onPlaySolo else onPlayWithFriends, Color(play.base), Color(play.dark),
-            Modifier.align(Alignment.CenterHorizontally).width(280.dp),
-            height = 64.dp, style = TcType.Title, iconSize = 24.dp,
-        )
     }
 }
 

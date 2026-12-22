@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -206,6 +207,9 @@ fun ChestOpening(reward: ChestReward, onLidOpen: () -> Unit, onDone: () -> Unit)
                         translationY = -26.dp.toPx() * jump
                         scaleX = 1f - 0.06f * jump
                         scaleY = 1f + 0.12f * jump
+                        // Then it makes room for the card, which comes in beside it.
+                        val aside = ((t - REWARD_MS + 350f) / 350f).coerceIn(0f, 1f)
+                        translationX = -165.dp.toPx() * aside * aside * (3f - 2f * aside)
                     }
                 },
             open = {
@@ -213,19 +217,19 @@ fun ChestOpening(reward: ChestReward, onLidOpen: () -> Unit, onDone: () -> Unit)
                 1f - (1f - p) * (1f - p)
             },
         )
-        if (showReward) RewardCard(reward, onDone)
+        if (showReward) RewardCard(reward, onDone, Modifier.offset(x = 135.dp))
     }
 }
 
 @Composable
-private fun RewardCard(reward: ChestReward, onDone: () -> Unit) {
+private fun RewardCard(reward: ChestReward, onDone: () -> Unit, modifier: Modifier) {
     val pop = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 380f)) }
     val item = (reward as? ChestReward.Item)?.let { StoreCatalog.byId(it.itemId) }
     val coins = (reward as? ChestReward.Coins)?.amount ?: 0
     Panel(
-        Modifier
-            .widthIn(max = 340.dp)
+        modifier
+            .widthIn(max = 330.dp)
             .padding(16.dp)
             .graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = ((pop.value - 0.4f) * 3f).coerceIn(0f, 1f) }
             .semantics { paneTitle = "Chest reward" },

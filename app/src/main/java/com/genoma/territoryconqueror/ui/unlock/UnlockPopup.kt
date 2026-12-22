@@ -224,7 +224,7 @@ private fun ApplyButton(item: StoreItem, onClick: () -> Unit) {
             .drawBehind {
                 // Three soft layers outside the button, breathing in and out.
                 for (layer in 3 downTo 1) {
-                    val reach = (3.dp.toPx() + 3.dp.toPx() * pulse) * layer
+                    val reach = (2.dp.toPx() + 2.2.dp.toPx() * pulse) * layer
                     drawRoundRect(
                         color.copy(alpha = 0.16f + 0.1f * pulse),
                         topLeft = Offset(-reach, -reach),

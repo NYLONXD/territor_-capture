@@ -140,7 +140,7 @@ fun MissionsCard(missions: List<Mission>, tally: MissionTally, profile: PlayerPr
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                if (unlocks) "Finish a mission once and its reward is yours for good. Every match counts." else "New ones every day.",
+                if (unlocks) "Finish one and its reward is yours for good." else "New ones every day.",
                 style = TcType.Small,
                 color = TcColors.TextSecondary,
             )

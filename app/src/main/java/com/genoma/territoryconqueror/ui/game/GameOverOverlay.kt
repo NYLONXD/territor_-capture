@@ -131,7 +131,6 @@ fun GameOverOverlay(
         MatchOutcome.DRAW -> "Draw" to 2
     }
     val accent = TcColors.player(colorId)
-    val accentInk = TcColors.playerInk(colorId)
     val ranked = remember(result) { result.ranked() }
     val place = ranked.indexOfFirst { it.playerId == me } + 1
     val total = state.reward.total
@@ -202,7 +201,6 @@ fun GameOverOverlay(
                     outcome = outcome,
                     place = place,
                     accent = accent,
-                    accentInk = accentInk,
                     online = state.online,
                     onPrimary = onPrimary,
                     onSecondary = onSecondary,
@@ -294,7 +292,6 @@ private fun Hero(
     outcome: MatchOutcome,
     place: Int,
     accent: Color,
-    accentInk: Color,
     online: Boolean,
     onPrimary: () -> Unit,
     onSecondary: () -> Unit,
@@ -313,12 +310,12 @@ private fun Hero(
     ) {
         Medal(characterId, playerId, outcome, place, accent, still, time, show)
         Spacer(Modifier.height(6.dp))
-        BouncyTitle(title, accentInk, time, show)
+        BouncyTitle(title, lerp(accent, Color.White, 0.3f), time, show) // on the dark scrim, in every theme
         Spacer(Modifier.height(4.dp))
         Text(
             subtitle,
             style = TcType.Body,
-            color = TcColors.TextSecondary,
+            color = Color.White.copy(alpha = 0.92f),
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
@@ -339,12 +336,13 @@ private fun Hero(
                 },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val solid = Modifier.background(TcColors.Surface, RoundedCornerShape(16.dp))
             if (online) {
-                PrimaryButton("Back to room", onPrimary, Modifier.weight(1.25f), color = accent, glyph = Glyph.PLAY, enabled = ready)
-                SecondaryButton("Leave", onSecondary, Modifier.weight(1f), glyph = Glyph.HOME, enabled = ready)
+                PrimaryButton("To room", onPrimary, Modifier.weight(1.25f), color = accent, glyph = Glyph.PLAY, enabled = ready)
+                SecondaryButton("Leave", onSecondary, solid.weight(1f), glyph = Glyph.HOME, enabled = ready)
             } else {
                 PrimaryButton("Play again", onPrimary, Modifier.weight(1.25f), color = accent, glyph = Glyph.RESTART, enabled = ready)
-                SecondaryButton("Menu", onSecondary, Modifier.weight(1f), glyph = Glyph.HOME, enabled = ready)
+                SecondaryButton("Menu", onSecondary, solid.weight(1f), glyph = Glyph.HOME, enabled = ready)
             }
         }
     }

@@ -213,7 +213,7 @@ private fun HillButtons(
 }
 
 private fun matchInfo(difficulty: Difficulty, seconds: Int, captureEnemyTerritory: Boolean): String =
-    "${difficultyLabel(difficulty)}  ·  ${seconds / 60} min" + if (captureEnemyTerritory) "" else "  ·  Peaceful"
+    "${difficultyLabel(difficulty)} bots  ·  ${seconds / 60} min" + if (captureEnemyTerritory) "" else "  ·  Peaceful"
 
 /**
  * Your character, large and alive, on top of the hill. The arrows switch between the characters you
