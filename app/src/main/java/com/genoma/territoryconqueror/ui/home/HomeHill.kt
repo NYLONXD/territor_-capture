@@ -40,6 +40,26 @@ fun HomeHill(rise: Dp, modifier: Modifier = Modifier, content: @Composable BoxSc
     )
 }
 
+/**
+ * How far the hill's edge at [x] (0 = left side, 1 = right side) lies below its top, as a share of
+ * the rise: where something standing there puts its feet. Follows the curve drawn by [hill].
+ */
+internal fun hillDrop(x: Float): Float {
+    val fromSide = if (x <= 0.5f) x else 1f - x // both halves are the same
+    var low = 0f
+    var high = 1f
+    repeat(16) {
+        val t = (low + high) / 2
+        if (cubic(t, -0.04f, 0.28f, 0.34f, 0.5f) < fromSide) low = t else high = t
+    }
+    return cubic(low, 1.1f, 0.75f, 0f, 0f)
+}
+
+private fun cubic(t: Float, a: Float, b: Float, c: Float, d: Float): Float {
+    val u = 1f - t
+    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+}
+
 /** The curve from side to side; [closed] adds the area below it. */
 private fun DrawScope.hill(rise: Float, closed: Boolean): Path = Path().apply {
     val overhang = size.width * 0.04f // the ends of the outline stay off screen

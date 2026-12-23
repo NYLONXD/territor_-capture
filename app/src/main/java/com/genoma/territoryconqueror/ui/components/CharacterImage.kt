@@ -35,12 +35,15 @@ fun CharacterImage(
     }
 }
 
-/** The same, alive: it sways, looks around and blinks. For the large picture on the home screen. */
+/**
+ * The same, alive: it sways, looks around and blinks. For large pictures on the menus. Give characters
+ * side by side a different [phase] (0..1), so they don't move in step.
+ */
 @Composable
-fun LivingCharacterImage(characterId: String, modifier: Modifier = Modifier) {
+fun LivingCharacterImage(characterId: String, modifier: Modifier = Modifier, playerId: Int = 0, phase: Float = 0f) {
     val library = LocalCharacters.current
     val sprite = remember(library, characterId) { library.sprite(characterId) }
-    val shades = LocalGameTheme.current.players[0]
+    val shades = LocalGameTheme.current.players[playerId]
     val time: State<Float> = rememberInfiniteTransition(label = "character").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -48,7 +51,7 @@ fun LivingCharacterImage(characterId: String, modifier: Modifier = Modifier) {
         label = "characterTime",
     )
     Canvas(modifier) {
-        val turn = (time.value * 2 * PI).toFloat() // once around per loop: every motion below repeats seamlessly
+        val turn = ((time.value + phase) * 2 * PI).toFloat() // once around per loop: every motion below repeats seamlessly
         val hop = abs(sin(turn * 5)) // ten little hops per loop
         // Glances left, at you, right, at you...
         val glance = sin(turn * 2)
