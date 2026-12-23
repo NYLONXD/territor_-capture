@@ -10,8 +10,8 @@ import com.genoma.territoryconqueror.theme.GameThemes
 
 /**
  * What the store sells. A new kind of item (trail effects, avatar frames...) is a new
- * [StoreCategory] plus its items in [StoreCatalog.all]. The store screen shows one section per
- * category that has items.
+ * [StoreCategory] plus its items in [StoreCatalog.all]. The store screen shows one tab per
+ * category.
  */
 enum class StoreCategory(val title: String) {
     CHARACTERS("Characters"),

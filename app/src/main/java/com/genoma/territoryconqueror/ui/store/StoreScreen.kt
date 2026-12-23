@@ -1,6 +1,7 @@
 package com.genoma.territoryconqueror.ui.store
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +9,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -66,6 +72,7 @@ import com.genoma.territoryconqueror.store.StoreItem
 import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.CharacterImage
 import com.genoma.territoryconqueror.ui.components.CheckBadge
+import com.genoma.territoryconqueror.ui.components.CircleIconButton
 import com.genoma.territoryconqueror.ui.components.CoinBadge
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.Glyph
@@ -75,26 +82,27 @@ import com.genoma.territoryconqueror.ui.components.MapPreview
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
+import com.genoma.territoryconqueror.ui.components.SegmentedControl
 import com.genoma.territoryconqueror.ui.components.ThemePreview
 import com.genoma.territoryconqueror.ui.components.formatCoins
 import com.genoma.territoryconqueror.ui.components.gameClickable
 import com.genoma.territoryconqueror.ui.home.MissionBar
-import com.genoma.territoryconqueror.ui.home.ScreenHeader
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.delay
 
 /**
- * The store: the coin balance, then one row of cards per category, cheapest first. A card's frame
+ * The store: a tab per category at the top, and the open one's row of cards, cheapest first. A card's frame
  * shows its rarity (Legendary is gold). Tap a card and it turns over: the back tells its story and
  * its perk, and holds the Buy button, so turning a card over is the "are you sure?" step.
  */
 @Composable
-fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
+fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit, startOn: StoreCategory = StoreCategory.CHARACTERS) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    var category by rememberSaveable { mutableStateOf(startOn) }
     // The card turned over to show its back (one at a time), by id so it survives rotation.
     var flippedId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -113,50 +121,68 @@ fun StoreScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 40.dp, vertical = 16.dp),
+                .padding(horizontal = 40.dp)
+                .padding(top = 16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenHeader("Store", onBack, Modifier.weight(1f))
+            // Stays put: only the cards below scroll.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                CircleIconButton(Glyph.BACK, "Back", onBack, size = 44.dp)
+                Text("Store", style = TcType.Title, color = TcColors.TextPrimary, maxLines = 1)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    SegmentedControl(
+                        options = StoreCategory.entries,
+                        selected = category,
+                        label = { it.title },
+                        onSelect = {
+                            category = it
+                            flippedId = null
+                        },
+                        modifier = Modifier.widthIn(max = 440.dp),
+                    )
+                }
                 CoinBadge(profile.coins, iconSize = 22.dp, fontSize = TcType.Heading.fontSize)
             }
 
-            StoreCategory.entries.forEachIndexed { index, category ->
-                val items = StoreCatalog.all.filter { it.category == category }
-                if (items.isEmpty()) return@forEachIndexed
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel(category.title, Modifier.weight(1f))
-                    if (index == 0) {
-                        Text(
-                            "Tap a card to turn it over. Earn coins every match: 1 per % of the page, 10 per takedown, 25 for a win.",
-                            style = TcType.Small,
-                            color = TcColors.TextMuted,
-                        )
+            AnimatedContent(
+                targetState = category,
+                transitionSpec = {
+                    // Slides the way the tabs lie.
+                    val side = if (targetState > initialState) 1 else -1
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { side * it / 8 }) togetherWith fadeOut(tween(120))
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                label = "category",
+            ) { shown ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                    Row(
+                        Modifier
+                            .horizontalScroll(rememberScrollState())
+                            // Room for the Legendary glow, which the scrolling row would otherwise cut off.
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        for (item in StoreCatalog.all.filter { it.category == shown }) {
+                            FlipCard(
+                                item = item,
+                                owned = profile.owns(item),
+                                inUse = (item.themeId != null && item.themeId == settings.themeId) ||
+                                    (item.characterId != null && item.characterId == settings.characterId) ||
+                                    (item.mapId != null && item.mapId == settings.mapId),
+                                coins = profile.coins,
+                                missionProgress = item.unlock?.let(profile::progress) ?: 0,
+                                flipped = flippedId == item.id,
+                                onFlip = { flippedId = if (flippedId == item.id) null else item.id },
+                                onBuy = { viewModel.buyAndUse(item) },
+                                onUse = { viewModel.use(item) },
+                            )
+                        }
                     }
-                }
-                Row(
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        // Room for the Legendary glow, which the scrolling row would otherwise cut off.
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    for (item in items) {
-                        FlipCard(
-                            item = item,
-                            owned = profile.owns(item),
-                            inUse = (item.themeId != null && item.themeId == settings.themeId) ||
-                                (item.characterId != null && item.characterId == settings.characterId) ||
-                                (item.mapId != null && item.mapId == settings.mapId),
-                            coins = profile.coins,
-                            missionProgress = item.unlock?.let(profile::progress) ?: 0,
-                            flipped = flippedId == item.id,
-                            onFlip = { flippedId = if (flippedId == item.id) null else item.id },
-                            onBuy = { viewModel.buyAndUse(item) },
-                            onUse = { viewModel.use(item) },
-                        )
-                    }
+                    Text(
+                        "Tap a card to turn it over. Earn coins every match: 1 per % of the page, 10 per takedown, 25 for a win.",
+                        style = TcType.Small,
+                        color = TcColors.TextMuted,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                 }
             }
         }

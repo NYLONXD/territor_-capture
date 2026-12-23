@@ -31,6 +31,7 @@ import com.genoma.territoryconqueror.character.LocalCharacters
 import com.genoma.territoryconqueror.core.net.RoomState
 import com.genoma.territoryconqueror.online.OnlineRepository
 import com.genoma.territoryconqueror.map.GameMaps
+import com.genoma.territoryconqueror.store.StoreCategory
 import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.BusyOverlay
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
@@ -87,6 +88,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
         // Where Back goes from screens that can be opened from more than one place.
         var storeBack by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var storeTab by rememberSaveable { mutableStateOf(StoreCategory.CHARACTERS) }
         var onlineBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         val setupViewModel: MatchSetupViewModel = viewModel(factory = MatchSetupViewModel.factory(container))
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
@@ -130,7 +132,8 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             firstScreen = if (offer) Screen.SIGN_IN else Screen.HOME
         }
 
-        fun openStore(from: Screen) {
+        fun openStore(from: Screen, tab: StoreCategory = StoreCategory.CHARACTERS) {
+            storeTab = tab
             storeBack = from
             screen = Screen.STORE
         }
@@ -257,9 +260,9 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                         Screen.SETTINGS -> SettingsScreen(
                             settingsViewModel,
                             onBack = { screen = Screen.HOME },
-                            onOpenStore = { openStore(Screen.SETTINGS) },
+                            onOpenStore = { tab -> openStore(Screen.SETTINGS, tab) },
                         )
-                        Screen.STORE -> StoreScreen(storeViewModel, onBack = { screen = storeBack })
+                        Screen.STORE -> StoreScreen(storeViewModel, onBack = { screen = storeBack }, startOn = storeTab)
                         Screen.PROFILE -> ProfileScreen(
                             viewModel = profileViewModel,
                             onBack = { screen = Screen.HOME },

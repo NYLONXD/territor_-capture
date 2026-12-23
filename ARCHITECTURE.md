@@ -128,7 +128,7 @@ app/src/main/java/com/genoma/territoryconqueror/
     │                            Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
-    ├── store/                   StoreScreen (cards that turn over; rarity frames, gold Legendary)
+    ├── store/                   StoreScreen (a tab per category; cards that turn over; rarity frames)
     │                            + StoreViewModel
     ├── profile/                 ProfileScreen (one player card; name and account in small popups)
     │                            + ProfileViewModel

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.data.GameSettings
+import com.genoma.territoryconqueror.store.StoreCategory
 import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.game.ControlStylePicker
 import com.genoma.territoryconqueror.ui.components.SectionLabel
@@ -35,7 +36,7 @@ import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore: (StoreCategory) -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
@@ -63,7 +64,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
                 selectedId = settings.themeId,
                 profile = profile,
                 onSelect = viewModel::setTheme,
-                onOpenStore = onOpenStore,
+                onOpenStore = { onOpenStore(StoreCategory.THEMES) },
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -81,7 +82,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
                 selectedId = settings.mapId,
                 profile = profile,
                 onSelect = viewModel::setMap,
-                onOpenStore = onOpenStore,
+                onOpenStore = { onOpenStore(StoreCategory.MAPS) },
             )
         }
         Spacer(Modifier.height(20.dp))
