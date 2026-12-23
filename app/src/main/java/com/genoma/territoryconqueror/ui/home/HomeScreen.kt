@@ -65,6 +65,7 @@ import com.genoma.territoryconqueror.ui.components.RaisedButton
 import com.genoma.territoryconqueror.ui.components.RaisedSurface
 import com.genoma.territoryconqueror.ui.components.Wordmark
 import com.genoma.territoryconqueror.ui.components.gameClickable
+import com.genoma.territoryconqueror.ui.components.skeleton
 import com.genoma.territoryconqueror.ui.profile.displayName
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
@@ -90,6 +91,8 @@ fun HomeScreen(
     onStore: () -> Unit = {},
     /** The signed-in Google account, or null (only its first name is used, as a fallback name). */
     account: Account? = null,
+    /** The account's save is on its way: skeletons stand in for everything that comes from it. */
+    loading: Boolean = false,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -124,14 +127,15 @@ fun HomeScreen(
         CharacterStage(
             settings.characterId,
             characterSize,
+            loading,
             onStep = viewModel::stepCharacter,
             modifier = Modifier.align(Alignment.BottomCenter).offset(y = -(hillHeight - 16.dp)), // feet on the hill
         )
 
         // Daily gift and missions: one above the other, or side by side where height is short
         val sideButtons = @Composable {
-            SideButton("Daily", Glyph.GIFT, badge = if (daily.claimable) 1 else 0, badgeMeaning = "gift ready", playerColor = 1) { card = HomeCard.DAILY }
-            SideButton("Missions", Glyph.FLAG, badge = missions.count(tally::canCollect), badgeMeaning = "to collect", playerColor = 3) { card = HomeCard.MISSIONS }
+            SideButton("Daily", Glyph.GIFT, badge = if (daily.claimable) 1 else 0, badgeMeaning = "gift ready", playerColor = 1, loading) { card = HomeCard.DAILY }
+            SideButton("Missions", Glyph.FLAG, badge = missions.count(tally::canCollect), badgeMeaning = "to collect", playerColor = 3, loading) { card = HomeCard.MISSIONS }
         }
         val side = Modifier.align(Alignment.CenterStart).displayCutoutPadding().padding(start = 24.dp)
         if (maxHeight >= 390.dp) {
@@ -149,12 +153,12 @@ fun HomeScreen(
             openedAt = profile.chestOpenedAt,
             now = viewModel::now,
             onOpen = viewModel::openChest,
-            modifier = Modifier.align(Alignment.CenterEnd).displayCutoutPadding().padding(end = 28.dp).offset(y = if (maxHeight >= 390.dp) (-18).dp else (-34).dp),
+            modifier = Modifier.align(Alignment.CenterEnd).displayCutoutPadding().padding(end = 28.dp).offset(y = if (maxHeight >= 390.dp) (-18).dp else (-34).dp).skeleton(loading, RoundedCornerShape(24.dp)),
         )
 
         // Top bar
         Box(Modifier.fillMaxWidth().displayCutoutPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            ProfileChip(displayName(settings, account), settings.characterId, profile, onProfile, Modifier.align(Alignment.TopStart))
+            ProfileChip(displayName(settings, account), settings.characterId, profile, onProfile, Modifier.align(Alignment.TopStart).skeleton(loading, RoundedCornerShape(22.dp)))
             if (this@BoxWithConstraints.maxWidth >= 760.dp) {
                 Wordmark(Modifier.align(Alignment.TopCenter), scale = 0.62f, centered = true)
             }
@@ -164,7 +168,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val coins by animateIntAsState(profile.coins, tween(700), label = "coins") // counts up after a gift
-                CoinBadge(coins, Modifier.gameClickable(CircleShape, onClick = onStore).background(TcColors.Surface.copy(alpha = 0.9f)), iconSize = 22.dp)
+                CoinBadge(coins, Modifier.skeleton(loading, CircleShape).gameClickable(CircleShape, onClick = onStore).background(TcColors.Surface.copy(alpha = 0.9f)), iconSize = 22.dp)
                 val solid = Modifier.background(TcColors.Surface.copy(alpha = 0.9f), CircleShape)
                 CircleIconButton(Glyph.HELP, "How to play", onInstructions, solid, size = 44.dp)
                 CircleIconButton(Glyph.SLIDERS, "Settings", onSettings, solid, size = 44.dp)
@@ -220,7 +224,7 @@ private fun matchInfo(difficulty: Difficulty, seconds: Int, captureEnemyTerritor
  * own.
  */
 @Composable
-private fun CharacterStage(characterId: String, size: Dp, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun CharacterStage(characterId: String, size: Dp, loading: Boolean, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
     val name = GameCharacters.byId(characterId).name
     val solid = Modifier.background(TcColors.Surface.copy(alpha = 0.9f), CircleShape)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -233,7 +237,7 @@ private fun CharacterStage(characterId: String, size: Dp, onStep: (Int) -> Unit,
             },
             modifier = Modifier.semantics { contentDescription = "Your character: $name" },
             label = "character",
-        ) { id -> LivingCharacterImage(id, Modifier.size(size)) }
+        ) { id -> LivingCharacterImage(id, Modifier.size(size).skeleton(loading, CircleShape)) }
         CircleIconButton(Glyph.NEXT, "Next character", { onStep(1) }, solid, size = 44.dp)
     }
 }
@@ -246,12 +250,13 @@ private fun SideButton(
     badge: Int,
     badgeMeaning: String,
     playerColor: Int,
+    loading: Boolean,
     onClick: () -> Unit,
 ) {
     val shades = LocalGameTheme.current.players[playerColor]
     val color = Color(shades.base)
     val spoken = if (badge > 0) "$label, $badge $badgeMeaning" else label // the button says it all; the rest is decoration
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.skeleton(loading, RoundedCornerShape(20.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
             RaisedSurface(onClick, color, Color(shades.dark), Modifier.size(width = 58.dp, height = 62.dp).semantics { contentDescription = spoken }, shape = RoundedCornerShape(20.dp)) {
                 GlyphIcon(glyph, TcColors.contentOn(color), size = 28.dp)

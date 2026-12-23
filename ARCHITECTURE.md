@@ -119,7 +119,9 @@ app/src/main/java/com/genoma/territoryconqueror/
     ├── theme/                   Colours, typography, theme
     ├── components/              Buttons, text input, logo mark, icons, panels, CharacterImage,
     │                            LiveBackdrop (the match behind the menus), BusyOverlay (the small
-    │                            loading badge whose logo mark closes its loop while the app waits)
+    │                            loading badge whose logo mark closes its loop while the app waits),
+    │                            Skeleton (shimmering placeholders while the account's save or a room
+    │                            is on its way over a slow connection)
     ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
     │                            DailyCards (gift and missions)
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, SwipeArea, ControlStylePicker,

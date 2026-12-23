@@ -66,6 +66,7 @@ import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.TextInput
 import com.genoma.territoryconqueror.ui.components.formatCoins
+import com.genoma.territoryconqueror.ui.components.skeleton
 import com.genoma.territoryconqueror.ui.components.smoothPath
 import com.genoma.territoryconqueror.ui.game.formatPercent
 import com.genoma.territoryconqueror.ui.home.AccountLine
@@ -86,6 +87,8 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onChangeCharacter: () -> Unit,
     account: Account?,
+    /** The account's save is on its way: skeletons stand in for what comes from it. */
+    loading: Boolean,
     signInAvailable: Boolean,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
@@ -115,7 +118,7 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ScreenHeader("My profile", onBack, Modifier.weight(1f))
-                CoinBadge(profile.coins, iconSize = 22.dp, fontSize = TcType.Heading.fontSize)
+                CoinBadge(profile.coins, Modifier.skeleton(loading, RoundedCornerShape(50)), iconSize = 22.dp, fontSize = TcType.Heading.fontSize)
             }
             Spacer(Modifier.height(12.dp))
 
@@ -127,6 +130,7 @@ fun ProfileScreen(
                 signInAvailable = signInAvailable,
                 stats = stats,
                 level = profile.level,
+                loading = loading,
                 modifier = column,
             )
             Spacer(Modifier.height(14.dp))
@@ -176,6 +180,7 @@ private fun PlayerCard(
     signInAvailable: Boolean,
     stats: PlayerStats,
     level: LevelProgress,
+    loading: Boolean,
     modifier: Modifier,
 ) {
     val shape = RoundedCornerShape(28.dp)
@@ -187,25 +192,25 @@ private fun PlayerCard(
     ) {
         CardLoop(Modifier.matchParentSize())
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(characterId, Modifier.size(172.dp))
+            Portrait(characterId, Modifier.size(172.dp).skeleton(loading, RoundedCornerShape(24.dp)))
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 PlayerIdField(account, signInAvailable)
                 Spacer(Modifier.height(8.dp))
-                Field("Name") {
+                Field("Name", loading = loading) {
                     Text(name, style = TcType.Title.copy(fontSize = 24.sp), color = TcColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    Field("Wins", Modifier.weight(1f)) { StatValue(stats.victories.toString()) }
-                    Field("Best", Modifier.weight(1f)) {
+                    Field("Wins", Modifier.weight(1f), loading) { StatValue(stats.victories.toString()) }
+                    Field("Best", Modifier.weight(1f), loading) {
                         StatValue(if (stats.gamesPlayed == 0) "—" else formatPercent(stats.bestPercent))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    Field("Level", Modifier.weight(1f)) { StatValue(level.level.toString(), TcColors.playerInk(0)) }
-                    Field("XP", Modifier.weight(1f)) { XpBar(level) }
+                    Field("Level", Modifier.weight(1f), loading) { StatValue(level.level.toString(), TcColors.playerInk(0)) }
+                    Field("XP", Modifier.weight(1f), loading) { XpBar(level) }
                 }
             }
         }
@@ -285,13 +290,13 @@ private fun PlayerIdField(account: Account?, signInAvailable: Boolean) {
     }
 }
 
-/** A small caption over its value, like a field on an ID card. */
+/** A small caption over its value (a skeleton while [loading]), like a field on an ID card. */
 @Composable
-private fun Field(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+private fun Field(label: String, modifier: Modifier = Modifier, loading: Boolean = false, value: @Composable () -> Unit) {
     Column(modifier.semantics(mergeDescendants = true) { }) {
         SectionLabel(label, heading = false)
         Spacer(Modifier.height(2.dp))
-        value()
+        Box(if (loading) Modifier.widthIn(min = 88.dp).skeleton(true, RoundedCornerShape(8.dp)) else Modifier) { value() }
     }
 }
 

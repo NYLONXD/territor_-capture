@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Signing in and out with Google, and the cloud save that comes with it. Used by the sign-in page
@@ -30,11 +31,18 @@ class SignInViewModel(
 
     /**
      * [busy] while signing in or out, including the cloud save's sync; [busyLabel] says which,
-     * for screen readers.
+     * for screen readers. [loadingSave] is the part of signing in where the account is known but
+     * its coins and items are still on their way: screens show skeletons for them.
      */
-    data class UiState(val busy: Boolean = false, val error: String? = null, val busyLabel: String = "") {
+    data class UiState(
+        val busy: Boolean = false,
+        val error: String? = null,
+        val busyLabel: String = "",
+        val loadingSave: Boolean = false,
+    ) {
         companion object {
             val SIGNING_IN = UiState(busy = true, busyLabel = "Signing in")
+            val LOADING_SAVE = UiState(busy = true, loadingSave = true)
             val SIGNING_OUT = UiState(busy = true, busyLabel = "Saving your progress and signing out")
         }
     }
@@ -55,9 +63,12 @@ class SignInViewModel(
             _state.value = when (val result = accounts.signInWithGoogle(activity)) {
                 SignInResult.Success -> {
                     settings.setSignInPromptShown(true)
-                    // Stays busy until the account's coins and items are on this phone. If the sync
+                    // Stays busy until the account's coins and items are on this phone, but not
+                    // forever: on a very slow connection the sync goes on in the background. If it
                     // fails, the next one (after a match, or at the next start) catches up.
-                    cloud?.sync()
+                    _state.value = UiState.LOADING_SAVE
+                    val sync = launch { cloud?.sync() }
+                    withTimeoutOrNull(MAX_SAVE_WAIT_MS) { sync.join() }
                     UiState()
                 }
                 SignInResult.Cancelled -> UiState()
@@ -92,6 +103,8 @@ class SignInViewModel(
     }
 
     companion object {
+        private const val MAX_SAVE_WAIT_MS = 15_000L
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { SignInViewModel(container.accounts, container.settingsRepository, container.cloudSave) }
         }

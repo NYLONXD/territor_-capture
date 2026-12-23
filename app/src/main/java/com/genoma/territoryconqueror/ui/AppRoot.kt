@@ -36,6 +36,7 @@ import com.genoma.territoryconqueror.ui.components.BusyOverlay
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
 import com.genoma.territoryconqueror.ui.components.LocalDemoMatch
 import com.genoma.territoryconqueror.ui.components.NoInternetPopup
+import com.genoma.territoryconqueror.ui.components.SkeletonOverlay
 import com.genoma.territoryconqueror.ui.components.rememberDemoMatch
 import com.genoma.territoryconqueror.ui.game.GameScreen
 import com.genoma.territoryconqueror.ui.game.GameOverlay
@@ -231,6 +232,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onProfile = { screen = Screen.PROFILE },
                             onStore = { openStore(Screen.HOME) },
                             account = account,
+                            loading = signInState.loadingSave,
                         )
 
                         Screen.SETUP -> MatchSetupScreen(
@@ -263,6 +265,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onBack = { screen = Screen.HOME },
                             onChangeCharacter = { openStore(Screen.PROFILE) },
                             account = account,
+                            loading = signInState.loadingSave,
                             signInAvailable = signInViewModel.isAvailable,
                             // Google's account picker, right over the profile.
                             onSignIn = { activity?.let(signInViewModel::signIn) },
@@ -280,14 +283,16 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                 }
 
                 // The small loading badge, over whichever screen is waiting. Signing in or out holds
-                // the screen still; connecting to a room leaves its Cancel (or Leave) button usable.
-                val connecting = (screen == Screen.ONLINE && online.status == OnlineRepository.Status.CONNECTING) ||
-                    (screen == Screen.LOBBY && online.status == OnlineRepository.Status.RECONNECTING)
+                // the screen still; reconnecting to a room leaves its Leave button usable. Where content
+                // is on its way (the account's save, a room), skeletons show instead of the badge.
+                val signingInOrOut = signInState.busy && !signInState.loadingSave
+                val reconnecting = screen == Screen.LOBBY && online.status == OnlineRepository.Status.RECONNECTING
                 BusyOverlay(
-                    visible = signInState.busy || connecting,
-                    label = if (signInState.busy) signInState.busyLabel else "Connecting",
-                    blockTouches = signInState.busy,
+                    visible = signingInOrOut || reconnecting,
+                    label = if (signingInOrOut) signInState.busyLabel else "Connecting",
+                    blockTouches = signingInOrOut,
                 )
+                SkeletonOverlay(visible = signInState.loadingSave, text = "Loading your progress…")
 
                 UnlockPopups(
                     pending = profile.unlocksToShow,

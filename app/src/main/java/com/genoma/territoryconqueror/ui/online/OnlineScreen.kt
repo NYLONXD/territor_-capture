@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import com.genoma.territoryconqueror.ui.components.UppercaseTransformation
 import com.genoma.territoryconqueror.ui.home.ScreenHeader
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
+import kotlinx.coroutines.delay
 import com.genoma.territoryconqueror.ui.setup.roomSummary
 
 /**
@@ -70,6 +72,17 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
 
     BackHandler {
         if (connecting) viewModel.cancelConnecting() else onBack()
+    }
+
+    // A quick server answers before the skeleton appears; until then the form says "Connecting…".
+    var showSkeleton by remember { mutableStateOf(false) }
+    LaunchedEffect(connecting) {
+        if (connecting) delay(SKELETON_DELAY_MS)
+        showSkeleton = connecting
+    }
+    if (connecting && showSkeleton) {
+        LobbySkeleton(onCancel = viewModel::cancelConnecting)
+        return
     }
 
     fun create() {
@@ -208,3 +221,5 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
         }
     }
 }
+
+private const val SKELETON_DELAY_MS = 300L
