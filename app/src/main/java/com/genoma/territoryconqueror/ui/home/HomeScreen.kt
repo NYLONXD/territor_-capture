@@ -160,7 +160,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxWidth().displayCutoutPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
             ProfileChip(displayName(settings, account), settings.characterId, profile, onProfile, Modifier.align(Alignment.TopStart).skeleton(loading, RoundedCornerShape(22.dp)))
             if (this@BoxWithConstraints.maxWidth >= 760.dp) {
-                Wordmark(Modifier.align(Alignment.TopCenter), scale = 0.62f, centered = true)
+                Wordmark(Modifier.align(Alignment.TopCenter), scale = 0.7f)
             }
             Row(
                 Modifier.align(Alignment.TopEnd),

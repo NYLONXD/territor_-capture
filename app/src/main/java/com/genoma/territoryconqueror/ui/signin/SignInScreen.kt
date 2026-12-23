@@ -108,7 +108,7 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
             Row(Modifier.displayCutoutPadding().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LogoMark(size = 56.dp)
                 Spacer(Modifier.width(16.dp))
-                Wordmark(scale = 0.8f)
+                Wordmark()
             }
             if (roomy) {
                 Spacer(Modifier.height(6.dp))
