@@ -6,7 +6,6 @@ import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchPhase
-import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.PlayerIds.AI_ONE
 import com.genoma.territoryconqueror.core.model.PlayerIds.AI_TWO
 import com.genoma.territoryconqueror.core.model.PlayerIds.HUMAN

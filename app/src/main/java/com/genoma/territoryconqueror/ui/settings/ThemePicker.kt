@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,8 +36,6 @@ import com.genoma.territoryconqueror.store.StoreItem
 import com.genoma.territoryconqueror.theme.GameThemes
 import com.genoma.territoryconqueror.ui.components.CheckBadge
 import com.genoma.territoryconqueror.ui.components.CoinIcon
-import com.genoma.territoryconqueror.ui.components.Glyph
-import com.genoma.territoryconqueror.ui.components.GlyphIcon
 import com.genoma.territoryconqueror.ui.components.LockBadge
 import com.genoma.territoryconqueror.ui.components.MapPreview
 import com.genoma.territoryconqueror.ui.components.ThemePreview

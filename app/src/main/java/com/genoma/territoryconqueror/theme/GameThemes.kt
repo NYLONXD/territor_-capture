@@ -77,12 +77,10 @@ object GameThemes {
                 textSecondary = 0xFF575170.toInt(),
                 textMuted = 0xFF7D7792.toInt(),
                 accent = bases[0],
-                accentLip = ColorMath.lerp(bases[0], 0xFF1E1A33.toInt(), 0.4f),
                 onAccent = 0xFF1B1730.toInt(),
                 warning = 0xFFC92A3A.toInt(),
                 scrim = ColorMath.withAlpha(0xFF201A30.toInt(), 0x99),
                 tint = ink,
-                emptyTile = 0xFFE9E1D0.toInt(),
             ),
         )
     }
@@ -126,12 +124,10 @@ object GameThemes {
                 textSecondary = 0xFF9AA4B8.toInt(),
                 textMuted = 0xFF5E6980.toInt(),
                 accent = bases[0],
-                accentLip = ColorMath.lerp(bases[0], BLACK, 0.45f),
                 onAccent = 0xFF041318.toInt(),
                 warning = bases[1],
                 scrim = 0xCC05070D.toInt(),
                 tint = WHITE,
-                emptyTile = 0xFF16263A.toInt(),
             ),
         )
     }
@@ -171,12 +167,10 @@ object GameThemes {
                 textSecondary = 0xFF6E4264.toInt(),
                 textMuted = 0xFF936A89.toInt(),
                 accent = bases[1], // a strawberry Play button
-                accentLip = ColorMath.lerp(bases[1], 0xFF3A1033.toInt(), 0.42f),
                 onAccent = 0xFF2A0E26.toInt(),
                 warning = 0xFFC2185B.toInt(),
                 scrim = ColorMath.withAlpha(ink, 0x99),
                 tint = ink,
-                emptyTile = 0xFFF7CFDD.toInt(),
             ),
         )
     }
@@ -215,12 +209,10 @@ object GameThemes {
                 textSecondary = 0xFFA9ABCB.toInt(),
                 textMuted = 0xFF6F7294.toInt(),
                 accent = bases[0],
-                accentLip = ColorMath.lerp(bases[0], BLACK, 0.55f),
                 onAccent = 0xFF07060F.toInt(),
                 warning = bases[1],
                 scrim = 0xCC020205.toInt(),
                 tint = WHITE,
-                emptyTile = 0xFF161628.toInt(),
             ),
         )
     }
@@ -260,12 +252,10 @@ object GameThemes {
                 textSecondary = 0xFFB2B8A2.toInt(),
                 textMuted = 0xFF808A74.toInt(),
                 accent = bases[2], // a warm wheat Play button
-                accentLip = ColorMath.lerp(bases[2], BLACK, 0.5f),
                 onAccent = 0xFF10170F.toInt(),
                 warning = 0xFFF08A6E.toInt(),
                 scrim = 0xCC0B110D.toInt(),
                 tint = cream,
-                emptyTile = 0xFF26362B.toInt(),
             ),
         )
     }

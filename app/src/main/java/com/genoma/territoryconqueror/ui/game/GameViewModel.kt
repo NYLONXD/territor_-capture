@@ -115,9 +115,6 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     @Volatile
     private var matchToken = 0
 
-    val isPlaying: Boolean
-        get() = _session.value != null && _overlay.value == GameOverlay.None && _hud.value.phase != MatchPhase.FINISHED
-
     /** Starts a solo match against the AI with the player's settings. */
     fun startMatch(density: Float) {
         val settings = container.settingsRepository.current

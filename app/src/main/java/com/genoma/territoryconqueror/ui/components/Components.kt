@@ -29,8 +29,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -62,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
@@ -274,36 +271,6 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = TcC
         color = color,
         modifier = if (heading) modifier.semantics { heading() } else modifier,
     )
-}
-
-/**
- * A number with a small caption. Both shrink to fit (down to a floor) so long values and labels
- * such as "TAKEDOWNS" stay whole in narrow tiles instead of being clipped.
- */
-@Composable
-fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent: Color = TcColors.TextPrimary) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(TcColors.Tint.copy(alpha = 0.035f))
-            .border(1.dp, TcColors.Stroke, shape)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-    ) {
-        BasicText(
-            value,
-            style = TcType.Number.copy(fontSize = TcType.Title.fontSize, color = accent),
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = TcType.Title.fontSize, stepSize = 1.sp),
-        )
-        Spacer(Modifier.height(2.dp))
-        BasicText(
-            label.uppercase(),
-            style = TcType.Label.copy(letterSpacing = 1.2.sp, color = TcColors.TextMuted),
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
-        )
-    }
 }
 
 /** A row of mutually exclusive options. */

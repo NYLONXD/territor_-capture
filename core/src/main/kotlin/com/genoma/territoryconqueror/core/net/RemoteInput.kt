@@ -46,8 +46,6 @@ class SeatSteering(
 ) : Steering {
     private var bot: Steering? = null
 
-    val botActive: Boolean get() = bot != null
-
     /** Hand the seat to a fresh bot (fresh, so it plans from the current situation). */
     fun useBot() {
         if (bot == null) bot = botFactory()

@@ -86,8 +86,6 @@ data class UiColors(
     val textMuted: Int,
     /** The main button colour (Play, Resume...). */
     val accent: Int,
-    /** The darker "lip" under the main button that makes it look raised. */
-    val accentLip: Int,
     /**
      * Dark text and icons for coloured buttons. Where white reads better on a button's colour,
      * the UI uses white instead (see TcColors.contentOn).
@@ -102,6 +100,4 @@ data class UiColors(
      * light ones, so the same alpha reads as "a little lighter" or "a little darker".
      */
     val tint: Int,
-    /** An empty tile in menu drawings (the logo, previews). */
-    val emptyTile: Int,
 )

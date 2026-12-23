@@ -53,16 +53,11 @@ object TcColors {
     val TextSecondary: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.textSecondary)
     val TextMuted: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.textMuted)
     val Accent: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.accent)
-    val AccentLip: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.accentLip)
-    val OnAccent: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.onAccent)
     val Warning: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.warning)
     val Scrim: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.scrim)
 
     /** For washes and tracks: use it very transparent, e.g. `TcColors.Tint.copy(alpha = 0.06f)`. */
     val Tint: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.tint)
-
-    /** An empty tile in menu drawings. */
-    val EmptyTile: Color @Composable @ReadOnlyComposable get() = Color(theme.ui.emptyTile)
 
     // The four player colours, by their solo-play names. Player 0 is you.
     val Human: Color @Composable @ReadOnlyComposable get() = player(0)
@@ -82,7 +77,7 @@ object TcColors {
 
     /**
      * Text and icon colour for something filled with [background] (a button, a selected chip):
-     * the theme's dark [OnAccent] or white, whichever stands out more.
+     * the theme's dark `onAccent` or white, whichever stands out more.
      */
     @Composable
     @ReadOnlyComposable

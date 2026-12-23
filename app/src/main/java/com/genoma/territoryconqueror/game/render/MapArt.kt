@@ -256,10 +256,6 @@ internal class Brush(val canvas: Canvas, private val wrapSize: Float = 0f) {
         canvas.drawOval(x - rx, y - ry, x + rx, y + ry, fill(color))
     }
 
-    fun ovalLine(x: Float, y: Float, rx: Float, ry: Float, width: Float, color: Int, degrees: Float = 0f) = turned(degrees, x, y) {
-        canvas.drawOval(x - rx, y - ry, x + rx, y + ry, stroke(color, width))
-    }
-
     fun line(x1: Float, y1: Float, x2: Float, y2: Float, width: Float, color: Int) = canvas.drawLine(x1, y1, x2, y2, stroke(color, width))
 
     /** An arc of the circle around (x, y), from [start] degrees (0 = right, clockwise) through [sweep]. */
@@ -293,9 +289,6 @@ internal class Brush(val canvas: Canvas, private val wrapSize: Float = 0f) {
     /** A star with [points] tips, the first pointing at [degrees] (-90 = up). */
     fun star(x: Float, y: Float, points: Int, outer: Float, inner: Float, color: Int, degrees: Float = -90f) =
         shape(color) { starPath(x, y, points, outer, inner, degrees) }
-
-    fun starLine(x: Float, y: Float, points: Int, outer: Float, inner: Float, width: Float, color: Int, degrees: Float = -90f) =
-        shapeLine(color, width) { starPath(x, y, points, outer, inner, degrees) }
 
     private fun Path.starPath(x: Float, y: Float, points: Int, outer: Float, inner: Float, degrees: Float) {
         for (k in 0 until points * 2) {
