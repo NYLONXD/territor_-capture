@@ -158,7 +158,7 @@ private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
         val out = me != null && !me.alive
         Text(
             if (out) "Out" else formatPercent(me?.percent ?: 0f),
-            style = TcType.Title,
+            style = TcType.Number.copy(fontSize = 26.sp, lineHeight = 30.sp),
             color = if (out) TcColors.TextMuted else TcColors.TextPrimary,
             maxLines = 1,
         )

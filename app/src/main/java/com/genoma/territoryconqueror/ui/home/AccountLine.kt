@@ -94,7 +94,7 @@ fun AccountLine(account: Account?, onSignIn: () -> Unit, onSignOut: () -> Unit, 
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Sign out", style = TcType.BodyStrong, color = TcColors.TextSecondary)
+            Text("Sign out", style = TcType.Button, color = TcColors.TextSecondary)
         }
     }
 }

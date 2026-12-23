@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
@@ -323,7 +324,7 @@ fun <T> SegmentedControl(
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label(option), style = TcType.BodyStrong, color = textColor, textAlign = TextAlign.Center)
+                    Text(label(option), style = TcType.Button.copy(fontSize = 14.sp), color = textColor, textAlign = TextAlign.Center)
                 }
             }
         }

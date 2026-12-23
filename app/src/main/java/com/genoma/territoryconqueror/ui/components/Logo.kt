@@ -17,21 +17,17 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.genoma.territoryconqueror.R
 import com.genoma.territoryconqueror.theme.PlayerShades
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
+import com.genoma.territoryconqueror.ui.theme.PlayfulFont
 
 /**
  * The Scribblands mark: a patch of land, a trail that leaves it and swings around, and the
@@ -71,7 +67,7 @@ fun Wordmark(modifier: Modifier = Modifier, scale: Float = 1f) {
             withStyle(SpanStyle(color = Color(color(players[i % players.size])))) { append(letter) }
         }
     }
-    val style = TextStyle(fontFamily = LogoFont, fontWeight = FontWeight.Bold, fontSize = 46.sp * scale, lineHeight = 52.sp * scale, letterSpacing = 1.sp * scale)
+    val style = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.Bold, fontSize = 46.sp * scale, lineHeight = 52.sp * scale, letterSpacing = 1.sp * scale)
     val edge = with(LocalDensity.current) { (5.dp * scale).toPx() }
     Box(modifier.clearAndSetSemantics { contentDescription = NAME }) {
         Text(
@@ -86,9 +82,3 @@ fun Wordmark(modifier: Modifier = Modifier, scale: Float = 1f) {
 }
 
 private const val NAME = "Scribblands"
-
-/** Fredoka (SIL Open Font License, see assets/licenses). One file holds every weight. */
-@OptIn(ExperimentalTextApi::class)
-private val LogoFont = FontFamily(
-    Font(R.font.fredoka, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-)

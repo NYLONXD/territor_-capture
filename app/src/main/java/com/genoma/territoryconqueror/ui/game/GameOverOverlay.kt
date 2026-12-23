@@ -683,7 +683,7 @@ private fun CountTile(
             .clearAndSetSemantics { contentDescription = "$label: ${format(value)}" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CountUpText(value, format, time, start, STATS_MS, TcType.Title.copy(fontSize = 21.sp, lineHeight = 24.sp), accent)
+        CountUpText(value, format, time, start, STATS_MS, TcType.Number.copy(fontSize = 21.sp, lineHeight = 24.sp), accent)
         Text(label, style = TcType.Small, color = if (celebrate) accent else TcColors.TextMuted, maxLines = 1)
     }
 }
@@ -739,7 +739,7 @@ private fun CoinsCard(
             modifier = Modifier.graphicsLayer { alpha = time().phase(show.line, 300f) },
         ) {
             Text("Total", style = TcType.Heading, color = TcColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("+${formatCoins(counted)}", style = TcType.Title, color = TcColors.TextPrimary)
+            Text("+${formatCoins(counted)}", style = TcType.Number.copy(fontSize = 26.sp), color = TcColors.TextPrimary)
             Spacer(Modifier.width(6.dp))
             CoinIcon(Modifier.onGloballyPositioned(onTotal), size = 24.dp)
         }

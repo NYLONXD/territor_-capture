@@ -138,7 +138,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
                         viewModel.dismissErrors()
                     },
                     placeholder = "e.g. QX7PZ",
-                    textStyle = TcType.Title.copy(letterSpacing = 6.sp),
+                    textStyle = TcType.Number.copy(fontSize = 26.sp, letterSpacing = 6.sp),
                     capitalization = KeyboardCapitalization.Characters,
                     keyboardType = KeyboardType.Ascii,
                     visualTransformation = UppercaseTransformation,
@@ -211,7 +211,7 @@ fun OnlineScreen(viewModel: OnlineViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     "Change",
-                    style = TcType.BodyStrong,
+                    style = TcType.Button,
                     color = TcColors.playerInk(0),
                     modifier = Modifier
                         .clickable { editingServer = true }

@@ -12,10 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.genoma.territoryconqueror.R
 import com.genoma.territoryconqueror.game.render.ColorMath
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
@@ -90,25 +94,34 @@ object TcColors {
     private const val WHITE = 0xFFFFFFFF.toInt()
 }
 
+/** Fredoka (SIL Open Font License, see assets/licenses). One file holds every weight. */
+@OptIn(ExperimentalTextApi::class)
+val PlayfulFont = FontFamily(
+    listOf(FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(R.font.fredoka, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    },
+)
+
 /**
- * Type scale. The system sans-serif (Roboto / Google Sans on most devices) with tight tracking for
- * headlines, wide tracking for small caps labels, and tabular figures wherever numbers change live.
+ * Type scale. Headings, buttons and small caps labels use the logo's rounded font ([PlayfulFont]);
+ * running text uses the system sans-serif. So do numbers that change live and codes to copy: they
+ * need its tabular figures, which the playful font lacks.
  */
 object TcType {
     private val Family = FontFamily.SansSerif
     private const val TABULAR = "tnum"
 
-    val Hero = TextStyle(fontFamily = Family, fontWeight = FontWeight.Bold, fontSize = 46.sp, letterSpacing = (-1.2).sp, lineHeight = 48.sp)
-    val Display = TextStyle(fontFamily = Family, fontWeight = FontWeight.Bold, fontSize = 40.sp, letterSpacing = (-1).sp, fontFeatureSettings = TABULAR)
-    val Title = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, letterSpacing = (-0.4).sp, lineHeight = 30.sp)
-    val Heading = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.1).sp)
+    val Hero = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.Bold, fontSize = 46.sp, lineHeight = 48.sp)
+    val Display = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.Bold, fontSize = 40.sp)
+    val Title = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 30.sp)
+    val Heading = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
     val Body = TextStyle(fontFamily = Family, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp)
     val BodyStrong = Body.copy(fontWeight = FontWeight.SemiBold)
     val Small = TextStyle(fontFamily = Family, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
-    val Label = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.8.sp)
+    val Label = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.8.sp)
     val Number = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, fontFeatureSettings = TABULAR)
     val Timer = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = TABULAR)
-    val Button = TextStyle(fontFamily = Family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = 0.3.sp)
+    val Button = TextStyle(fontFamily = PlayfulFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = 0.3.sp)
 }
 
 /**

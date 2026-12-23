@@ -116,7 +116,7 @@ fun LobbyScreen(viewModel: OnlineViewModel, onLeave: () -> Unit) {
             Spacer(Modifier.width(16.dp))
             Column {
                 SectionLabel("Room code")
-                Text(room.code, style = TcType.Display.copy(letterSpacing = 6.sp), color = TcColors.TextPrimary)
+                Text(room.code, style = TcType.Number.copy(fontSize = 40.sp, letterSpacing = 6.sp), color = TcColors.TextPrimary)
             }
             Spacer(Modifier.width(20.dp))
             SecondaryButton("Invite", ::share)
