@@ -59,11 +59,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.R
+import com.genoma.territoryconqueror.ui.components.AppLogo
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.LiveBackdrop
 import com.genoma.territoryconqueror.ui.components.LivingCharacterImage
 import com.genoma.territoryconqueror.ui.components.LocalClickSound
-import com.genoma.territoryconqueror.ui.components.LogoMark
 import com.genoma.territoryconqueror.ui.components.RaisedButton
 import com.genoma.territoryconqueror.ui.components.Wordmark
 import com.genoma.territoryconqueror.ui.home.HomeHill
@@ -106,7 +106,7 @@ fun SignInScreen(viewModel: SignInViewModel, onFinished: () -> Unit) {
 
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.displayCutoutPadding().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                LogoMark(size = 56.dp)
+                AppLogo()
                 Spacer(Modifier.width(16.dp))
                 Wordmark()
             }
