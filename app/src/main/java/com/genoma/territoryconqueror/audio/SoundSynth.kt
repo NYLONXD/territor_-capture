@@ -10,6 +10,9 @@ enum class SoundEffect {
     TRAIL_START,
     TRAIL_COMPLETE,
     CAPTURE,
+
+    /** New land popping up. Played deeper for bigger captures. */
+    POP,
     ELIMINATION,
     TRAIL_BROKEN,
     VICTORY,
@@ -44,6 +47,12 @@ object SoundSynth {
         SoundEffect.CAPTURE -> render(0.62f, peak = 0.72f) {
             val notes = floatArrayOf(784f, 987.77f, 1174.66f, 1567.98f) // G5 B5 D6 G6
             notes.forEachIndexed { i, f -> bell(it, i * 0.055f, 0.42f, f, gain = 0.85f) }
+        }
+
+        SoundEffect.POP -> render(0.13f, peak = 0.7f) {
+            // A bubble: a short tone shooting up, with a tick of paper at the front.
+            tone(it, 0f, 0.11f, 260f, 820f, gain = 1f, decay = 26f, harmonic = 0.2f, attack = 0.002f)
+            noise(it, 0f, 0.02f, gain = 0.35f, decay = 160f)
         }
 
         SoundEffect.ELIMINATION -> render(0.5f, peak = 0.8f) {

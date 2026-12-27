@@ -1,6 +1,5 @@
 package com.genoma.territoryconqueror.ui.components
 
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -17,12 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.genoma.territoryconqueror.character.CharacterLibrary
 import com.genoma.territoryconqueror.game.DemoMatch
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
+import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,16 +46,15 @@ fun rememberDemoMatch(characters: CharacterLibrary, map: GameMap): DemoMatch? {
 
 /**
  * A living menu background: bots playing a real match ([DemoMatch]) in the current theme and map. It only
- * runs while it is on screen. With animations switched off in the phone's settings it stands still.
+ * runs while it is on screen. With reduced motion it stands still.
  */
 @Composable
 fun LiveBackdrop(modifier: Modifier = Modifier) {
     val demo = LocalDemoMatch.current
-    val resolver = LocalContext.current.contentResolver
-    val still = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val still = LocalReducedMotion.current
     var frame by remember { mutableLongStateOf(0L) } // read by the canvas: a new value redraws it
 
-    LaunchedEffect(demo) {
+    LaunchedEffect(demo, still) {
         val match = demo
         if (match == null || still) return@LaunchedEffect
         var last = withFrameNanos { it }

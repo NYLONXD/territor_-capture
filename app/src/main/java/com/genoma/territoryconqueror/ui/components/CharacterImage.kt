@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.genoma.territoryconqueror.character.LocalCharacters
 import com.genoma.territoryconqueror.theme.PlayerShades
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
+import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -37,10 +38,14 @@ fun CharacterImage(
 
 /**
  * The same, alive: it sways, looks around and blinks. For large pictures on the menus. Give characters
- * side by side a different [phase] (0..1), so they don't move in step.
+ * side by side a different [phase] (0..1), so they don't move in step. With reduced motion they stand still.
  */
 @Composable
 fun LivingCharacterImage(characterId: String, modifier: Modifier = Modifier, playerId: Int = 0, phase: Float = 0f) {
+    if (LocalReducedMotion.current) {
+        CharacterImage(characterId, modifier, playerId)
+        return
+    }
     val library = LocalCharacters.current
     val sprite = remember(library, characterId) { library.sprite(characterId) }
     val shades = LocalGameTheme.current.players[playerId]

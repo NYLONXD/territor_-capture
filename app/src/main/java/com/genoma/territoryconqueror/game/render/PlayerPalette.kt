@@ -37,6 +37,9 @@ class PlayerPalette(val theme: GameTheme, val map: GameMap = GameMaps.Classic) {
     /** Bright flash used at the peak of a capture animation. */
     val flash = IntArray(PlayerIds.MAX) { ColorMath.lerp(player[it], board.flash, board.flashAmount) }
 
+    /** The brightest part of a capture: its edge. */
+    val shine = IntArray(PlayerIds.MAX) { ColorMath.lerp(flash[it], WHITE, 0.6f) }
+
     /** The cut edge under owned land and heads. */
     val edge = IntArray(PlayerIds.MAX) { theme.players[it].dark }
 

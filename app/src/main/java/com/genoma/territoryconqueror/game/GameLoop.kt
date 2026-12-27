@@ -5,6 +5,7 @@ import android.os.HandlerThread
 import android.os.Process
 import android.view.Choreographer
 import android.view.Surface
+import com.genoma.territoryconqueror.BuildConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.game.render.GameRenderer
@@ -49,6 +50,7 @@ class GameLoop(
     private var framesSinceHud = 0
     private var lastPhase: MatchPhase? = null
     private val eventBuffer = ArrayList<GameEvent>()
+    private val meter = if (BuildConfig.DEBUG) FrameMeter() else null
 
     @Volatile
     private var released = false
@@ -59,10 +61,10 @@ class GameLoop(
 
     /**
      * Starts showing a new match, drawn in [theme] on [map]. Both are handed to the renderer here,
-     * on the game thread, and stay the same until the next match starts.
+     * on the game thread, and stay the same until the next match starts. So does [reducedMotion].
      */
-    fun setDriver(newDriver: WorldDriver, theme: GameTheme, map: GameMap) = post {
-        renderer.startMatch(theme, map, newDriver.characters)
+    fun setDriver(newDriver: WorldDriver, theme: GameTheme, map: GameMap, reducedMotion: Boolean) = post {
+        renderer.startMatch(theme, map, newDriver.characters, reducedMotion)
         driver = newDriver
         lastFrameNanos = 0L
         lastPhase = null
@@ -121,6 +123,7 @@ class GameLoop(
 
     private fun dropSurface() {
         surface = null
+        meter?.interrupted()
         if (frameScheduled) {
             choreographer?.removeFrameCallback(this)
             frameScheduled = false
@@ -138,6 +141,7 @@ class GameLoop(
         frameScheduled = false
         val target = surface ?: return
         val d = driver ?: return
+        val startedAt = if (meter != null) System.nanoTime() else 0L
 
         val stopped = paused && d.canPause
         if (!stopped) {
@@ -157,6 +161,10 @@ class GameLoop(
             framesSinceHud = 0
             lastPhase = world.phase
             listener.onHudUpdate(d)
+        }
+
+        if (meter != null) {
+            if (stopped) meter.interrupted() else meter.frame(frameTimeNanos, System.nanoTime() - startedAt, renderer.takeSlowestLandUpdate())
         }
 
         // Keep the loop running while playing. After a match ends, let the final animations play

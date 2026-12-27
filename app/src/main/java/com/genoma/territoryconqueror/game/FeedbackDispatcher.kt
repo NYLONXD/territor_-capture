@@ -3,9 +3,12 @@ package com.genoma.territoryconqueror.game
 import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.audio.SoundEngine
 import com.genoma.territoryconqueror.core.model.GameEvent
+import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.MatchOutcome
+import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
+import com.genoma.territoryconqueror.effects.EffectsConfig.Sound
 import com.genoma.territoryconqueror.feedback.Haptics
-import kotlin.math.min
 
 /**
  * Turns game events into sound and haptics. Only events that matter to the local player are loud, so
@@ -15,21 +18,23 @@ class FeedbackDispatcher(
     private val sound: SoundEngine,
     private val haptics: Haptics,
 ) {
-    /** @param localPlayerId the player this phone controls: only their moments are loud. */
-    fun handle(event: GameEvent, localPlayerId: Int) {
+    /**
+     * @param localPlayerId the player this phone controls: only their moments are loud.
+     * @param grid the page, to tell how much of it a capture was.
+     */
+    fun handle(event: GameEvent, localPlayerId: Int, grid: Grid) {
         fun isLocal(playerId: Int) = playerId == localPlayerId
         when (event) {
             is GameEvent.CountdownTick -> sound.play(SoundEffect.COUNTDOWN, volume = 0.7f)
             GameEvent.MatchStarted -> sound.play(SoundEffect.GO, volume = 0.8f)
 
             is GameEvent.TrailStarted -> if (isLocal(event.playerId)) sound.play(SoundEffect.TRAIL_START, volume = 0.45f)
-            is GameEvent.TrailCompleted -> if (isLocal(event.playerId)) sound.play(SoundEffect.TRAIL_COMPLETE, volume = 0.6f)
+            is GameEvent.TrailCompleted -> if (isLocal(event.playerId)) sound.play(SoundEffect.TRAIL_COMPLETE, volume = Sound.TRAIL_DONE_VOLUME)
 
-            is GameEvent.TerritoryCaptured -> if (isLocal(event.playerId) && event.cellsGained >= MIN_CELLS_HEARD) {
-                // Bigger captures ring a little higher.
-                val rate = 1f + min(event.cellsGained, 3000) / 10_000f
-                sound.play(SoundEffect.CAPTURE, volume = 0.9f, rate = rate)
-                haptics.capture()
+            is GameEvent.TerritoryCaptured -> {
+                // Tiny gains from brushing along your own border stay silent.
+                val percent = grid.percentOf(event.cellsGained)
+                if (isLocal(event.playerId) && percent >= Capture.MIN_PERCENT) captured(Capture.strength(percent))
             }
 
             is GameEvent.TrailBroken -> if (isLocal(event.playerId)) {
@@ -59,8 +64,18 @@ class FeedbackDispatcher(
         }
     }
 
-    private companion object {
-        /** Tiny gains from brushing along your own border stay silent. */
-        const val MIN_CELLS_HEARD = 60
+    /** A pop and a tap for every capture; the bigger it is, the deeper the pop and the more of the chime. */
+    private fun captured(strength: Float) {
+        sound.play(
+            SoundEffect.POP,
+            volume = EffectsConfig.between(Sound.POP_VOLUME_SMALL, Sound.POP_VOLUME_BIG, strength),
+            rate = EffectsConfig.between(Sound.POP_PITCH_SMALL, Sound.POP_PITCH_BIG, strength),
+        )
+        sound.play(
+            SoundEffect.CAPTURE,
+            volume = EffectsConfig.between(Sound.CHIME_VOLUME_SMALL, Sound.CHIME_VOLUME_BIG, strength),
+            rate = EffectsConfig.between(Sound.CHIME_PITCH_SMALL, Sound.CHIME_PITCH_BIG, strength),
+        )
+        haptics.capture(strength)
     }
 }

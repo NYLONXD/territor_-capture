@@ -1,6 +1,5 @@
 package com.genoma.territoryconqueror.ui.game
 
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -65,7 +64,6 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -90,6 +88,7 @@ import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.formatCoins
+import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.launch
@@ -111,7 +110,7 @@ import kotlin.math.sin
  *   counts up with a clink for each.
  *
  * Solo: play again or go home. Online: back to the room (the host starts the next match) or leave.
- * With animations switched off on the phone, it shows the end straight away.
+ * With reduced motion, it shows the end straight away.
  */
 @Composable
 fun GameOverOverlay(
@@ -136,8 +135,7 @@ fun GameOverOverlay(
     val coins = flyingCoins(total)
     val show = remember(state) { Show(rows = ranked.size, lines = state.reward.lines.size, coins = coins) }
 
-    val resolver = LocalContext.current.contentResolver
-    val still = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val still = LocalReducedMotion.current
     val clock = remember(state) { Animatable(if (still) show.end else 0f) }
     val time: () -> Float = { clock.value }
     val scope = rememberCoroutineScope()

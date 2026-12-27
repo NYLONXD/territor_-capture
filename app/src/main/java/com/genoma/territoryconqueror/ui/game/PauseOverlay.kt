@@ -26,8 +26,7 @@ import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
-import com.genoma.territoryconqueror.ui.components.SettingSliderRow
-import com.genoma.territoryconqueror.ui.components.SettingSwitchRow
+import com.genoma.territoryconqueror.ui.components.VolumeRow
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
@@ -40,9 +39,10 @@ fun PauseOverlay(
     onRestart: () -> Unit,
     onMainMenu: () -> Unit,
     onControlStyle: (ControlStyle) -> Unit,
-    onSoundEnabled: (Boolean) -> Unit,
+    onMusicEnabled: (Boolean) -> Unit,
     onMusicPreview: (Float) -> Unit,
     onMusicCommit: (Float) -> Unit,
+    onEffectsEnabled: (Boolean) -> Unit,
     onEffectsCommit: (Float) -> Unit,
 ) {
     Box(
@@ -75,10 +75,8 @@ fun PauseOverlay(
                 }
                 Column(Modifier.weight(1f)) {
                     SectionLabel("Sound")
-                    Spacer(Modifier.height(8.dp))
-                    SettingSwitchRow("Sound", "Music and effects", settings.soundEnabled, onSoundEnabled)
-                    SettingSliderRow("Music", settings.musicVolume, settings.soundEnabled, onMusicPreview, onMusicCommit)
-                    SettingSliderRow("Effects", settings.effectsVolume, settings.soundEnabled, {}, onEffectsCommit)
+                    VolumeRow("Music", settings.musicEnabled, onMusicEnabled, settings.musicVolume, onMusicPreview, onMusicCommit)
+                    VolumeRow("Sound effects", settings.effectsEnabled, onEffectsEnabled, settings.effectsVolume, {}, onEffectsCommit)
                     Spacer(Modifier.height(14.dp))
                     SectionLabel("Controls")
                     Spacer(Modifier.height(8.dp))

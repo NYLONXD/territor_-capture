@@ -30,8 +30,10 @@ class SettingsViewModel(
     /** Which themes the player owns (the picker shows the others locked). */
     val profile: StateFlow<PlayerProfile> = profiles.profile
 
-    fun setSoundEnabled(enabled: Boolean) = save { repository.setSoundEnabled(enabled) }
+    fun setMusicEnabled(enabled: Boolean) = save { repository.setMusicEnabled(enabled) }
+    fun setEffectsEnabled(enabled: Boolean) = save { repository.setEffectsEnabled(enabled) }
     fun setHapticsEnabled(enabled: Boolean) = save { repository.setHapticsEnabled(enabled) }
+    fun setReducedMotion(enabled: Boolean) = save { repository.setReducedMotion(enabled) }
     fun setDifficulty(difficulty: Difficulty) = save { repository.setDifficulty(difficulty) }
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
     fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
@@ -56,7 +58,6 @@ class SettingsViewModel(
     fun previewMusicVolume(volume: Float) = sound.applySettings(settings.value.copy(musicVolume = volume))
     fun commitMusicVolume(volume: Float) = save { repository.setMusicVolume(volume) }
 
-    fun previewEffectsVolume(volume: Float) = Unit
     fun commitEffectsVolume(volume: Float) {
         // Apply immediately so the sample below is heard at the new level.
         sound.applySettings(settings.value.copy(effectsVolume = volume))

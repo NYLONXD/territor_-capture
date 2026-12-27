@@ -94,8 +94,11 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── InputState.kt            Thread-safe joystick/keyboard heading
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
+│   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
-│                                LandPainter (page + land), PlayerPalette, ColorMath
+│                                LandPainter (page + land), Particles (a fixed pool of confetti),
+│                                PlayerPalette, ColorMath
+├── effects/                     EffectsConfig: every size and timing of the match effects
 │
 ├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
 │                                NetworkMatch, ServerAddress, InternetMonitor (is the phone online?)

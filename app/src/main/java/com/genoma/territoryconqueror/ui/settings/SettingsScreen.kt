@@ -28,8 +28,8 @@ import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.game.ControlStylePicker
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.SegmentedControl
-import com.genoma.territoryconqueror.ui.components.SettingSliderRow
 import com.genoma.territoryconqueror.ui.components.SettingSwitchRow
+import com.genoma.territoryconqueror.ui.components.VolumeRow
 import com.genoma.territoryconqueror.ui.home.ScreenHeader
 import com.genoma.territoryconqueror.ui.home.difficultyLabel
 import com.genoma.territoryconqueror.ui.theme.TcColors
@@ -131,11 +131,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
             Panel(Modifier.weight(1f)) {
                 SectionLabel("Sound & feel")
                 Spacer(Modifier.height(6.dp))
-                SettingSwitchRow("Sound", "Music and sound effects", settings.soundEnabled, viewModel::setSoundEnabled)
-                SettingSwitchRow("Haptics", "Vibrate on captures and collisions", settings.hapticsEnabled, viewModel::setHapticsEnabled)
-                Spacer(Modifier.height(4.dp))
-                SettingSliderRow("Music volume", settings.musicVolume, settings.soundEnabled, viewModel::previewMusicVolume, viewModel::commitMusicVolume)
-                SettingSliderRow("Effects volume", settings.effectsVolume, settings.soundEnabled, viewModel::previewEffectsVolume, viewModel::commitEffectsVolume)
+                VolumeRow("Music", settings.musicEnabled, viewModel::setMusicEnabled, settings.musicVolume, viewModel::previewMusicVolume, viewModel::commitMusicVolume)
+                VolumeRow("Sound effects", settings.effectsEnabled, viewModel::setEffectsEnabled, settings.effectsVolume, {}, viewModel::commitEffectsVolume)
+                SettingSwitchRow("Vibration", "On captures, crashes and takedowns", settings.hapticsEnabled, viewModel::setHapticsEnabled)
+                SettingSwitchRow("Reduced motion", "No confetti, bounces or moving backgrounds", settings.reducedMotion, viewModel::setReducedMotion)
             }
         }
     }

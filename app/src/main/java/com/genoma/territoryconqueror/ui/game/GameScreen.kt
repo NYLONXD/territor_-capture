@@ -116,9 +116,10 @@ fun GameScreen(
                     onRestart = viewModel::restart,
                     onMainMenu = if (isOnline) onLeaveRoom else onExitToMenu,
                     onControlStyle = settingsViewModel::setControlStyle,
-                    onSoundEnabled = settingsViewModel::setSoundEnabled,
+                    onMusicEnabled = settingsViewModel::setMusicEnabled,
                     onMusicPreview = settingsViewModel::previewMusicVolume,
                     onMusicCommit = settingsViewModel::commitMusicVolume,
+                    onEffectsEnabled = settingsViewModel::setEffectsEnabled,
                     onEffectsCommit = settingsViewModel::commitEffectsVolume,
                 )
 

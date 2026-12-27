@@ -2,6 +2,8 @@ package com.genoma.territoryconqueror.ui.game
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,7 +36,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,21 +49,31 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.data.ControlStyle
+import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
+import com.genoma.territoryconqueror.effects.EffectsConfig.Score
 import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.PlayerHud
 import com.genoma.territoryconqueror.ui.components.CharacterImage
 import com.genoma.territoryconqueror.ui.components.CircleIconButton
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.SectionLabel
+import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
+import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * Minimal HUD floating over the page: your score at the top left, timer, pause and scoreboard at the
@@ -156,12 +173,12 @@ private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
     Column(modifier) {
         SectionLabel("You", color = TcColors.playerInk(me?.id ?: 0)) // the text-safe shade of your colour
         val out = me != null && !me.alive
-        Text(
-            if (out) "Out" else formatPercent(me?.percent ?: 0f),
-            style = TcType.Number.copy(fontSize = 26.sp, lineHeight = 30.sp),
-            color = if (out) TcColors.TextMuted else TcColors.TextPrimary,
-            maxLines = 1,
-        )
+        val big = TcType.Number.copy(fontSize = 26.sp, lineHeight = 30.sp)
+        if (out) {
+            Text("Out", style = big, color = TcColors.TextMuted, maxLines = 1)
+        } else {
+            ScoreNumber(me?.percent ?: 0f, big)
+        }
         Text(
             when {
                 out && hud.eliminatedBy != null -> "Taken down by ${hud.eliminatedBy}"
@@ -174,6 +191,49 @@ private fun YourScore(hud: HudState, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Your share of the page: counts to its new value, and bounces when you capture land. */
+@Composable
+private fun ScoreNumber(percent: Float, style: TextStyle) {
+    val still = LocalReducedMotion.current
+    val shown = remember { Animatable(percent) }
+    val bounce = remember { Animatable(1f) } // 0 = just captured, 1 = at rest
+    var height by remember { mutableFloatStateOf(0f) }
+    var last by remember { mutableFloatStateOf(percent) }
+    val scope = rememberCoroutineScope() // the bounce goes on while the number moves again
+    LaunchedEffect(percent) {
+        val gain = percent - last
+        val fresh = last <= 0f // a new match: the starting territory is not a capture
+        last = percent
+        if (still || fresh) {
+            shown.snapTo(percent)
+            return@LaunchedEffect
+        }
+        if (gain >= Capture.MIN_PERCENT) {
+            height = EffectsConfig.between(Score.BOUNCE_SMALL, Score.BOUNCE_BIG, Capture.strength(gain))
+            scope.launch {
+                bounce.snapTo(0f)
+                bounce.animateTo(1f, tween(Score.BOUNCE_MS, easing = LinearEasing))
+            }
+        }
+        shown.animateTo(percent, tween(Score.COUNT_MS))
+    }
+    Text(
+        formatPercent(shown.value),
+        style = style,
+        color = TcColors.TextPrimary,
+        maxLines = 1,
+        modifier = Modifier.graphicsLayer {
+            val scale = 1f + height * bounceWave(bounce.value)
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0.5f) // grows to the right, where there is room
+        },
+    )
+}
+
+/** Up, a little too far down, and settled: 0 at both ends, 1 at the top. */
+internal fun bounceWave(t: Float): Float = 1.4f * sin(t * 3f * PI.toFloat()) * (1f - t) * (1f - t)
 
 @Composable
 private fun MatchTimer(hud: HudState, modifier: Modifier = Modifier) {

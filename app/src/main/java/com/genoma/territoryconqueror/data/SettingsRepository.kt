@@ -36,8 +36,10 @@ class SettingsRepository(
     /** Latest known settings (defaults until the file has been read once, which takes milliseconds). */
     val current: GameSettings get() = settings.value
 
-    suspend fun setSoundEnabled(enabled: Boolean) = dataStore.edit { it[SOUND] = enabled }
+    suspend fun setMusicEnabled(enabled: Boolean) = dataStore.edit { it[MUSIC] = enabled }
+    suspend fun setEffectsEnabled(enabled: Boolean) = dataStore.edit { it[EFFECTS] = enabled }
     suspend fun setHapticsEnabled(enabled: Boolean) = dataStore.edit { it[HAPTICS] = enabled }
+    suspend fun setReducedMotion(enabled: Boolean) = dataStore.edit { it[REDUCED_MOTION] = enabled }
     suspend fun setDifficulty(difficulty: Difficulty) = dataStore.edit { it[DIFFICULTY] = difficulty.name }
     suspend fun setMusicVolume(volume: Float) = dataStore.edit { it[MUSIC_VOLUME] = volume.coerceIn(0f, 1f) }
     suspend fun setEffectsVolume(volume: Float) = dataStore.edit { it[EFFECTS_VOLUME] = volume.coerceIn(0f, 1f) }
@@ -86,8 +88,11 @@ class SettingsRepository(
     private fun Preferences.toSettings(): GameSettings {
         val defaults = GameSettings()
         return GameSettings(
-            soundEnabled = this[SOUND] ?: defaults.soundEnabled,
+            // Until it is changed here, each follows the one Sound switch there used to be.
+            musicEnabled = this[MUSIC] ?: this[OLD_SOUND] ?: defaults.musicEnabled,
+            effectsEnabled = this[EFFECTS] ?: this[OLD_SOUND] ?: defaults.effectsEnabled,
             hapticsEnabled = this[HAPTICS] ?: defaults.hapticsEnabled,
+            reducedMotion = this[REDUCED_MOTION] ?: defaults.reducedMotion,
             difficulty = this[DIFFICULTY]?.let { name -> Difficulty.entries.firstOrNull { it.name == name } }
                 ?: defaults.difficulty,
             musicVolume = this[MUSIC_VOLUME] ?: defaults.musicVolume,
@@ -112,8 +117,12 @@ class SettingsRepository(
     }
 
     private companion object {
-        val SOUND = booleanPreferencesKey("sound_enabled")
+        /** Music and effects together, before they had a switch each. Only read. */
+        val OLD_SOUND = booleanPreferencesKey("sound_enabled")
+        val MUSIC = booleanPreferencesKey("music_enabled")
+        val EFFECTS = booleanPreferencesKey("effects_enabled")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val DIFFICULTY = stringPreferencesKey("difficulty")
         val MUSIC_VOLUME = floatPreferencesKey("music_volume")
         val EFFECTS_VOLUME = floatPreferencesKey("effects_volume")

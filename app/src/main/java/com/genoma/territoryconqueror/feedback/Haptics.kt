@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Vibration
 
 /** Short, purposeful vibrations. Every call is a no-op when disabled or unsupported. */
 class Haptics(context: Context) {
@@ -19,8 +21,18 @@ class Haptics(context: Context) {
     @Volatile
     var enabled: Boolean = true
 
-    /** Successful capture: a light, crisp tick. */
-    fun capture() = predefinedOr(PREDEFINED_CLICK, millis = 18, amplitude = 110)
+    /** Successful capture: a light tap, a little longer and firmer the bigger it was ([strength], 0..1). */
+    fun capture(strength: Float) {
+        if (vibrator?.hasAmplitudeControl() == true) {
+            oneShot(
+                millis = EffectsConfig.between(Vibration.CAPTURE_MS_SMALL.toFloat(), Vibration.CAPTURE_MS_BIG.toFloat(), strength).toLong(),
+                amplitude = EffectsConfig.between(Vibration.CAPTURE_FORCE_SMALL.toFloat(), Vibration.CAPTURE_FORCE_BIG.toFloat(), strength).toInt(),
+            )
+        } else {
+            // This phone's motor only knows on and off: use its own light and normal clicks.
+            predefinedOr(if (strength < 0.5f) PREDEFINED_TICK else PREDEFINED_CLICK, millis = 18, amplitude = 110)
+        }
+    }
 
     /** Collision with your own trail: a firmer bump. */
     fun collision() = oneShot(millis = 45, amplitude = 170)

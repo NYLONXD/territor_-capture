@@ -17,11 +17,16 @@ import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.Trail
+import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
+import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
+import com.genoma.territoryconqueror.effects.EffectsConfig.GainText
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
@@ -34,7 +39,8 @@ import kotlin.math.sin
  *
  * Layers, bottom to top: the map around the page ([MapPainter]), the round page with everyone's land
  * ([LandPainter]), trails, effects, heads with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
- * the match, and while watching, it shows the whole page.
+ * the match, and while watching, it shows the whole page. The effects' sizes and timings are in
+ * [EffectsConfig].
  *
  * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
  * land changes hands.
@@ -53,6 +59,11 @@ class GameRenderer(private val density: Float, private val characters: Character
     private val camera = ArenaCamera()
     private val land = LandPainter()
     private val scenery = MapPainter()
+    private val confetti = Particles(Confetti.POOL)
+
+    /** No confetti, bounces or map motion, by the player's choice ([startMatch]) or the phone's. */
+    private var reducedMotion = false
+    private var still = false
 
     /** The part of the board on screen, in board cells. */
     private val view = RectF()
@@ -73,24 +84,30 @@ class GameRenderer(private val density: Float, private val characters: Character
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     }
 
+    private var trailWidths = FloatArray(PlayerIds.MAX) { TRAIL_WIDTH }
+
     // "+3.2%" floating up from the local player after a capture.
     private var seenCapturedCells = 0
-    private var trailWidths = FloatArray(PlayerIds.MAX) { TRAIL_WIDTH }
     private var gainText = ""
+    private var gainStrength = 0f
     private var gainStart = Float.NEGATIVE_INFINITY
 
     /**
      * Gets ready for a match drawn in [theme] on [map]. Called on the game thread when a match
      * starts, never during one (the first time a map is used, its art is painted here). [characterIds]
-     * are indexed by player id.
+     * are indexed by player id. [reducedMotion] keeps the effects calm.
      */
-    fun startMatch(theme: GameTheme, map: GameMap, characterIds: List<String>) {
+    fun startMatch(theme: GameTheme, map: GameMap, characterIds: List<String>, reducedMotion: Boolean = false) {
+        this.reducedMotion = reducedMotion
         if (theme != palette.theme || map != palette.map) palette = PlayerPalette(theme, map)
         scenery.setMap(map)
         sprites = characterIds.map(characters::sprite)
         // The Wide line perk draws a thicker trail: as wide as the land it will leave.
         trailWidths = FloatArray(PlayerIds.MAX) { id -> TRAIL_WIDTH * CharacterPerks.of(characterIds.getOrNull(id)).lineWidth }
     }
+
+    /** The longest it took to redraw the land's outlines since this was last asked, in nanoseconds. */
+    fun takeSlowestLandUpdate(): Long = land.takeSlowestUpdate()
 
     /** Called on the game thread whenever the surface size changes. */
     fun onSurfaceSize(width: Int, height: Int) = camera.setView(width.toFloat(), height.toFloat())
@@ -106,7 +123,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
         val dt = timeSinceLastFrame(world, now, localPlayerId)
         moveCamera(world, alpha, dt, localPlayerId)
-        drawPage(canvas, world, alpha, now, localPlayerId)
+        drawPage(canvas, world, alpha, now, dt, localPlayerId)
         drawLabels(canvas, world, alpha, now, localPlayerId, names)
         if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
     }
@@ -127,7 +144,7 @@ class GameRenderer(private val density: Float, private val characters: Character
             dt = dt,
             quickness = 1f,
         )
-        drawPage(canvas, world, alpha, now, PlayerIds.NONE)
+        drawPage(canvas, world, alpha, now, dt, PlayerIds.NONE)
     }
 
     /** In seconds. Also notices a new match and starts over. */
@@ -138,18 +155,22 @@ class GameRenderer(private val density: Float, private val characters: Character
             lastNow = now
             seenCapturedCells = world.players.getOrNull(localPlayerId)?.capturedCells ?: 0
             gainStart = Float.NEGATIVE_INFINITY
+            confetti.clear()
         }
         val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
         lastNow = now
         return dt
     }
 
-    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
-        land.update(world, now)
+    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, dt: Float, localPlayerId: Int) {
+        still = reducedMotion || !ValueAnimator.areAnimatorsEnabled()
+        // Behind the menus, captures stay quiet: no confetti under the buttons.
+        val scraps = if (still || localPlayerId == PlayerIds.NONE) null else confetti
+        confetti.update(dt)
+        land.update(world, now, palette, scraps, still, localPlayerId)
         scenery.prepare(world.grid)
-        // The map's own motion (water, falling leaves) stops when the phone's animations are off.
-        val moving = ValueAnimator.areAnimatorsEnabled()
-        scenery.time = if (moving) now / world.config.ticksPerSecond else 0f
+        // The map's own motion (water, falling leaves) stops too.
+        scenery.time = if (still) 0f else now / world.config.ticksPerSecond
         val halfWidth = camera.viewWidth / 2 / camera.scale
         val halfHeight = camera.viewHeight / 2 / camera.scale
         view.set(camera.x - halfWidth, camera.y - halfHeight, camera.x + halfWidth, camera.y + halfHeight)
@@ -161,7 +182,8 @@ class GameRenderer(private val density: Float, private val characters: Character
         land.draw(canvas, palette, now, scenery, view)
         drawTrails(canvas, world, alpha, now, localPlayerId)
         drawEffects(canvas, world, alpha, now)
-        if (moving) scenery.drawDrift(canvas, view) // falling leaves pass under the players
+        drawConfetti(canvas)
+        if (!still) scenery.drawDrift(canvas, view) // falling leaves pass under the players
         drawHeads(canvas, world, alpha, now, localPlayerId)
         canvas.restore()
     }
@@ -307,6 +329,26 @@ class GameRenderer(private val density: Float, private val characters: Character
         }
     }
 
+    /** The scraps of paper in the air, turning over as they fly. */
+    private fun drawConfetti(canvas: Canvas) {
+        if (!confetti.busy) return
+        for (i in 0 until confetti.capacity) {
+            val opacity = confetti.opacity(i)
+            if (opacity <= 0f) continue
+            val x = confetti.x[i]
+            val y = confetti.y[i]
+            val half = confetti.size[i]
+            if (x + half < view.left || x - half > view.right || y + half < view.top || y - half > view.bottom) continue
+            fillPaint.color = ColorMath.withAlpha(confetti.color[i], (opacity * 255).toInt())
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.rotate(confetti.angle[i])
+            canvas.scale(1f, 0.3f + 0.7f * abs(cos(confetti.angle[i] * 0.03f)))
+            canvas.drawRect(-half, -half * 0.65f, half, half * 0.65f, fillPaint)
+            canvas.restore()
+        }
+    }
+
     /** An eliminated player bursts into scraps of paper. */
     private fun drawBurst(canvas: Canvas, p: Player, t: Float) {
         ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 200).toInt())
@@ -342,16 +384,32 @@ class GameRenderer(private val density: Float, private val characters: Character
         if (me.capturedCells != seenCapturedCells) {
             val percent = world.grid.percentOf(me.capturedCells - seenCapturedCells)
             seenCapturedCells = me.capturedCells
-            if (percent >= MIN_GAIN_SHOWN) {
-                gainText = String.format(Locale.US, "+%.1f%%", percent)
+            if (percent >= Capture.MIN_PERCENT) {
+                gainText = gainLabel(percent)
+                gainStrength = Capture.strength(percent)
                 gainStart = now
             }
         }
-        val t = (now - gainStart) / GAIN_TICKS
+        val seconds = (now - gainStart) / world.config.ticksPerSecond
+        val t = seconds / GainText.SECONDS
         if (me.alive && t in 0f..1f) {
-            val y = camera.screenY(headY(me, alpha)) - above - t * 34f * density
-            drawText(canvas, gainText, camera.screenX(headX(me, alpha)), y, 20f * density, palette.ink[localPlayerId], ((1f - t * t) * 255).toInt())
+            val x = camera.screenX(headX(me, alpha))
+            val y = camera.screenY(headY(me, alpha)) - above - if (still) 0f else t * GainText.RISE_DP * density
+            val size = EffectsConfig.between(GainText.SIZE_SMALL_DP, GainText.SIZE_BIG_DP, gainStrength) * density
+            val pop = if (still) 1f else popIn(seconds / GainText.POP_SECONDS)
+            canvas.save()
+            canvas.scale(pop, pop, x, y)
+            drawText(canvas, gainText, x, y, size, palette.ink[localPlayerId], ((1f - t * t) * 255).toInt())
+            canvas.restore()
         }
+    }
+
+    /** Grows from half size to full, shooting a little past it on the way. */
+    private fun popIn(t: Float): Float {
+        if (t >= 1f) return 1f
+        val u = t.coerceAtLeast(0f) - 1f
+        val s = GainText.POP_OVERSHOOT
+        return 0.5f + 0.5f * (u * u * ((s + 1f) * u + s) + 1f)
     }
 
     /** Text with an outline in the page's colour, readable on top of anything. */
@@ -414,8 +472,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val SCRAPS = 18
         private const val BREAK_TICKS = 26f
         private const val DANGER_RANGE = 24f
-        private const val GAIN_TICKS = 70f
-        private const val MIN_GAIN_SHOWN = 0.2f
         private const val BLACK = 0xFF000000.toInt()
 
         private const val MINI_MAP_RADIUS_DP = 42f
@@ -425,3 +481,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val MINI_MAP_MARGIN_TOP_DP = 16f
     }
 }
+
+/** "+4.6%", or "+5%" when it is exactly that. */
+internal fun gainLabel(percent: Float): String = "+" + String.format(Locale.US, "%.1f", percent).removeSuffix(".0") + "%"

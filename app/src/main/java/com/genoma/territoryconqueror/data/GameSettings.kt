@@ -27,8 +27,11 @@ enum class MatchMode {
 
 /** User preferences, persisted with DataStore by [SettingsRepository]. */
 data class GameSettings(
-    val soundEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
+    val effectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    /** Calmer pictures: no confetti, bounces or moving backgrounds. */
+    val reducedMotion: Boolean = false,
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val musicVolume: Float = 0.45f,
     val effectsVolume: Float = 0.8f,

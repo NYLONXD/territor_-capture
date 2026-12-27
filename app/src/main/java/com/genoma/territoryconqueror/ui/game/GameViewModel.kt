@@ -128,7 +128,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         )
         val session = prepare(density, online = false)
         currentOnlineMatch = null
-        session.startMatch(config, matchTheme, matchMap, settings.characterId)
+        session.startMatch(config, matchTheme, matchMap, settings.characterId, settings.reducedMotion)
     }
 
     /** Shows an online match streamed from the server. */
@@ -136,7 +136,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val session = prepare(density, online = true)
         currentOnlineMatch = match
         lastSentStep = Protocol.headingStep(Heading.NONE)
-        session.startOnline(match, matchTheme, matchMap, onDesync = online::resync)
+        session.startOnline(match, matchTheme, matchMap, container.settingsRepository.current.reducedMotion, onDesync = online::resync)
     }
 
     private fun prepare(density: Float, online: Boolean): GameSession {
@@ -234,7 +234,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
 
     override fun onGameEvents(events: List<GameEvent>, driver: WorldDriver) {
         for (event in events) {
-            feedback.handle(event, driver.localPlayerId)
+            feedback.handle(event, driver.localPlayerId, driver.world.grid)
             if (event is GameEvent.MatchFinished) onMatchFinished(event.result, driver)
         }
     }

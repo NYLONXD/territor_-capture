@@ -26,19 +26,19 @@ class GameSession(
     val loop = GameLoop(GameRenderer(density, characters), listener)
 
     /** @param character id of the player's own character; every rival gets a different one. */
-    fun startMatch(config: GameConfig, theme: GameTheme, map: GameMap, character: String) {
+    fun startMatch(config: GameConfig, theme: GameTheme, map: GameMap, character: String, reducedMotion: Boolean) {
         input.clear()
         loop.setPaused(false)
         val lineup = GameCharacters.lineup(character, config.playerCount, config.seed)
         // Rivals play with their characters' perks too.
         val world = MatchFactory.create(config, input, perks = lineup.map(CharacterPerks::of))
-        loop.setDriver(LocalDriver(world, PlayerPalette.SOLO_NAMES, lineup), theme, map)
+        loop.setDriver(LocalDriver(world, PlayerPalette.SOLO_NAMES, lineup), theme, map, reducedMotion)
     }
 
-    fun startOnline(match: NetworkMatch, theme: GameTheme, map: GameMap, onDesync: () -> Unit) {
+    fun startOnline(match: NetworkMatch, theme: GameTheme, map: GameMap, reducedMotion: Boolean, onDesync: () -> Unit) {
         input.clear()
         loop.setPaused(false)
-        loop.setDriver(NetworkDriver(match).also { it.onDesync = onDesync }, theme, map)
+        loop.setDriver(NetworkDriver(match).also { it.onDesync = onDesync }, theme, map, reducedMotion)
     }
 
     fun setPaused(paused: Boolean) = loop.setPaused(paused)

@@ -59,8 +59,10 @@ import com.genoma.territoryconqueror.ui.store.StoreScreen
 import com.genoma.territoryconqueror.ui.store.StoreViewModel
 import com.genoma.territoryconqueror.ui.setup.MatchSetupScreen
 import com.genoma.territoryconqueror.ui.setup.MatchSetupViewModel
+import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TerritoryTheme
+import com.genoma.territoryconqueror.ui.theme.phoneAnimationsOff
 import com.genoma.territoryconqueror.ui.unlock.UnlockPopups
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,6 +85,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
     // derivedStateOf: only a change of theme (not of the volume, say) recomposes from here.
     val theme by remember { derivedStateOf { GameThemes.byId(settings.value.themeId) } }
     val map by remember { derivedStateOf { GameMaps.byId(settings.value.mapId) } }
+    val calm by remember { derivedStateOf { settings.value.reducedMotion } }
 
     TerritoryTheme(theme) {
         var screen by rememberSaveable { mutableStateOf(Screen.START) }
@@ -204,6 +207,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             LocalClickSound provides clickSound,
             LocalCharacters provides container.characters,
             LocalDemoMatch provides rememberDemoMatch(container.characters, map),
+            LocalReducedMotion provides (calm || phoneAnimationsOff()),
         ) {
             Box(Modifier.fillMaxSize().background(TcColors.Background)) {
                 AnimatedContent(

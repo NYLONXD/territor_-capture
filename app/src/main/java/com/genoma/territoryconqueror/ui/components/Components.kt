@@ -351,43 +351,68 @@ fun SettingSwitchRow(title: String, subtitle: String?, checked: Boolean, onCheck
             Text(title, style = TcType.BodyStrong, color = TcColors.TextPrimary)
             if (subtitle != null) Text(subtitle, style = TcType.Small, color = TcColors.TextMuted)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = TcColors.Accent,
-                uncheckedThumbColor = TcColors.TextSecondary,
-                uncheckedTrackColor = TcColors.Tint.copy(alpha = 0.06f),
-                uncheckedBorderColor = TcColors.StrokeStrong,
-            ),
-        )
+        GameSwitch(checked)
     }
 }
 
+/** Only shows the state: the row around it is what you tap. */
+@Composable
+private fun GameSwitch(checked: Boolean) {
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = TcColors.Accent,
+            uncheckedThumbColor = TcColors.TextSecondary,
+            uncheckedTrackColor = TcColors.Tint.copy(alpha = 0.06f),
+            uncheckedBorderColor = TcColors.StrokeStrong,
+        ),
+    )
+}
+
 /**
- * Volume slider. It keeps a local value while dragging (calling [onPreview] for live feedback) and
- * calls [onCommit] once when released, so storage is written once rather than on every frame.
+ * One kind of sound: a switch, and a volume slider under it. The slider keeps a local value while
+ * dragging (calling [onPreview] for live feedback) and calls [onCommit] once when released, so
+ * storage is written once rather than on every frame.
  */
 @Composable
-fun SettingSliderRow(
+fun VolumeRow(
     title: String,
-    value: Float,
     enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    volume: Float,
     onPreview: (Float) -> Unit,
     onCommit: (Float) -> Unit,
 ) {
-    var local by remember(value) { mutableFloatStateOf(value) }
-    Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).padding(vertical = 4.dp)) {
-        // Screen readers get the name and value from the slider itself, so this row is for the eyes only.
-        Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+    val click = LocalClickSound.current
+    var local by remember(volume) { mutableFloatStateOf(volume) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = enabled, role = Role.Switch) {
+                    click()
+                    onEnabledChange(it)
+                }
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(title, style = TcType.BodyStrong, color = TcColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("${(local * 100).toInt()}%", style = TcType.Number, color = TcColors.TextSecondary)
+            // Screen readers get the volume from the slider itself, so this one is for the eyes only.
+            Text(
+                "${(local * 100).toInt()}%",
+                style = TcType.Number,
+                color = TcColors.TextSecondary,
+                modifier = Modifier.alpha(if (enabled) 1f else 0.4f).clearAndSetSemantics {},
+            )
+            Spacer(Modifier.width(14.dp))
+            GameSwitch(enabled)
         }
         Slider(
             value = local,
             // Lands on an unfocusable child of the slider's node, which TalkBack reads with the value.
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = "$title volume" },
             onValueChange = {
                 local = it
                 onPreview(it)

@@ -221,7 +221,8 @@ server/    Ktor server: RoomManager, Room (one actor coroutine per room), Client
 app/       the Android game
   game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
              GameSurfaceView, GameSession, InputState, HudState, FeedbackDispatcher
-    render/    GameRenderer, PlayerPalette, ColorMath
+    render/    GameRenderer, LandPainter, Particles (reused confetti), PlayerPalette, ColorMath
+  effects/   EffectsConfig (sizes and timings of the match effects)
   online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress,
              InternetMonitor (is the phone online?)
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
@@ -255,10 +256,23 @@ app/       the Android game
 | Bot names in rooms, name and code rules | `core/.../net/Protocol.kt` |
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
 | Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
-| Look and animation of the page: thickness, capture spread, bursts, mini-map | constants in `app/.../game/render/LandPainter.kt` and `GameRenderer.kt` |
+| Match effects: capture fill and glow, confetti, "+x%", score bounce, pop, vibration | `app/.../effects/EffectsConfig.kt` (every size and timing, with what it does) |
+| Look of the page: thickness, borders, bursts, mini-map | constants in `app/.../game/render/LandPainter.kt` and `GameRenderer.kt` |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
-| Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing them) |
+| Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing one; list new ones in `SOUNDS.md`) |
 | Joystick dead zone, how far a swipe must go to steer | `core/.../input/JoystickMath.kt`, `app/.../ui/game/SwipeArea.kt` (`STEP`) |
+
+## Is it smooth?
+
+Debug builds log how the match runs every five seconds:
+
+```
+adb logcat -s ScribblandsFrames
+60 fps, 0 slow of 300, work 3.1 ms (worst 7.9), land rebuild worst 2.4 ms
+```
+
+"Slow" frames came too late for 60 FPS. "Work" is the game thread's time per frame: keep the worst
+under 16.6 ms. (The numbers above only show the format.)
 
 ## Testing
 
@@ -273,7 +287,7 @@ app/       the Android game
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (81 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (121 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),
