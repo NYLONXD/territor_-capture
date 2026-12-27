@@ -19,11 +19,13 @@ import com.genoma.territoryconqueror.data.CoinRewards
 import com.genoma.territoryconqueror.data.CoinReward
 import com.genoma.territoryconqueror.data.Mission
 import com.genoma.territoryconqueror.data.PlayerStats
+import com.genoma.territoryconqueror.effects.EffectsConfig.Results
 import com.genoma.territoryconqueror.game.FeedbackDispatcher
 import com.genoma.territoryconqueror.game.GameLoop
 import com.genoma.territoryconqueror.game.GameSession
 import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.InputState
+import com.genoma.territoryconqueror.game.KnockoutNotice
 import com.genoma.territoryconqueror.game.NetworkDriver
 import com.genoma.territoryconqueror.game.WorldDriver
 import com.genoma.territoryconqueror.online.NetworkMatch
@@ -85,6 +87,11 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
 
     private val _hud = MutableStateFlow(HudState())
     val hud: StateFlow<HudState> = _hud.asStateFlow()
+
+    private val _knockout = MutableStateFlow<KnockoutNotice?>(null)
+
+    /** The latest "You got ...!" or "You're out!" of this match. The screen decides how long it shows. */
+    val knockout: StateFlow<KnockoutNotice?> = _knockout.asStateFlow()
 
     private val _overlay = MutableStateFlow<GameOverlay>(GameOverlay.None)
     val overlay: StateFlow<GameOverlay> = _overlay.asStateFlow()
@@ -149,6 +156,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         _isOnline.value = online
         _overlay.value = GameOverlay.None
         _hud.value = HudState()
+        _knockout.value = null
         return session
     }
 
@@ -237,6 +245,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
             feedback.handle(event, driver.localPlayerId, driver.world.grid)
             if (event is GameEvent.MatchFinished) onMatchFinished(event.result, driver)
         }
+        KnockoutNotice.from(events, driver.localPlayerId, driver.names, driver.characters, driver.world.tick)?.let { _knockout.value = it }
     }
 
     private fun onMatchFinished(result: MatchResult, driver: WorldDriver) {
@@ -245,6 +254,9 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         val names = driver.names
         val characters = driver.characters
         val localId = driver.localPlayerId
+        // Taken out just now, or a while ago and watching since?
+        val world = driver.world
+        val justOut = world.players.getOrNull(localId)?.let { !it.alive && world.tick - it.eliminatedAtTick < world.config.ticksPerSecond } == true
         viewModelScope.launch {
             val update = if (isOnline) null else container.statsRepository.recordMatch(result)
             // Coins for solo and online matches alike; saved now, shown on the game-over card.
@@ -252,7 +264,8 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
             val reward = CoinRewards.forMatch(result, localId, isNewBest = update?.isNewBest == true, perk = perk)
             val coinsBefore = container.profileRepository.load().coins
             val missions = container.profileRepository.recordMatch(reward.total, result, localId, LocalDate.now().toEpochDay())
-            delay(GAME_OVER_DELAY_MS) // let the final capture / elimination animation play
+            // Let the camera pull back and the last capture or knockout play out.
+            delay(if (justOut) Results.DELAY_AFTER_KNOCKOUT_MS else Results.DELAY_MS)
             if (token == matchToken && _session.value != null) {
                 _overlay.value = GameOverlay.GameOver(result, names, characters, localId, isOnline, update?.stats, update?.isNewBest == true, reward, coinsBefore, missions)
             }
@@ -275,7 +288,6 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     }
 
     companion object {
-        private const val GAME_OVER_DELAY_MS = 1700L // the camera pulls back and the last animations play
         private const val SEND_INTERVAL_MS = 33L
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {

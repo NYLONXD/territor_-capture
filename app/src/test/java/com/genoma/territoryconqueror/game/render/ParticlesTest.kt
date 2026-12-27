@@ -41,6 +41,20 @@ class ParticlesTest {
     }
 
     @Test
+    fun `a piece of a broken line stays in view until it comes loose`() {
+        val pool = Particles(4, gravity = 0f, drag = 0f, fade = 0.5f)
+        pool.throwOne(x = 5f, y = 0f, vx = 10f, vy = 0f, size = 1f, life = 1f, spin = 0f, color = 0, delay = 0.2f, angle = 30f, seenWaiting = true)
+        repeat(6) { pool.update(1 / 60f) }
+        assertEquals(1f, pool.opacity(0), 0f)
+        assertEquals(5f, pool.x[0], 0f)
+        assertEquals(30f, pool.angle[0], 0f)
+        assertEquals(0f, pool.grown(0, 0.1f), 0f)
+        repeat(12) { pool.update(1 / 60f) }
+        assertTrue(pool.x[0] > 5f)
+        assertEquals(1f, pool.grown(0, 0.05f), 0f)
+    }
+
+    @Test
     fun `a full pool reuses the oldest place`() {
         val pool = Particles(3)
         for (k in 1..5) pool.throwAt(k.toFloat())

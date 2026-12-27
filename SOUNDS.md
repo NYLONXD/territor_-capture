@@ -12,7 +12,8 @@ time the app starts, and kept as WAV files in the app's cache. Nothing is licens
 | `TRAIL_START` | You leave your land | Original, `SoundSynth.kt` |
 | `TRAIL_COMPLETE` | Your line makes it home; also a draw, and the effects volume slider | Original, `SoundSynth.kt` |
 | `TRAIL_BROKEN` | You run into your own line | Original, `SoundSynth.kt` |
-| `ELIMINATION` | Someone is taken out | Original, `SoundSynth.kt` |
+| `SPLAT` | Someone is taken out and bursts into paint. Deeper when it is you | Original, `SoundSynth.kt` |
+| `ELIMINATION` | The falling tone under the splat | Original, `SoundSynth.kt` |
 | `COUNTDOWN`, `GO` | 3, 2, 1, GO | Original, `SoundSynth.kt` |
 | `VICTORY`, `DEFEAT` | The result; `VICTORY` also when you unlock something | Original, `SoundSynth.kt` |
 | `COIN` | A coin lands in your wallet | Original, `SoundSynth.kt` |

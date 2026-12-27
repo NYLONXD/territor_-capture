@@ -93,10 +93,13 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── DemoMatch.kt             Four bots playing behind the menus
 │   ├── InputState.kt            Thread-safe joystick/keyboard heading
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
+│   ├── KnockoutNotice.kt        GameEvent → "You got Ember!" or "You're out!"
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
-│                                LandPainter (page + land), Particles (a fixed pool of confetti),
+│                                LandPainter (page + land), KnockoutPainter (players bursting into
+│                                paint, with TrailMemory for their line), Impact (screen shake, slow
+│                                motion), Particles (fixed pools: confetti, drops, pieces),
 │                                PlayerPalette, ColorMath
 ├── effects/                     EffectsConfig: every size and timing of the match effects
 │
@@ -248,8 +251,12 @@ smallest angle that does not.
 * **Camera** (`ArenaCamera`): glides after the local player and zooms out a little as their land grows.
   Before and after the match, and while watching, it shows the whole page.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
-  Characters, names, elimination scraps and a danger pulse on your trail are drawn on top, then the
-  mini-map at the top centre of the screen.
+  Characters, names and a danger pulse on your trail are drawn on top, then the mini-map at the top
+  centre of the screen.
+* **Knockouts** (`KnockoutPainter`) are noticed by watching the world, so solo and online look the same.
+  The engine wipes a line the moment its owner is out, so `TrailMemory` keeps a copy to break into
+  pieces. When you are out, effects run on a slower clock (`effectNow`) for a second and the camera
+  moves in. The match itself never slows down, so online play stays in step.
 * **Characters** are SVG files parsed once into paths. Three marker blues in a file are swapped for the
   player's own shades, and the groups `eyes` and `pupils` move towards the heading; characters drawn
   from above (`data-turns`) rotate instead. All `Paint` and `Path` objects are reused, so nothing is allocated per frame.

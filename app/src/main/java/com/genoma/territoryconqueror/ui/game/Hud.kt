@@ -150,7 +150,7 @@ fun BoxScope.GameHud(
 
 /** A see-through card, so text stays readable over any colour on the page. */
 @Composable
-private fun Modifier.hudCard(shape: Shape = RoundedCornerShape(18.dp)): Modifier =
+internal fun Modifier.hudCard(shape: Shape = RoundedCornerShape(18.dp)): Modifier =
     clip(shape).background(TcColors.Surface.copy(alpha = 0.82f))
 
 /** Replaces the joystick once you are out of an online match that the others play on. */

@@ -103,6 +103,103 @@ object EffectsConfig {
         const val BOUNCE_BIG = 0.34f
     }
 
+    /** A player bursting into paint, and their line breaking apart. */
+    object Knockout {
+        /** Splashes on the page, and drops and pieces in the air, that can be there at once. */
+        const val SPLASH_POOL = 28
+        const val FLYING_POOL = 210
+
+        /** The character swells and fades: how long that takes, and by how much. */
+        const val BURST_SECONDS = 0.2f
+        const val BURST_GROWTH = 0.7f
+
+        /** The big splash where they were (from its centre to its edge), and the depth of its wet edge. */
+        const val SPLASH_SIZE = 6.5f
+        const val SPLASH_DEPTH = 0.45f
+
+        /** Splashes take this long to land, stay, and fade in the last part of their life. */
+        const val SPLASH_GROW_SECONDS = 0.16f
+        const val SPLASH_SECONDS = 2.4f
+        const val SPLASH_FADE = 0.4f
+
+        /** Small splashes around it: how many, how large and how far away. */
+        const val SMALL_SPLASHES = 6
+        const val SMALL_SPLASH_MIN = 0.9f
+        const val SMALL_SPLASH_MAX = 2.1f
+        const val SMALL_REACH_MIN = 7f
+        const val SMALL_REACH_MAX = 13f
+
+        /** Drops of paint flying off, in cells and cells per second. */
+        const val DROPS = 26
+        const val DROP_MIN = 0.45f
+        const val DROP_MAX = 1.25f
+        const val DROP_SPEED_MIN = 14f
+        const val DROP_SPEED_MAX = 38f
+        const val DROP_LIFE_MIN = 0.45f
+        const val DROP_LIFE_MAX = 0.85f
+
+        /** How fast drops and pieces start up the screen, come down again and lose speed. */
+        const val LIFT = 8f
+        const val GRAVITY = 30f
+        const val DRAG = 2.2f
+
+        /** The line: at most this many pieces, each at least this long, all loose after BREAK_SECONDS. */
+        const val PIECES = 40
+        const val PIECE_LENGTH = 2.6f
+        const val BREAK_SECONDS = 0.3f
+
+        /** How the pieces come away: speed, how long they live, turns per second. */
+        const val PIECE_SPEED = 7f
+        const val PIECE_LIFT = 6f
+        const val PIECE_LIFE_MIN = 0.45f
+        const val PIECE_LIFE_MAX = 0.85f
+        const val PIECE_SPIN = 1.1f
+    }
+
+    /** The screen shaking when someone bursts. Off with reduced motion. */
+    object Shake {
+        const val SECONDS = 0.35f
+        const val SWINGS_PER_SECOND = 13f
+
+        /** How far it moves at first: you are out, you got someone, others on your screen. */
+        const val YOU_ARE_OUT_DP = 7f
+        const val YOU_GOT_ONE_DP = 4f
+        const val OTHERS_DP = 1.5f
+    }
+
+    /** When you are taken out. Only the effects slow down: an online match runs on for the others. */
+    object SlowMotion {
+        /** How long it lasts, its last part speeding up again, and how fast effects run in it. */
+        const val SECONDS = 1.1f
+        const val EASE_OUT_SECONDS = 0.35f
+        const val SPEED = 0.3f
+
+        /** The camera moves in on the spot: the part of the usual view it shows, and how quickly. */
+        const val ZOOM = 0.75f
+        const val CAMERA_QUICKNESS = 6f
+    }
+
+    /** "You got Ember!" and "You're out!". */
+    object Banner {
+        const val IN_MS = 260
+        const val OUT_MS = 200
+
+        /** How long each stays. */
+        const val YOU_GOT_ONE_MS = 1500L
+        const val YOU_ARE_OUT_MS = 1900L
+
+        /** How far below the middle of the screen. */
+        const val BELOW_CENTRE_DP = 96
+    }
+
+    /** From the end of a match to its results. */
+    object Results {
+        const val DELAY_MS = 1700L
+
+        /** When you were taken out at that moment: room for the slow motion. */
+        const val DELAY_AFTER_KNOCKOUT_MS = 2300L
+    }
+
     /** Volumes are shares of the player's own effects volume. A pitch of 1 is the sound as made. */
     object Sound {
         const val POP_VOLUME_SMALL = 0.55f
@@ -120,6 +217,15 @@ object EffectsConfig {
 
         /** The two quiet notes of any line that made it home. */
         const val TRAIL_DONE_VOLUME = 0.3f
+
+        /** Someone bursting: a splat of paint, with the falling tone under it at a share of its volume. */
+        const val YOU_GOT_ONE_VOLUME = 1f
+        const val YOU_GOT_ONE_PITCH = 1f
+        const val YOU_ARE_OUT_VOLUME = 0.9f
+        const val YOU_ARE_OUT_PITCH = 0.75f
+        const val OTHERS_OUT_VOLUME = 0.35f
+        const val OTHERS_OUT_PITCH = 1.2f
+        const val FALL_SHARE = 0.75f
     }
 
     object Vibration {

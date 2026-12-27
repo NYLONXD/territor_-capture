@@ -21,14 +21,15 @@ import com.genoma.territoryconqueror.effects.EffectsConfig
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
 import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
 import com.genoma.territoryconqueror.effects.EffectsConfig.GainText
+import com.genoma.territoryconqueror.effects.EffectsConfig.SlowMotion
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
 import java.util.Locale
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -38,8 +39,9 @@ import kotlin.math.sin
  * Runs on the game thread between simulation steps, so it always sees a consistent snapshot.
  *
  * Layers, bottom to top: the map around the page ([MapPainter]), the round page with everyone's land
- * ([LandPainter]), trails, effects, heads with names, and the mini-map. A camera ([ArenaCamera]) follows the local player; before and after
- * the match, and while watching, it shows the whole page. The effects' sizes and timings are in
+ * ([LandPainter]), paint on the page, trails, effects, heads with names, and the mini-map. A camera
+ * ([ArenaCamera]) follows the local player; before and after the match, and while watching, it shows
+ * the whole page. Knockouts are [KnockoutPainter]'s. The effects' sizes and timings are in
  * [EffectsConfig].
  *
  * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
@@ -60,6 +62,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     private val land = LandPainter()
     private val scenery = MapPainter()
     private val confetti = Particles(Confetti.POOL)
+    private val knockouts = KnockoutPainter(density)
 
     /** No confetti, bounces or map motion, by the player's choice ([startMatch]) or the phone's. */
     private var reducedMotion = false
@@ -70,6 +73,9 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     private var renderedGrid: Grid? = null
     private var lastNow = 0f
+
+    /** The time effects run on, in ticks: like the match's, but slower in slow motion. */
+    private var effectNow = 0f
 
     private val trailPath = Path()
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -121,10 +127,13 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
-        val dt = timeSinceLastFrame(world, now, localPlayerId)
+        val dt = beginFrame(world, now, localPlayerId)
         moveCamera(world, alpha, dt, localPlayerId)
-        drawPage(canvas, world, alpha, now, dt, localPlayerId)
+        canvas.save()
+        canvas.translate(knockouts.shakeX, knockouts.shakeY)
+        drawPage(canvas, world, alpha, now, localPlayerId)
         drawLabels(canvas, world, alpha, now, localPlayerId, names)
+        canvas.restore()
         if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
     }
 
@@ -135,7 +144,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun renderScenery(canvas: Canvas, world: World, alpha: Float, now: Float) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
-        val dt = timeSinceLastFrame(world, now, PlayerIds.NONE)
+        val dt = beginFrame(world, now, PlayerIds.NONE)
         val seconds = now / world.config.ticksPerSecond
         camera.moveTowards(
             targetX = world.grid.center + cos(seconds * 0.07f) * world.grid.radius * 0.3f,
@@ -144,44 +153,56 @@ class GameRenderer(private val density: Float, private val characters: Character
             dt = dt,
             quickness = 1f,
         )
-        drawPage(canvas, world, alpha, now, dt, PlayerIds.NONE)
+        drawPage(canvas, world, alpha, now, PlayerIds.NONE)
     }
 
-    /** In seconds. Also notices a new match and starts over. */
-    private fun timeSinceLastFrame(world: World, now: Float, localPlayerId: Int): Float {
+    /**
+     * Moves the effects on, and starts over for a new match. Returns the time since the last frame in
+     * seconds.
+     */
+    private fun beginFrame(world: World, now: Float, localPlayerId: Int): Float {
         if (world.grid !== renderedGrid) {
             renderedGrid = world.grid
             camera.reset()
             lastNow = now
+            effectNow = now
             seenCapturedCells = world.players.getOrNull(localPlayerId)?.capturedCells ?: 0
             gainStart = Float.NEGATIVE_INFINITY
             confetti.clear()
+            knockouts.reset(world)
         }
         val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
         lastNow = now
+        still = reducedMotion || !ValueAnimator.areAnimatorsEnabled()
+        knockouts.update(world, now, dt, palette, trailWidths, view, still, localPlayerId)
+        val slowed = dt * knockouts.speed
+        effectNow += slowed * world.config.ticksPerSecond
+        confetti.update(slowed)
         return dt
     }
 
-    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, dt: Float, localPlayerId: Int) {
-        still = reducedMotion || !ValueAnimator.areAnimatorsEnabled()
+    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
         // Behind the menus, captures stay quiet: no confetti under the buttons.
         val scraps = if (still || localPlayerId == PlayerIds.NONE) null else confetti
-        confetti.update(dt)
-        land.update(world, now, palette, scraps, still, localPlayerId)
+        land.update(world, effectNow, palette, scraps, still, localPlayerId)
         scenery.prepare(world.grid)
         // The map's own motion (water, falling leaves) stops too.
-        scenery.time = if (still) 0f else now / world.config.ticksPerSecond
-        val halfWidth = camera.viewWidth / 2 / camera.scale
-        val halfHeight = camera.viewHeight / 2 / camera.scale
+        scenery.time = if (still) 0f else effectNow / world.config.ticksPerSecond
+        // A shaking picture shows a little more at the sides.
+        val shaken = max(abs(knockouts.shakeX), abs(knockouts.shakeY))
+        val halfWidth = (camera.viewWidth / 2 + shaken) / camera.scale
+        val halfHeight = (camera.viewHeight / 2 + shaken) / camera.scale
         view.set(camera.x - halfWidth, camera.y - halfHeight, camera.x + halfWidth, camera.y + halfHeight)
         canvas.save()
         canvas.translate(camera.viewWidth / 2, camera.viewHeight / 2)
         canvas.scale(camera.scale, camera.scale)
         canvas.translate(-camera.x, -camera.y)
         scenery.drawSurroundings(canvas, view)
-        land.draw(canvas, palette, now, scenery, view)
+        land.draw(canvas, palette, effectNow, scenery, view)
+        knockouts.drawSplashes(canvas, view) // under every line, so they never hide one
         drawTrails(canvas, world, alpha, now, localPlayerId)
-        drawEffects(canvas, world, alpha, now)
+        drawTrailBreaks(canvas, world, alpha, now)
+        knockouts.drawFlying(canvas, world, palette, sprites, SPRITE_SIZE, view)
         drawConfetti(canvas)
         if (!still) scenery.drawDrift(canvas, view) // falling leaves pass under the players
         drawHeads(canvas, world, alpha, now, localPlayerId)
@@ -204,6 +225,11 @@ class GameRenderer(private val density: Float, private val characters: Character
     }
 
     private fun moveCamera(world: World, alpha: Float, dt: Float, localPlayerId: Int) {
+        if (knockouts.holding) {
+            // You were just taken out: a close look in slow motion, then back to the whole page.
+            camera.moveTowards(knockouts.holdX, knockouts.holdY, ArenaCamera.followCells(0f) * SlowMotion.ZOOM, dt, SlowMotion.CAMERA_QUICKNESS)
+            return
+        }
         if (!following(world, localPlayerId)) {
             camera.moveTowards(world.grid.center, world.grid.center, ArenaCamera.overviewCells(world.grid.size), dt, quickness = 2.5f)
             return
@@ -307,18 +333,14 @@ class GameRenderer(private val density: Float, private val characters: Character
             sprites.getOrNull(p.id)?.draw(
                 canvas, x, y, SPRITE_SIZE, palette.theme.players[p.id],
                 heading = headingOf(p, alpha),
-                tilt = sin(now * 0.3f + p.id) * 6f, // a little waddle
+                tilt = sin(effectNow * 0.3f + p.id) * 6f, // a little waddle
             )
         }
     }
 
-    private fun drawEffects(canvas: Canvas, world: World, alpha: Float, now: Float) {
+    /** Someone ran into their own line and lost it: a quick ring around the head. */
+    private fun drawTrailBreaks(canvas: Canvas, world: World, alpha: Float, now: Float) {
         for (p in world.players) {
-            val sinceElimination = now - p.eliminatedAtTick
-            if (!p.alive && sinceElimination >= 0f && sinceElimination < BURST_TICKS) {
-                drawBurst(canvas, p, sinceElimination / BURST_TICKS)
-            }
-            // Broken trail: a quick ring around the head.
             val sinceBreak = now - p.lastTrailBreakTick
             if (p.alive && sinceBreak >= 0f && sinceBreak < BREAK_TICKS) {
                 val t = sinceBreak / BREAK_TICKS
@@ -345,25 +367,6 @@ class GameRenderer(private val density: Float, private val characters: Character
             canvas.rotate(confetti.angle[i])
             canvas.scale(1f, 0.3f + 0.7f * abs(cos(confetti.angle[i] * 0.03f)))
             canvas.drawRect(-half, -half * 0.65f, half, half * 0.65f, fillPaint)
-            canvas.restore()
-        }
-    }
-
-    /** An eliminated player bursts into scraps of paper. */
-    private fun drawBurst(canvas: Canvas, p: Player, t: Float) {
-        ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - t) * 200).toInt())
-        ringPaint.strokeWidth = 1.6f * (1f - t) + 0.1f
-        canvas.drawCircle(p.x, p.y, HEAD_RADIUS * (1f + t * 3.2f), ringPaint)
-        val slowing = 1f - (1f - t) * (1f - t)
-        for (i in 0 until SCRAPS) {
-            val angle = (i * 2 * PI / SCRAPS + i % 3 * 0.35).toFloat()
-            val reach = HEAD_RADIUS * (2.2f + (i * 7 % 5) * 0.75f) * slowing
-            val size = (0.8f + (i * 5 % 4) * 0.28f) * (1f - t * 0.6f)
-            fillPaint.color = ColorMath.withAlpha(if (i % 3 == 0) palette.trailCore[p.id] else palette.player[p.id], ((1f - t * t) * 255).toInt())
-            canvas.save()
-            canvas.translate(p.x + cos(angle) * reach, p.y + sin(angle) * reach)
-            canvas.rotate(i * 40f + t * 300f * if (i % 2 == 0) 1 else -1)
-            canvas.drawRect(-size, -size * 0.6f, size, size * 0.6f, fillPaint)
             canvas.restore()
         }
     }
@@ -468,8 +471,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val LOOK_AHEAD = 7f
         private const val SWOOP_SECONDS = 2f
         private const val SCENERY_CELLS = 104f
-        private const val BURST_TICKS = 46f
-        private const val SCRAPS = 18
         private const val BREAK_TICKS = 26f
         private const val DANGER_RANGE = 24f
         private const val BLACK = 0xFF000000.toInt()

@@ -14,6 +14,9 @@ enum class SoundEffect {
     /** New land popping up. Played deeper for bigger captures. */
     POP,
     ELIMINATION,
+
+    /** A character bursting into paint. */
+    SPLAT,
     TRAIL_BROKEN,
     VICTORY,
     DEFEAT,
@@ -58,6 +61,16 @@ object SoundSynth {
         SoundEffect.ELIMINATION -> render(0.5f, peak = 0.8f) {
             tone(it, 0f, 0.4f, 560f, 90f, gain = 1f, decay = 7f, harmonic = 0.35f)
             noise(it, 0f, 0.16f, gain = 0.45f, decay = 22f)
+        }
+
+        SoundEffect.SPLAT -> render(0.42f, peak = 0.8f) {
+            // A wet slap with a thud under it, then three drops landing around it.
+            noise(it, 0f, 0.1f, gain = 1f, decay = 34f)
+            tone(it, 0f, 0.14f, 240f, 70f, gain = 0.9f, decay = 20f, harmonic = 0.3f, attack = 0.002f)
+            noise(it, 0.07f, 0.12f, gain = 0.45f, decay = 30f)
+            tone(it, 0.16f, 0.05f, 620f, 900f, gain = 0.26f, decay = 40f, attack = 0.002f)
+            tone(it, 0.235f, 0.05f, 780f, 1060f, gain = 0.2f, decay = 40f, attack = 0.002f)
+            tone(it, 0.32f, 0.05f, 540f, 800f, gain = 0.14f, decay = 40f, attack = 0.002f)
         }
 
         SoundEffect.TRAIL_BROKEN -> render(0.3f, peak = 0.6f) {

@@ -42,6 +42,7 @@ fun GameScreen(
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val hud by viewModel.hud.collectAsStateWithLifecycle()
+    val knockout by viewModel.knockout.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
@@ -96,6 +97,7 @@ fun GameScreen(
 
         GameHud(hud, settings.controlStyle, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
         CountdownOverlay(hud)
+        KnockoutBanner(knockout)
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
         // Box has no pointer input, so with no overlay the touches still reach the HUD beneath.

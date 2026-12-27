@@ -44,16 +44,16 @@ class FeedbackDispatcher(
 
             is GameEvent.PlayerEliminated -> when {
                 isLocal(event.playerId) -> {
-                    sound.play(SoundEffect.ELIMINATION, volume = 0.9f, rate = 0.75f)
+                    knockedOut(Sound.YOU_ARE_OUT_VOLUME, Sound.YOU_ARE_OUT_PITCH)
                     haptics.defeat()
                 }
 
                 isLocal(event.byPlayerId) -> {
-                    sound.play(SoundEffect.ELIMINATION, volume = 1f)
+                    knockedOut(Sound.YOU_GOT_ONE_VOLUME, Sound.YOU_GOT_ONE_PITCH)
                     haptics.elimination()
                 }
 
-                else -> sound.play(SoundEffect.ELIMINATION, volume = 0.35f, rate = 1.2f)
+                else -> knockedOut(Sound.OTHERS_OUT_VOLUME, Sound.OTHERS_OUT_PITCH)
             }
 
             is GameEvent.MatchFinished -> when (event.result.outcomeFor(localPlayerId)) {
@@ -62,6 +62,12 @@ class FeedbackDispatcher(
                 MatchOutcome.DRAW -> sound.play(SoundEffect.TRAIL_COMPLETE)
             }
         }
+    }
+
+    /** The splat of someone bursting into paint, and a falling tone under it. */
+    private fun knockedOut(volume: Float, pitch: Float) {
+        sound.play(SoundEffect.SPLAT, volume = volume, rate = pitch)
+        sound.play(SoundEffect.ELIMINATION, volume = volume * Sound.FALL_SHARE, rate = pitch)
     }
 
     /** A pop and a tap for every capture; the bigger it is, the deeper the pop and the more of the chime. */
