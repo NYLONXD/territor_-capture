@@ -2,7 +2,6 @@ package com.genoma.territoryconqueror.ui.game
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +39,7 @@ import com.genoma.territoryconqueror.effects.EffectsConfig.Banner
 import com.genoma.territoryconqueror.game.KnockoutNotice
 import com.genoma.territoryconqueror.ui.components.CharacterImage
 import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
+import com.genoma.territoryconqueror.ui.theme.Springy
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.delay
@@ -129,6 +129,3 @@ private fun YouAreOut(how: String?) {
         }
     }
 }
-
-/** Shoots a little past the end and comes back. */
-private val Springy = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)

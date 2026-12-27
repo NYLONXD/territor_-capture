@@ -35,6 +35,9 @@ class GameLoop(
 
         /** Called on the game thread with this frame's events. Do not keep the list. */
         fun onGameEvents(events: List<GameEvent>, driver: WorldDriver)
+
+        /** Called on the game thread for each beat of the warning on your line, [strength] above 0 up to 1. */
+        fun onDangerBeat(strength: Float)
     }
 
     private val thread = HandlerThread("TerritoryGameLoop", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
@@ -157,6 +160,8 @@ class GameLoop(
             listener.onGameEvents(eventBuffer, d)
             eventBuffer.clear()
         }
+        val beat = renderer.takeDangerBeat()
+        if (beat > 0f) listener.onDangerBeat(beat)
         if (++framesSinceHud >= HUD_INTERVAL_FRAMES || world.phase != lastPhase) {
             framesSinceHud = 0
             lastPhase = world.phase

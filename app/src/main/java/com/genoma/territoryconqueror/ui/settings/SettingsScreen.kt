@@ -92,7 +92,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenStore
                 Spacer(Modifier.height(14.dp))
                 Text("Controls", style = TcType.BodyStrong, color = TcColors.TextPrimary)
                 Spacer(Modifier.height(8.dp))
-                ControlStylePicker(settings.controlStyle, viewModel::setControlStyle)
+                ControlStylePicker(settings.controlStyle, viewModel::setControlStyle, settings.thumbSide, viewModel::setThumbSide)
                 Spacer(Modifier.height(20.dp))
                 Text("Opponent difficulty", style = TcType.BodyStrong, color = TcColors.TextPrimary)
                 Spacer(Modifier.height(8.dp))

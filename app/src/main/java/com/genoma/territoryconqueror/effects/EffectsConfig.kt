@@ -279,6 +279,69 @@ object EffectsConfig {
         const val CAMERA_QUICKNESS = 6f
     }
 
+    /** The warning when a rival comes close to cutting your line. Distances in cells: rivals run about 24 a second. */
+    object Danger {
+        /** The line starts to glow with a rival this close to it, and glows most at the second number. */
+        const val RANGE = 28f
+        const val WORST_AT = 6f
+        const val GLOW_QUICKNESS = 10f
+
+        /** A heartbeat starts this close, and stops once they are this far away again. */
+        const val BEAT_AT = 22f
+        const val CALM_AT = 25f
+
+        /** Beats per second, far and near. More than 3 would flicker. */
+        const val BEATS_PER_SECOND_FAR = 1.8f
+        const val BEATS_PER_SECOND_NEAR = 3f
+
+        /** Each beat swells the line by this share of its width, for this long. */
+        const val SWELL = 0.35f
+        const val PULSE_SECONDS = 0.3f
+
+        /** Opacity of the glow (1 to 255) between beats, and how much a beat adds. */
+        const val GLOW = 90f
+        const val GLOW_BEAT = 120f
+    }
+
+    /** The scoreboard. */
+    object Ranking {
+        /** Rows sliding past each other when players change places. */
+        const val SLIDE_MS = 380
+
+        /** The bars behind the names growing and shrinking. */
+        const val BAR_MS = 350
+    }
+
+    /** 3, 2, 1, GO! */
+    object Countdown {
+        const val POP_MS = 300
+        const val OUT_MS = 180
+
+        /** The size each one pops up from. */
+        const val START_SCALE = 0.4f
+    }
+
+    /** The end of a match: the clock pulses red and ticks. */
+    object LastSeconds {
+        const val FROM = 10
+
+        /** The last few ticks are higher. */
+        const val FINAL = 3
+
+        /** Each second: how much larger the time jumps, how long it takes to settle, how red the card is. */
+        const val GROWTH = 0.2f
+        const val PULSE_MS = 620
+        const val RED = 0.14f
+        const val RED_BEAT = 0.3f
+    }
+
+    /** The joystick: hidden until you touch, then it grows under your thumb. */
+    object Joystick {
+        const val APPEAR_MS = 110
+        const val FADE_MS = 180
+        const val START_SCALE = 0.7f
+    }
+
     /** "You got Ember!" and "You're out!". */
     object Banner {
         const val IN_MS = 260
@@ -326,6 +389,18 @@ object EffectsConfig {
         const val OTHERS_OUT_VOLUME = 0.35f
         const val OTHERS_OUT_PITCH = 1.2f
         const val FALL_SHARE = 0.75f
+
+        /** The heartbeat while a rival is close to your line, far and near. */
+        const val DANGER_VOLUME_FAR = 0.3f
+        const val DANGER_VOLUME_NEAR = 0.85f
+        const val DANGER_PITCH_FAR = 0.95f
+        const val DANGER_PITCH_NEAR = 1.25f
+
+        /** The clock in the last seconds, and its last few ticks. */
+        const val TICK_VOLUME = 0.5f
+        const val TICK_PITCH = 1f
+        const val FINAL_TICK_VOLUME = 0.75f
+        const val FINAL_TICK_PITCH = 1.35f
     }
 
     object Vibration {

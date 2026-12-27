@@ -103,7 +103,7 @@ private fun points(vararg xy: Float) = List(xy.size / 2) { Offset(xy[it * 2], xy
 private val STEPS = listOf(
     Step(
         "01", "Leave home",
-        "Drag on the left side of the screen to steer in any direction. Outside your land you draw a trail.",
+        "Touch the left side of the screen and drag to steer (Settings has a right thumb option). Outside your land you draw a trail.",
         listOf(Blob(YOU, points(6f, 24f, 14f, 10f, 28f, 10f, 34f, 24f, 28f, 40f, 12f, 40f))),
         listOf(YOU to points(32f, 22f, 42f, 14f, 54f, 18f, 62f, 28f)),
     ),

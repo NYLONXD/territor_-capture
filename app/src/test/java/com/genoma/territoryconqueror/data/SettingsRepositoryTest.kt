@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +53,13 @@ class SettingsRepositoryTest {
         repository.setEffectsEnabled(false)
         assertTrue(repository.load().musicEnabled)
         assertFalse(repository.load().effectsEnabled)
+    }
+
+    @Test
+    fun `the joystick is on the left until you choose the right, and stays there`() = runBlocking {
+        assertEquals(ThumbSide.LEFT, repository.load().thumbSide)
+        repository.setThumbSide(ThumbSide.RIGHT)
+        assertEquals(ThumbSide.RIGHT, repository.load().thumbSide)
     }
 
     @Test

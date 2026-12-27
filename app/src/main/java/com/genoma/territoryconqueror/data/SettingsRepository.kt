@@ -52,6 +52,7 @@ class SettingsRepository(
     suspend fun setCharacterId(id: String) = dataStore.edit { it[CHARACTER_ID] = id }
     suspend fun setMapId(id: String) = dataStore.edit { it[MAP_ID] = id }
     suspend fun setControlStyle(style: ControlStyle) = dataStore.edit { it[CONTROL_STYLE] = style.name }
+    suspend fun setThumbSide(side: ThumbSide) = dataStore.edit { it[THUMB_SIDE] = side.name }
 
     /** Equips a store item: play as this character, in this theme, on this map (from the next match). */
     suspend fun use(item: StoreItem) {
@@ -109,6 +110,7 @@ class SettingsRepository(
             mapId = this[MAP_ID]?.takeIf { GameMaps.byIdOrNull(it) != null } ?: defaults.mapId,
             controlStyle = this[CONTROL_STYLE]?.let { name -> ControlStyle.entries.firstOrNull { it.name == name } }
                 ?: defaults.controlStyle,
+            thumbSide = this[THUMB_SIDE]?.let { name -> ThumbSide.entries.firstOrNull { it.name == name } } ?: defaults.thumbSide,
             matchMode = this[MATCH_MODE]?.let { name -> MatchMode.entries.firstOrNull { it.name == name } } ?: defaults.matchMode,
             mapSize = this[MAP_SIZE]?.let { name -> MapSize.entries.firstOrNull { it.name == name } } ?: defaults.mapSize,
             soloBots = this[SOLO_BOTS]?.takeIf { it in GameSettings.SOLO_BOTS } ?: defaults.soloBots,
@@ -135,6 +137,7 @@ class SettingsRepository(
         val CHARACTER_ID = stringPreferencesKey("character_id")
         val MAP_ID = stringPreferencesKey("map_id")
         val CONTROL_STYLE = stringPreferencesKey("control_style")
+        val THUMB_SIDE = stringPreferencesKey("thumb_side")
         val MATCH_MODE = stringPreferencesKey("match_mode")
         val MAP_SIZE = stringPreferencesKey("map_size")
         val SOLO_BOTS = intPreferencesKey("solo_bots")

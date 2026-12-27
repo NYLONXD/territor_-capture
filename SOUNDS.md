@@ -15,6 +15,8 @@ time the app starts, and kept as WAV files in the app's cache. Nothing is licens
 | `SPLAT` | Someone is taken out and bursts into paint. Deeper when it is you | Original, `SoundSynth.kt` |
 | `ELIMINATION` | The falling tone under the splat | Original, `SoundSynth.kt` |
 | `COUNTDOWN`, `GO` | 3, 2, 1, GO | Original, `SoundSynth.kt` |
+| `DANGER` | A heartbeat while a rival is close to your line. Louder and higher the closer they are | Original, `SoundSynth.kt` |
+| `TICK` | Each of the last 10 seconds. The last three are higher | Original, `SoundSynth.kt` |
 | `VICTORY`, `DEFEAT` | The result; `VICTORY` also when you unlock something | Original, `SoundSynth.kt` |
 | `COIN` | A coin lands in your wallet | Original, `SoundSynth.kt` |
 | `CLICK` | Buttons | Original, `SoundSynth.kt` |

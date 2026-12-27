@@ -22,6 +22,12 @@ enum class SoundEffect {
     DEFEAT,
     COUNTDOWN,
     GO,
+
+    /** A heartbeat: a rival is close to your line. Played louder and higher the closer they are. */
+    DANGER,
+
+    /** The clock in the last seconds of a match. */
+    TICK,
     CLICK,
 
     /** A coin landing in the wallet. Played a little higher for each coin of a run. */
@@ -100,6 +106,18 @@ object SoundSynth {
         SoundEffect.GO -> render(0.4f, peak = 0.6f) {
             tone(it, 0f, 0.34f, 1320f, 1320f, gain = 1f, decay = 9f, harmonic = 0.25f)
             tone(it, 0f, 0.34f, 660f, 660f, gain = 0.4f, decay = 9f)
+        }
+
+        SoundEffect.DANGER -> render(0.24f, peak = 0.62f) {
+            // Two knocks, like a heart. High enough for a phone's small speaker.
+            tone(it, 0f, 0.1f, 330f, 190f, gain = 1f, decay = 30f, harmonic = 0.4f, attack = 0.003f)
+            tone(it, 0.11f, 0.12f, 270f, 150f, gain = 0.75f, decay = 28f, harmonic = 0.4f, attack = 0.003f)
+        }
+
+        SoundEffect.TICK -> render(0.07f, peak = 0.5f) {
+            // A knock on wood.
+            tone(it, 0f, 0.06f, 1250f, 1150f, gain = 1f, decay = 65f, harmonic = 0.35f, attack = 0.001f)
+            noise(it, 0f, 0.012f, gain = 0.3f, decay = 220f)
         }
 
         SoundEffect.CLICK -> render(0.035f, peak = 0.32f) {

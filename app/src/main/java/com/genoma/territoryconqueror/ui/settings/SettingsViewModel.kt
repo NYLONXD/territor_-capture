@@ -14,6 +14,7 @@ import com.genoma.territoryconqueror.data.GameSettings
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
+import com.genoma.territoryconqueror.data.ThumbSide
 import com.genoma.territoryconqueror.store.StoreCatalog
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ class SettingsViewModel(
     fun setMatchDuration(seconds: Int) = save { repository.setMatchDuration(seconds) }
     fun setCaptureEnemyTerritory(enabled: Boolean) = save { repository.setCaptureEnemyTerritory(enabled) }
     fun setControlStyle(style: ControlStyle) = save { repository.setControlStyle(style) }
+    fun setThumbSide(side: ThumbSide) = save { repository.setThumbSide(side) }
 
     /**
      * Uses theme [id] if the player owns it (locked themes are bought in the store first). Menus

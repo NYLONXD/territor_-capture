@@ -1,14 +1,12 @@
 package com.genoma.territoryconqueror.ui.game
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -38,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,69 +45,76 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.data.ControlStyle
+import com.genoma.territoryconqueror.data.ThumbSide
 import com.genoma.territoryconqueror.effects.EffectsConfig
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
+import com.genoma.territoryconqueror.effects.EffectsConfig.Countdown
+import com.genoma.territoryconqueror.effects.EffectsConfig.LastSeconds
+import com.genoma.territoryconqueror.effects.EffectsConfig.Ranking
 import com.genoma.territoryconqueror.effects.EffectsConfig.Score
 import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.PlayerHud
+import com.genoma.territoryconqueror.game.isLastSeconds
 import com.genoma.territoryconqueror.ui.components.CharacterImage
 import com.genoma.territoryconqueror.ui.components.CircleIconButton
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
+import com.genoma.territoryconqueror.ui.theme.Springy
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Minimal HUD floating over the page: your score at the top left, timer, pause and scoreboard at the
- * top right, and the steering: a joystick on the left half of the screen, or the whole screen to
- * swipe on ([controlStyle]). The renderer draws the mini-map at the top centre, between the two.
+ * top right, and the steering: a joystick on the half of the screen under your thumb ([thumbSide]), or
+ * the whole screen to swipe on ([controlStyle]). The renderer draws the mini-map at the top centre,
+ * between the two.
  */
 @Composable
 fun BoxScope.GameHud(
     hud: HudState,
     controlStyle: ControlStyle,
+    thumbSide: ThumbSide,
     onPause: () -> Unit,
     onHeading: (Float) -> Unit,
 ) {
     // Under everything else, so the pause button still gets its taps.
     if (!hud.spectating) {
         when (controlStyle) {
-            ControlStyle.JOYSTICK ->
-                JoystickArea(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.5f), onHeading)
+            ControlStyle.JOYSTICK -> JoystickArea(
+                Modifier
+                    .align(if (thumbSide == ThumbSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.5f),
+                onHeading,
+            )
 
-            ControlStyle.SWIPE -> {
-                SwipeArea(Modifier.fillMaxSize(), onHeading)
-                // There is nothing to see until you touch: say so while the countdown runs.
-                if (hud.phase == MatchPhase.COUNTDOWN) {
-                    Text(
-                        "Swipe anywhere to steer",
-                        style = TcType.BodyStrong,
-                        color = TcColors.TextPrimary,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 28.dp)
-                            .hudCard()
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                    )
-                }
-            }
+            ControlStyle.SWIPE -> SwipeArea(Modifier.fillMaxSize(), onHeading)
         }
     }
     YourScore(
@@ -125,15 +131,15 @@ fun BoxScope.GameHud(
             .align(Alignment.TopEnd)
             .displayCutoutPadding()
             .padding(end = 20.dp, top = 16.dp)
-            .width(188.dp),
+            .width(180.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MatchTimer(hud, Modifier.weight(1f).hudCard().padding(horizontal = 16.dp, vertical = 6.dp))
-            Spacer(Modifier.width(10.dp))
+            MatchTimer(hud, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
             CircleIconButton(Glyph.PAUSE, "Pause", onPause, NoKeyboardFocus.hudCard(CircleShape), size = 46.dp)
         }
-        Spacer(Modifier.height(10.dp))
-        Scoreboard(hud.players, Modifier.hudCard().padding(horizontal = 14.dp, vertical = 12.dp))
+        Spacer(Modifier.height(8.dp))
+        Scoreboard(hud.players, Modifier.hudCard().padding(5.dp))
     }
     if (hud.spectating) {
         SpectatorNote(
@@ -235,113 +241,174 @@ private fun ScoreNumber(percent: Float, style: TextStyle) {
 /** Up, a little too far down, and settled: 0 at both ends, 1 at the top. */
 internal fun bounceWave(t: Float): Float = 1.4f * sin(t * 3f * PI.toFloat()) * (1f - t) * (1f - t)
 
+/** The time left. In the last seconds it jumps and the card flushes red, once a second. */
 @Composable
 private fun MatchTimer(hud: HudState, modifier: Modifier = Modifier) {
     val seconds = hud.secondsRemaining
-    val urgent = hud.phase == MatchPhase.PLAYING && seconds <= 10
-    val pulse = if (urgent) {
-        val transition = rememberInfiniteTransition(label = "timer")
-        val a by transition.animateFloat(1f, 0.45f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "timerPulse")
-        a
-    } else {
-        1f
+    val urgent = isLastSeconds(hud.phase, seconds)
+    val still = LocalReducedMotion.current
+    val beat = remember { Animatable(0f) } // 1 as the second changes, then back to 0
+    LaunchedEffect(urgent, seconds, still) {
+        beat.snapTo(if (urgent && !still) 1f else 0f)
+        beat.animateTo(0f, tween(LastSeconds.PULSE_MS))
     }
-    Column(modifier) {
+    val red = TcColors.Warning
+    Column(
+        modifier
+            .hudCard()
+            .drawBehind { if (urgent) drawRect(red.copy(alpha = LastSeconds.RED + LastSeconds.RED_BEAT * beat.value)) }
+            .padding(horizontal = 14.dp, vertical = 5.dp),
+    ) {
         SectionLabel("Time")
         Text(
             String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60),
             style = TcType.Timer,
-            color = if (urgent) TcColors.Warning else TcColors.TextPrimary,
-            modifier = Modifier.alpha(pulse),
+            color = if (urgent) red else TcColors.TextPrimary,
+            maxLines = 1,
+            modifier = Modifier.graphicsLayer {
+                val scale = 1f + LastSeconds.GROWTH * beat.value
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0.5f)
+            },
         )
     }
 }
 
+/**
+ * Everyone, best first, so the order itself tells you where you stand. When players change places
+ * their rows slide past each other.
+ */
 @Composable
 private fun Scoreboard(players: List<PlayerHud>, modifier: Modifier = Modifier) {
-    val leader = players.maxOfOrNull { it.percent }?.takeIf { it > 0f } ?: 1f
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        // Best first, so the order itself tells you where you stand.
-        for (p in players.sortedWith(compareByDescending<PlayerHud> { it.alive }.thenByDescending { it.percent })) ScoreRow(p, leader)
+    if (players.isEmpty()) return
+    val order = ranking(players)
+    val best = players.maxOf { it.percent }.takeIf { it > 0f } ?: 1f
+    val still = LocalReducedMotion.current
+    val density = LocalDensity.current
+    val rowHeight = max(ROW_HEIGHT, with(density) { TcType.BodyStrong.lineHeight.toDp() } + 6.dp) // room for large fonts
+    val step = with(density) { (rowHeight + ROW_GAP).toPx() }
+    Box(modifier.fillMaxWidth().height(rowHeight * players.size + ROW_GAP * (players.size - 1))) {
+        // Always in the same order here, so each row keeps its place in the tree; only its offset moves.
+        for (p in players) {
+            key(p.id) {
+                val rank = order.indexOf(p.id)
+                val place = animateFloatAsState(rank.toFloat(), if (still) snap() else tween(Ranking.SLIDE_MS), label = "place")
+                ScoreRow(
+                    p,
+                    rank + 1,
+                    share = if (p.alive) (p.percent / best).coerceIn(0f, 1f) else 0f,
+                    Modifier
+                        .zIndex(if (p.isLocal) 1f else 0f) // your row passes over the others
+                        .offset { IntOffset(0, (place.value * step).roundToInt()) }
+                        .height(rowHeight),
+                )
+            }
+        }
     }
 }
 
+/** The players' ids, best first: those still in the match, then those who are out. */
+internal fun ranking(players: List<PlayerHud>): List<Int> =
+    players.sortedWith(compareByDescending<PlayerHud> { it.alive }.thenByDescending { it.percent }).map { it.id }
+
+/** One player: their name over a bar in their colour. Yours is brighter and has a frame. */
 @Composable
-private fun ScoreRow(player: PlayerHud, leaderPercent: Float) {
+private fun ScoreRow(player: PlayerHud, rank: Int, share: Float, modifier: Modifier) {
     val color = Color(player.color)
-    val fraction by animateFloatAsState(
-        targetValue = if (player.alive) (player.percent / leaderPercent).coerceIn(0f, 1f) else 0f,
-        animationSpec = tween(350),
-        label = "scoreBar",
-    )
-    Column(Modifier.fillMaxWidth().alpha(if (player.alive) 1f else 0.4f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CharacterImage(player.characterId, Modifier.size(24.dp), player.id)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                player.name,
-                style = TcType.BodyStrong,
-                color = if (player.isLocal) TcColors.TextPrimary else TcColors.TextSecondary,
-                textDecoration = if (player.alive) null else TextDecoration.LineThrough,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-            )
-            Text(
-                if (player.alive) formatPercent(player.percent) else "OUT",
-                style = TcType.Number,
-                color = if (player.alive) TcColors.TextPrimary else TcColors.TextMuted,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(TcColors.Tint.copy(alpha = 0.08f)),
-        ) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(color))
-        }
+    val bar = animateFloatAsState(share, tween(Ranking.BAR_MS), label = "scoreBar")
+    val track = TcColors.Tint.copy(alpha = 0.05f)
+    val fill = color.copy(alpha = if (player.isLocal) 0.38f else 0.2f)
+    val score = if (player.alive) formatPercent(player.percent) else "OUT"
+    Row(
+        modifier
+            .fillMaxWidth()
+            .alpha(if (player.alive) 1f else 0.45f)
+            .clip(RowShape)
+            .drawBehind {
+                drawRect(track)
+                drawRect(fill, size = Size(size.width * bar.value, size.height))
+            }
+            .then(if (player.isLocal) Modifier.border(1.5.dp, color, RowShape) else Modifier)
+            .padding(horizontal = 6.dp)
+            .clearAndSetSemantics { contentDescription = "$rank. ${player.name}, ${if (player.alive) score else "out"}" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CharacterImage(player.characterId, Modifier.size(20.dp), player.id)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            player.name,
+            style = TcType.BodyStrong,
+            color = if (player.isLocal) TcColors.TextPrimary else TcColors.TextSecondary,
+            textDecoration = if (player.alive) null else TextDecoration.LineThrough,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(score, style = TcType.Number.copy(fontSize = 14.sp), color = if (player.alive) TcColors.TextPrimary else TcColors.TextMuted, maxLines = 1)
     }
 }
 
-/** "3, 2, 1, GO" centred over the board, with a hint on how to steer. */
+private val ROW_HEIGHT = 27.dp
+private val ROW_GAP = 4.dp
+private val RowShape = RoundedCornerShape(11.dp)
+
+/** "3, 2, 1, GO!" popping up over the board, with a line at the bottom on how to steer. */
 @Composable
-fun BoxScope.CountdownOverlay(hud: HudState) {
+fun BoxScope.CountdownOverlay(hud: HudState, controlStyle: ControlStyle, thumbSide: ThumbSide) {
     val label = when {
         hud.phase == MatchPhase.COUNTDOWN && hud.countdown > 0 -> hud.countdown.toString()
-        hud.showGo -> "GO"
+        hud.showGo -> GO
         else -> null
     }
+    val still = LocalReducedMotion.current
     AnimatedContent(
         targetState = label,
         transitionSpec = {
-            ((fadeIn(tween(160)) + scaleIn(tween(260), initialScale = 1.6f)) togetherWith
-                (fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.7f)))
-                .using(SizeTransform(clip = false)) // let the scaled-up digit overflow its bounds
+            val enter = fadeIn(tween(Countdown.POP_MS / 3))
+            val exit = fadeOut(tween(Countdown.OUT_MS))
+            if (still) {
+                enter togetherWith exit
+            } else {
+                (enter + scaleIn(tween(Countdown.POP_MS, easing = Springy), initialScale = Countdown.START_SCALE) togetherWith
+                    (exit + scaleOut(tween(Countdown.OUT_MS), targetScale = 1.5f)))
+                    .using(SizeTransform(clip = false)) // let the scaled-up digit overflow its bounds
+            }
         },
+        contentAlignment = Alignment.Center,
         modifier = Modifier.align(Alignment.Center).offset(y = (-84).dp), // above the player, not on top of them
         label = "countdown",
     ) { text ->
         if (text != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text,
-                    style = TcType.Hero.copy(fontSize = 96.sp, lineHeight = 100.sp),
-                    color = if (text == "GO") TcColors.playerInk(0) else TcColors.TextPrimary,
-                )
-                if (hud.phase == MatchPhase.COUNTDOWN) {
-                    Text(
-                        "Drag on the left side to steer, in any direction",
-                        style = TcType.BodyStrong,
-                        color = TcColors.TextPrimary,
-                        modifier = Modifier.hudCard().padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
+            Text(
+                text,
+                style = TcType.Hero.copy(fontSize = 96.sp, lineHeight = 100.sp),
+                color = if (text == GO) TcColors.playerInk(0) else TcColors.TextPrimary,
+            )
         }
     }
+    // The controls are hidden until you touch: say where they are.
+    AnimatedVisibility(
+        visible = hud.phase == MatchPhase.COUNTDOWN && hud.countdown > 0,
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(200)),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+    ) {
+        Text(
+            steeringHint(controlStyle, thumbSide),
+            style = TcType.BodyStrong,
+            color = TcColors.TextPrimary,
+            modifier = Modifier.hudCard().padding(horizontal = 18.dp, vertical = 10.dp),
+        )
+    }
+}
+
+private const val GO = "GO!"
+
+internal fun steeringHint(controlStyle: ControlStyle, thumbSide: ThumbSide): String = when (controlStyle) {
+    ControlStyle.JOYSTICK -> "Touch the ${if (thumbSide == ThumbSide.LEFT) "left" else "right"} side and drag to steer"
+    ControlStyle.SWIPE -> "Swipe anywhere to steer"
 }
 
 internal fun formatPercent(value: Float): String = String.format(Locale.US, "%.1f%%", value)

@@ -64,6 +64,23 @@ class FeedbackDispatcher(
         }
     }
 
+    /** One beat of the warning that a rival is close to your line: louder and higher the closer they are. */
+    fun danger(strength: Float) = sound.play(
+        SoundEffect.DANGER,
+        volume = EffectsConfig.between(Sound.DANGER_VOLUME_FAR, Sound.DANGER_VOLUME_NEAR, strength),
+        rate = EffectsConfig.between(Sound.DANGER_PITCH_FAR, Sound.DANGER_PITCH_NEAR, strength),
+    )
+
+    /** The clock ticking, with [second] to go. */
+    fun tick(second: Int) {
+        val final = second <= EffectsConfig.LastSeconds.FINAL
+        sound.play(
+            SoundEffect.TICK,
+            volume = if (final) Sound.FINAL_TICK_VOLUME else Sound.TICK_VOLUME,
+            rate = if (final) Sound.FINAL_TICK_PITCH else Sound.TICK_PITCH,
+        )
+    }
+
     /** The splat of someone bursting into paint, and a falling tone under it. */
     private fun knockedOut(volume: Float, pitch: Float) {
         sound.play(SoundEffect.SPLAT, volume = volume, rate = pitch)

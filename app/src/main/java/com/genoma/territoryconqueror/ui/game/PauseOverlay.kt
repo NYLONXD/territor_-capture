@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.genoma.territoryconqueror.data.ControlStyle
 import com.genoma.territoryconqueror.data.GameSettings
+import com.genoma.territoryconqueror.data.ThumbSide
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.blockTouches
 import com.genoma.territoryconqueror.ui.components.Panel
@@ -39,6 +40,7 @@ fun PauseOverlay(
     onRestart: () -> Unit,
     onMainMenu: () -> Unit,
     onControlStyle: (ControlStyle) -> Unit,
+    onThumbSide: (ThumbSide) -> Unit,
     onMusicEnabled: (Boolean) -> Unit,
     onMusicPreview: (Float) -> Unit,
     onMusicCommit: (Float) -> Unit,
@@ -80,7 +82,7 @@ fun PauseOverlay(
                     Spacer(Modifier.height(14.dp))
                     SectionLabel("Controls")
                     Spacer(Modifier.height(8.dp))
-                    ControlStylePicker(settings.controlStyle, onControlStyle)
+                    ControlStylePicker(settings.controlStyle, onControlStyle, settings.thumbSide, onThumbSide)
                 }
             }
         }

@@ -26,6 +26,7 @@ import com.genoma.territoryconqueror.game.GameSession
 import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.InputState
 import com.genoma.territoryconqueror.game.KnockoutNotice
+import com.genoma.territoryconqueror.game.LastSeconds
 import com.genoma.territoryconqueror.game.NetworkDriver
 import com.genoma.territoryconqueror.game.WorldDriver
 import com.genoma.territoryconqueror.online.NetworkMatch
@@ -80,6 +81,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
 
     private val input = InputState()
     private val feedback = FeedbackDispatcher(container.soundEngine, container.haptics)
+    private val lastSeconds = LastSeconds() // game thread only
     private val online = container.online
 
     private val _session = MutableStateFlow<GameSession?>(null)
@@ -237,8 +239,13 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     // --- GameLoop.Listener (game thread) -----------------------------------------------------
 
     override fun onHudUpdate(driver: WorldDriver) {
-        _hud.value = HudState.from(driver, matchTheme)
+        val hud = HudState.from(driver, matchTheme)
+        _hud.value = hud
+        val second = lastSeconds.next(hud.phase, hud.secondsRemaining)
+        if (second > 0) feedback.tick(second)
     }
+
+    override fun onDangerBeat(strength: Float) = feedback.danger(strength)
 
     override fun onGameEvents(events: List<GameEvent>, driver: WorldDriver) {
         for (event in events) {

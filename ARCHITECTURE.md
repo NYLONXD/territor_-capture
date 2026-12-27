@@ -94,6 +94,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── InputState.kt            Thread-safe joystick/keyboard heading
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── KnockoutNotice.kt        GameEvent → "You got Ember!" or "You're out!"
+│   ├── LastSeconds.kt           When the clock ticks at the end of a match
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
@@ -101,7 +102,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                MapPainter, MapArt, MapScenes (ground, decorations, border), HeadPainter (characters, shadow, crown; how
 │                                they feel is in Moods), KnockoutPainter (players bursting into
 │                                paint, with TrailMemory for their line), Impact (screen shake, slow
-│                                motion), Particles (fixed pools: confetti, drops, pieces),
+│                                motion), Danger (the warning on your line), Particles (fixed pools: confetti, drops, pieces),
 │                                PlayerPalette, ColorMath
 ├── effects/                     EffectsConfig: every size and timing of the match effects
 │
@@ -258,7 +259,7 @@ smallest angle that does not.
   The renderer eases what it aims at too (looking ahead, zoom), so turns and big captures stay smooth.
   Before and after the match, and while watching, it shows the whole page.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
-  Characters, names and a danger pulse on your trail are drawn on top, then the mini-map at the top
+  Characters, names and a danger pulse on your trail (`Danger`: a heartbeat, also heard) are drawn on top, then the mini-map at the top
   centre of the screen.
 * **Moods** (`Moods`, drawn by `HeadPainter`) are read off the world each frame: how fast someone turns
   (lean), a capture (smiling eyes), a rival near their line (wide eyes and sweat), the most land (crown).

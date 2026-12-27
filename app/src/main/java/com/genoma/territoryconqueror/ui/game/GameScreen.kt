@@ -95,8 +95,8 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        GameHud(hud, settings.controlStyle, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
-        CountdownOverlay(hud)
+        GameHud(hud, settings.controlStyle, settings.thumbSide, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
+        CountdownOverlay(hud, settings.controlStyle, settings.thumbSide)
         KnockoutBanner(knockout)
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
@@ -118,6 +118,7 @@ fun GameScreen(
                     onRestart = viewModel::restart,
                     onMainMenu = if (isOnline) onLeaveRoom else onExitToMenu,
                     onControlStyle = settingsViewModel::setControlStyle,
+                    onThumbSide = settingsViewModel::setThumbSide,
                     onMusicEnabled = settingsViewModel::setMusicEnabled,
                     onMusicPreview = settingsViewModel::previewMusicVolume,
                     onMusicCommit = settingsViewModel::commitMusicVolume,

@@ -1,5 +1,7 @@
 package com.genoma.territoryconqueror.ui.game
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -24,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.genoma.territoryconqueror.core.input.JoystickMath
 import com.genoma.territoryconqueror.core.model.Heading
+import com.genoma.territoryconqueror.effects.EffectsConfig.Joystick
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import kotlin.math.cos
 import kotlin.math.sin
@@ -31,8 +35,8 @@ import kotlin.math.sin
 /**
  * Floating virtual joystick that steers in any direction.
  *
- * It rests at the bottom-left of its area. Touching anywhere in the area re-centres the base under
- * the thumb, which is more comfortable than hunting for a fixed stick. The drag vector goes through
+ * There is nothing to see until you touch: then it appears right under the thumb, anywhere in its area,
+ * and fades out again when you let go. The drag vector goes through
  * [JoystickMath] (dead zone), and [onHeadingChange] gets the heading, or [Heading.NONE] when let go.
  * Drawing happens in the draw phase only, so dragging never triggers recomposition.
  */
@@ -48,7 +52,9 @@ fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit
     val tint = TcColors.Tint // white on dark themes, dark ink on light ones
     val plate = TcColors.Surface
 
-    var activeCenter by remember { mutableStateOf<Offset?>(null) }
+    var base by remember { mutableStateOf(Offset.Zero) } // where it is, or last was while it fades
+    var held by remember { mutableStateOf(false) }
+    val shown = animateFloatAsState(if (held) 1f else 0f, tween(if (held) Joystick.APPEAR_MS else Joystick.FADE_MS), label = "joystick")
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
     var heading by remember { mutableFloatStateOf(Heading.NONE) }
 
@@ -63,7 +69,8 @@ fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit
                         down.position.x.coerceIn(limit, maxOf(limit, size.width - limit)),
                         down.position.y.coerceIn(limit, maxOf(limit, size.height - limit)),
                     )
-                    activeCenter = center
+                    base = center
+                    held = true
                     var current = Heading.NONE
 
                     fun track(position: Offset) {
@@ -89,17 +96,18 @@ fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit
                         change.consume()
                     }
 
-                    activeCenter = null
+                    held = false
                     knobOffset = Offset.Zero
                     heading = Heading.NONE
                     if (!current.isNaN()) onChange(Heading.NONE)
                 }
             }
             .drawBehind {
-                val rest = Offset(margin + baseRadius, size.height - margin - baseRadius)
-                val active = activeCenter != null
-                val center = activeCenter ?: rest
-                drawJoystick(center, knobOffset, heading, active, baseRadius, knobRadius, accent, plate, tint)
+                val opacity = shown.value
+                if (opacity == 0f) return@drawBehind
+                scale(Joystick.START_SCALE + (1f - Joystick.START_SCALE) * opacity, pivot = base) {
+                    drawJoystick(base, knobOffset, heading, opacity, baseRadius, knobRadius, accent, plate, tint)
+                }
             },
     )
 }
@@ -108,7 +116,7 @@ private fun DrawScope.drawJoystick(
     center: Offset,
     knobOffset: Offset,
     heading: Float,
-    active: Boolean,
+    opacity: Float,
     baseRadius: Float,
     knobRadius: Float,
     accent: Color,
@@ -116,8 +124,8 @@ private fun DrawScope.drawJoystick(
     tint: Color,
 ) {
     // The base floats over the page, so it brings its own background.
-    drawCircle(plate.copy(alpha = if (active) 0.72f else 0.55f), baseRadius, center)
-    drawCircle(tint.copy(alpha = if (active) 0.28f else 0.16f), baseRadius, center, style = Stroke(1.5.dp.toPx()))
+    drawCircle(plate.copy(alpha = 0.72f * opacity), baseRadius, center)
+    drawCircle(tint.copy(alpha = 0.28f * opacity), baseRadius, center, style = Stroke(1.5.dp.toPx()))
 
     // A pointer on the rim shows exactly where you are steering.
     if (!heading.isNaN()) {
@@ -131,13 +139,13 @@ private fun DrawScope.drawJoystick(
         pointer.lineTo(back.x + half.x, back.y + half.y)
         pointer.lineTo(back.x - half.x, back.y - half.y)
         pointer.close()
-        drawPath(pointer, accent)
+        drawPath(pointer, accent.copy(alpha = opacity))
     }
 
     val knob = center + knobOffset
-    drawCircle(accent.copy(alpha = if (active) 0.28f else 0.14f), knobRadius * 1.4f, knob)
-    drawCircle(if (active) accent else accent.copy(alpha = 0.75f), knobRadius, knob)
-    drawCircle(Color.White.copy(alpha = 0.35f), knobRadius * 0.5f, knob - Offset(knobRadius * 0.2f, knobRadius * 0.25f))
+    drawCircle(accent.copy(alpha = 0.28f * opacity), knobRadius * 1.4f, knob)
+    drawCircle(accent.copy(alpha = opacity), knobRadius, knob)
+    drawCircle(Color.White.copy(alpha = 0.35f * opacity), knobRadius * 0.5f, knob - Offset(knobRadius * 0.2f, knobRadius * 0.25f))
 }
 
 /** Reused between frames; only touched on the UI thread. */

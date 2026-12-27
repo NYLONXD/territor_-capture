@@ -21,6 +21,7 @@ import com.genoma.territoryconqueror.effects.EffectsConfig.Camera as Follow
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
 import com.genoma.territoryconqueror.effects.EffectsConfig.Characters
 import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
+import com.genoma.territoryconqueror.effects.EffectsConfig.Danger as DangerConfig
 import com.genoma.territoryconqueror.effects.EffectsConfig.GainText
 import com.genoma.territoryconqueror.effects.EffectsConfig.SlowMotion
 import com.genoma.territoryconqueror.map.GameMap
@@ -74,8 +75,12 @@ class GameRenderer(private val density: Float, private val characters: Character
     private val knockouts = KnockoutPainter(density)
     private val heads = HeadPainter()
 
-    /** How far the nearest rival is from each player's line, in cells ([DANGER_RANGE] or more is safe). */
-    private val rivalDistance = FloatArray(PlayerIds.MAX) { DANGER_RANGE }
+    /** How far the nearest rival is from each player's line, in cells ([DangerConfig.RANGE] is safe). */
+    private val rivalDistance = FloatArray(PlayerIds.MAX) { DangerConfig.RANGE }
+
+    /** The warning on your own line, and its latest beat (0 = none) until the loop has asked for it. */
+    private val danger = Danger()
+    private var dangerBeat = 0f
 
     /** No confetti, bounces or map motion, by the player's choice ([startMatch]) or the phone's. */
     private var reducedMotion = false
@@ -127,6 +132,9 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     /** The longest it took to redraw the land's outlines since this was last asked, in nanoseconds. */
     fun takeSlowestLandUpdate(): Long = land.takeSlowestUpdate()
+
+    /** How strong the danger beat is that started since this was last asked (up to 1), or 0. */
+    fun takeDangerBeat(): Float = dangerBeat.also { dangerBeat = 0f }
 
     /** Called on the game thread whenever the surface size changes. */
     fun onSurfaceSize(width: Int, height: Int) = camera.setView(width.toFloat(), height.toFloat())
@@ -185,6 +193,7 @@ class GameRenderer(private val density: Float, private val characters: Character
             confetti.clear()
             knockouts.reset(world)
             heads.reset(world)
+            danger.reset()
         }
         val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
         lastNow = now
@@ -194,6 +203,11 @@ class GameRenderer(private val density: Float, private val characters: Character
         effectNow += slowed * world.config.ticksPerSecond
         confetti.update(slowed)
         for (p in world.players) rivalDistance[p.id] = nearestRival(world, p)
+        if (localPlayerId in world.players.indices && world.phase == MatchPhase.PLAYING) {
+            dangerBeat = max(dangerBeat, danger.update(rivalDistance[localPlayerId], dt))
+        } else {
+            danger.reset()
+        }
         heads.update(world, alpha, dt, slowed, rivalDistance, still)
         return dt
     }
@@ -219,7 +233,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         // Paint on the page and falling leaves come under every line, so they never hide one.
         knockouts.drawSplashes(canvas, view)
         if (!still) scenery.drawDrift(canvas, view)
-        drawTrails(canvas, world, alpha, now, localPlayerId)
+        drawTrails(canvas, world, alpha, localPlayerId)
         drawTrailBreaks(canvas, world, alpha, now)
         knockouts.drawFlying(canvas, world, palette, sprites, Characters.SIZE, view)
         drawConfetti(canvas)
@@ -281,18 +295,19 @@ class GameRenderer(private val density: Float, private val characters: Character
     // Trails
     // ---------------------------------------------------------------------------------------------
 
-    private fun drawTrails(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+    private fun drawTrails(canvas: Canvas, world: World, alpha: Float, localPlayerId: Int) {
         for (p in world.players) {
             if (!p.alive || !p.hasTrail) continue
             buildTrailPath(p.trail, headX(p, alpha), headY(p, alpha))
 
-            // Exposed and threatened: a glow in the player's colour pulses as a warning.
-            val danger = 1f - rivalDistance[p.id] / DANGER_RANGE
-            val warning = if (p.id == localPlayerId && danger > 0f) danger * (110 + 70 * sin(now * 0.45f)) else 0f
-            val width = trailWidths[p.id]
+            // Exposed and threatened: your line glows and swells with every beat. Held still, it just glows.
+            val threat = if (p.id == localPlayerId) danger.level else 0f
+            val beat = if (still) 0.5f else danger.pulse
+            val warning = threat * (DangerConfig.GLOW + DangerConfig.GLOW_BEAT * beat)
+            val width = trailWidths[p.id] * if (still) 1f else 1f + DangerConfig.SWELL * threat * beat
             if (palette.trailOutlined) {
                 // On a map: a dark outline, so the line reads on any ground.
-                if (warning > 0f) {
+                if (warning >= 1f) {
                     trailPaint.color = ColorMath.withAlpha(palette.player[p.id], warning.toInt())
                     trailPaint.strokeWidth = width * 2.2f
                     canvas.drawPath(trailPath, trailPaint)
@@ -327,12 +342,12 @@ class GameRenderer(private val density: Float, private val characters: Character
         trailPath.quadTo(trail.x(last), trail.y(last), headX, headY)
     }
 
-    /** How far the nearest rival is from [p]'s line, in cells. [DANGER_RANGE] when there is no danger. */
+    /** How far the nearest rival is from [p]'s line, in cells. [DangerConfig.RANGE] when there is no danger. */
     private fun nearestRival(world: World, p: Player): Float {
-        if (!p.alive || !p.hasTrail) return DANGER_RANGE
-        var best = DANGER_RANGE * DANGER_RANGE
+        if (!p.alive || !p.hasTrail) return DangerConfig.RANGE
+        var best = DangerConfig.RANGE * DangerConfig.RANGE
         for (e in world.players) {
-            if (e.id == p.id || !e.alive || !p.trail.mayBeNear(e.x, e.y, DANGER_RANGE)) continue
+            if (e.id == p.id || !e.alive || !p.trail.mayBeNear(e.x, e.y, DangerConfig.RANGE)) continue
             for (k in 0 until p.trail.size) {
                 val dx = e.x - p.trail.x(k)
                 val dy = e.y - p.trail.y(k)
@@ -496,7 +511,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val SWOOP_SECONDS = 2f
         private const val SCENERY_CELLS = 104f
         private const val BREAK_TICKS = 26f
-        private const val DANGER_RANGE = 24f
         private const val BLACK = 0xFF000000.toInt()
 
         private const val MINI_MAP_RADIUS_DP = 42f

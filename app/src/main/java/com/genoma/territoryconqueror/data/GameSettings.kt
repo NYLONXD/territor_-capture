@@ -10,12 +10,15 @@ import com.genoma.territoryconqueror.theme.GameThemes
 
 /** How the player steers in a match. */
 enum class ControlStyle {
-    /** A thumb stick on the left half of the screen (it moves to where the thumb goes down). */
+    /** A thumb stick on one half of the screen ([ThumbSide]). It appears where the thumb goes down. */
     JOYSTICK,
 
     /** The whole screen is an invisible joystick: swipe anywhere to steer. */
     SWIPE,
 }
+
+/** The half of the screen the joystick is on. */
+enum class ThumbSide { LEFT, RIGHT }
 
 /** Who the next match is played with. */
 enum class MatchMode {
@@ -52,6 +55,8 @@ data class GameSettings(
     val mapId: String = GameMaps.DEFAULT_ID,
     /** Joystick or swipe anywhere. A phone setting: not part of the cloud save. */
     val controlStyle: ControlStyle = ControlStyle.JOYSTICK,
+    /** Left or right thumb, for the joystick. A phone setting too. */
+    val thumbSide: ThumbSide = ThumbSide.LEFT,
     /** The last choices on the match setup page (with [matchDurationSeconds]). */
     val matchMode: MatchMode = MatchMode.SOLO,
     val mapSize: MapSize = MapSize.MEDIUM,
