@@ -220,7 +220,8 @@ core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-
 server/    Ktor server: RoomManager, Room (one actor coroutine per room), ClientConnection
 app/       the Android game
   game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
-             GameSurfaceView, GameSession, InputState, HudState, KnockoutNotice, LastSeconds, FeedbackDispatcher
+             GameSurfaceView, GameSession, InputState, HudState, KnockoutNotice, LastSeconds, Lesson (the first
+             match's hints), FeedbackDispatcher
     render/    GameRenderer, LandPainter, LandPattern, MapPainter + MapArt + MapScenes (the maps'
                ground, decorations and border), HeadPainter + Moods (characters trotting, leaning, smiling,
                scared, crowned), KnockoutPainter (paint splashes, breaking trails), Impact
@@ -264,6 +265,7 @@ app/       the Android game
 | Look of the page: paper grain, doodles, border, land pattern, line and thickness | `Arena` in `EffectsConfig.kt` |
 | Page thickness, mini-map | constants in `app/.../game/render/MapPainter.kt` and `GameRenderer.kt` |
 | Scoreboard slides, 3-2-1-GO, the red ticking clock, the danger heartbeat (how near, how quick), joystick fade | `Ranking`, `Countdown`, `LastSeconds`, `Danger` and `Joystick` in `EffectsConfig.kt` |
+| Buttons squashing, popups and screens appearing, the home character's reactions, the first match's lesson | `Buttons`, `Popup`, `HomeCharacter` and `Lesson` in `EffectsConfig.kt` |
 | Camera: how gently it follows and looks ahead | `Camera` in `EffectsConfig.kt` |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing one; list new ones in `SOUNDS.md`) |
@@ -294,7 +296,7 @@ under 16.6 ms. (The numbers above only show the format.)
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (160 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (167 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),

@@ -355,6 +355,65 @@ object EffectsConfig {
         const val BELOW_CENTRE_DP = 96
     }
 
+    /** Buttons and cards you can press. */
+    object Buttons {
+        /** Pressed: how much wider and flatter, and how fast. */
+        const val WIDER = 0.035f
+        const val FLATTER = 0.09f
+        const val PRESS_MS = 60
+
+        /** Springing back: the lower the damping, the longer it wobbles. */
+        const val DAMPING = 0.42f
+        const val STIFFNESS = 620f
+
+        /** With reduced motion, they only get this much smaller. */
+        const val SHRINK = 0.03f
+
+        /** Cards, chips and tiles are bigger, and give less. */
+        const val CARDS = 0.4f
+    }
+
+    /** Popups, and moving from screen to screen. */
+    object Popup {
+        const val IN_MS = 240
+        const val OUT_MS = 130
+        const val START_SCALE = 0.82f
+
+        const val SCREEN_IN_MS = 210
+        const val SCREEN_OUT_MS = 130
+        const val SCREEN_START_SCALE = 0.95f
+    }
+
+    /** Your character on the home screen, when you poke it; and any character that is cheering. */
+    object HomeCharacter {
+        const val REACTION_MS = 850
+
+        /** How high it jumps, as a share of its size, and how far it wiggles. */
+        const val JUMP = 0.2f
+        const val WIGGLE_DEGREES = 15f
+
+        /** Cheering: hops in every nine seconds (a whole number), and how high. */
+        const val CHEER_HOPS = 14
+        const val CHEER_HOP = 0.11f
+
+        /** The pop of each poke, higher for every one in a row of three. */
+        const val POP_VOLUME = 0.6f
+        const val POP_PITCH = 1.1f
+        const val POP_PITCH_STEP = 0.14f
+    }
+
+    /** The first match teaches the game as you play it. */
+    object Lesson {
+        /** Outside your land for this long, you have left it. */
+        const val LEFT_SECONDS = 0.25f
+
+        /** After this long it is time to turn back: a small loop is a safe one. */
+        const val LOOP_SECONDS = 1.6f
+
+        /** How long the last card stays. */
+        const val DONE_SECONDS = 4f
+    }
+
     /** From the end of a match to its results. */
     object Results {
         const val DELAY_MS = 1700L

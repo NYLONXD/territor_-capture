@@ -48,6 +48,7 @@ class SettingsRepository(
     suspend fun setPlayerName(name: String) = dataStore.edit { it[PLAYER_NAME] = name }
     suspend fun setServerUrl(url: String) = dataStore.edit { it[SERVER_URL] = url }
     suspend fun setSignInPromptShown(shown: Boolean) = dataStore.edit { it[SIGN_IN_PROMPT_SHOWN] = shown }
+    suspend fun setLessonDone(done: Boolean) = dataStore.edit { it[LESSON_DONE] = done }
     suspend fun setThemeId(id: String) = dataStore.edit { it[THEME_ID] = id }
     suspend fun setCharacterId(id: String) = dataStore.edit { it[CHARACTER_ID] = id }
     suspend fun setMapId(id: String) = dataStore.edit { it[MAP_ID] = id }
@@ -104,6 +105,7 @@ class SettingsRepository(
             playerName = this[PLAYER_NAME] ?: defaults.playerName,
             serverUrl = this[SERVER_URL] ?: defaults.serverUrl,
             signInPromptShown = this[SIGN_IN_PROMPT_SHOWN] ?: defaults.signInPromptShown,
+            lessonDone = this[LESSON_DONE] ?: defaults.lessonDone,
             // An id this version does not know (say, a theme removed in an update) falls back to the default.
             themeId = this[THEME_ID]?.takeIf { GameThemes.byIdOrNull(it) != null } ?: defaults.themeId,
             characterId = this[CHARACTER_ID]?.takeIf { GameCharacters.byIdOrNull(it) != null } ?: defaults.characterId,
@@ -133,6 +135,7 @@ class SettingsRepository(
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val SERVER_URL = stringPreferencesKey("server_url")
         val SIGN_IN_PROMPT_SHOWN = booleanPreferencesKey("sign_in_prompt_shown")
+        val LESSON_DONE = booleanPreferencesKey("lesson_done")
         val THEME_ID = stringPreferencesKey("theme_id")
         val CHARACTER_ID = stringPreferencesKey("character_id")
         val MAP_ID = stringPreferencesKey("map_id")

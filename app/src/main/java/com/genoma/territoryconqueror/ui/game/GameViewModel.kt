@@ -27,6 +27,8 @@ import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.InputState
 import com.genoma.territoryconqueror.game.KnockoutNotice
 import com.genoma.territoryconqueror.game.LastSeconds
+import com.genoma.territoryconqueror.game.Lesson
+import com.genoma.territoryconqueror.game.LessonStep
 import com.genoma.territoryconqueror.game.NetworkDriver
 import com.genoma.territoryconqueror.game.WorldDriver
 import com.genoma.territoryconqueror.online.NetworkMatch
@@ -40,6 +42,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -95,6 +99,17 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     /** The latest "You got ...!" or "You're out!" of this match. The screen decides how long it shows. */
     val knockout: StateFlow<KnockoutNotice?> = _knockout.asStateFlow()
 
+    /** True until this player has finished a match, solo or online. */
+    private var newPlayer = false
+
+    /** Runs during a new player's first match. Volatile: the game thread moves it on, Skip ends it. */
+    @Volatile
+    private var lesson: Lesson? = null
+    private val _lessonStep = MutableStateFlow<LessonStep?>(null)
+
+    /** What the lesson asks the player to do now, if one is running. */
+    val lessonStep: StateFlow<LessonStep?> = _lessonStep.asStateFlow()
+
     private val _overlay = MutableStateFlow<GameOverlay>(GameOverlay.None)
     val overlay: StateFlow<GameOverlay> = _overlay.asStateFlow()
 
@@ -124,6 +139,18 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     @Volatile
     private var matchToken = 0
 
+    init {
+        viewModelScope.launch {
+            combine(container.statsRepository.stats, container.profileRepository.profile) { stats, profile ->
+                stats.gamesPlayed == 0 && profile.unlocks.career.matches == 0
+            }.distinctUntilChanged().collect { fresh ->
+                newPlayer = fresh
+                // Whoever has played knows the game: no lesson later either, when signing out clears their record.
+                if (!fresh && !container.settingsRepository.load().lessonDone) container.settingsRepository.setLessonDone(true)
+            }
+        }
+    }
+
     /** Starts a solo match against the AI with the player's settings. */
     fun startMatch(density: Float) {
         val settings = container.settingsRepository.current
@@ -137,6 +164,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         )
         val session = prepare(density, online = false)
         currentOnlineMatch = null
+        if (newPlayer && !settings.lessonDone) lesson = Lesson()
         session.startMatch(config, matchTheme, matchMap, settings.characterId, settings.reducedMotion)
     }
 
@@ -159,7 +187,20 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         _overlay.value = GameOverlay.None
         _hud.value = HudState()
         _knockout.value = null
+        lesson = null
+        _lessonStep.value = null
         return session
+    }
+
+    /** The player knows how it works: no hints, now or later. */
+    fun skipLesson() {
+        lesson = null
+        _lessonStep.value = null
+        endLesson()
+    }
+
+    private fun endLesson() {
+        viewModelScope.launch { container.settingsRepository.setLessonDone(true) }
     }
 
     /** Solo only: a new match with the same settings. */
@@ -243,6 +284,12 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         _hud.value = hud
         val second = lastSeconds.next(hud.phase, hud.secondsRemaining)
         if (second > 0) feedback.tick(second)
+        val running = lesson
+        _lessonStep.value = running?.update(driver.world, driver.localPlayerId)
+        if (running != null && running.over) {
+            lesson = null
+            if (running.learned) endLesson()
+        }
     }
 
     override fun onDangerBeat(strength: Float) = feedback.danger(strength)
@@ -286,7 +333,7 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     fun onCoinLanded(index: Int, count: Int) {
         val climb = if (count > 1) index.toFloat() / (count - 1) else 0f
         container.soundEngine.play(SoundEffect.COIN, volume = 0.5f, rate = 1f + 0.35f * climb)
-        container.haptics.coin()
+        container.haptics.tick()
     }
 
     override fun onCleared() {

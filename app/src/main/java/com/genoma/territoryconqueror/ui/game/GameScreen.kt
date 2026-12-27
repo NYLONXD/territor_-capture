@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.core.model.MatchPhase
+import com.genoma.territoryconqueror.effects.EffectsConfig.Popup
 import kotlinx.coroutines.delay
 import com.genoma.territoryconqueror.game.GameSurfaceView
 import com.genoma.territoryconqueror.ui.settings.SettingsViewModel
@@ -43,6 +43,7 @@ fun GameScreen(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val hud by viewModel.hud.collectAsStateWithLifecycle()
     val knockout by viewModel.knockout.collectAsStateWithLifecycle()
+    val lesson by viewModel.lessonStep.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
@@ -97,15 +98,14 @@ fun GameScreen(
 
         GameHud(hud, settings.controlStyle, settings.thumbSide, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
         CountdownOverlay(hud, settings.controlStyle, settings.thumbSide)
+        LessonCard(lesson.takeIf { overlay == GameOverlay.None }, settings.controlStyle, settings.thumbSide, onSkip = viewModel::skipLesson)
         KnockoutBanner(knockout)
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
         // Box has no pointer input, so with no overlay the touches still reach the HUD beneath.
         AnimatedContent(
             targetState = overlay,
-            transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.96f)) togetherWith fadeOut(tween(160))
-            },
+            transitionSpec = { fadeIn(tween(Popup.IN_MS / 2)) togetherWith fadeOut(tween(Popup.OUT_MS)) }, // the cards pop up by themselves
             modifier = Modifier.fillMaxSize(),
             label = "overlay",
         ) { current ->

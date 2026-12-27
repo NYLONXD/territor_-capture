@@ -49,6 +49,7 @@ fun RaisedSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(50),
     lip: Dp = 5.dp,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -59,8 +60,9 @@ fun RaisedSurface(
     val click = LocalClickSound.current
     Box(
         modifier
+            .squash(interaction)
             .focusRing(focused, shape, TcColors.TextPrimary)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
             },
@@ -92,9 +94,10 @@ fun RaisedButton(
     height: Dp = 56.dp,
     style: TextStyle = TcType.Heading,
     iconSize: Dp = 20.dp,
+    enabled: Boolean = true,
 ) {
     val ink = TcColors.contentOn(color)
-    RaisedSurface(onClick, color, lipColor, modifier.height(height)) {
+    RaisedSurface(onClick, color, lipColor, modifier.height(height), enabled = enabled) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             GlyphIcon(glyph, ink, size = iconSize)
             Spacer(Modifier.width(10.dp))

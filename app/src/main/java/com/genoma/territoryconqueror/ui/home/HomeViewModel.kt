@@ -15,6 +15,8 @@ import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
 import com.genoma.territoryconqueror.data.TrustedClock
+import com.genoma.territoryconqueror.effects.EffectsConfig.HomeCharacter
+import com.genoma.territoryconqueror.feedback.Haptics
 import com.genoma.territoryconqueror.store.StoreCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository,
     private val profileRepository: ProfileRepository,
     private val sound: SoundEngine,
+    private val haptics: Haptics,
     private val clock: TrustedClock,
 ) : ViewModel() {
 
@@ -76,6 +79,13 @@ class HomeViewModel(
 
     private fun currentDay(): Long = LocalDate.now().toEpochDay()
 
+    /** The player tapped their character for the [n]th time: a pop, rising over three taps, and a light tick. */
+    fun onPoke(n: Int) {
+        val step = (n - 1) % 3
+        sound.play(SoundEffect.POP, volume = HomeCharacter.POP_VOLUME, rate = HomeCharacter.POP_PITCH + step * HomeCharacter.POP_PITCH_STEP)
+        haptics.tick()
+    }
+
     /** Switches to the next ([step] = 1) or previous (-1) character the player owns. */
     fun stepCharacter(step: Int) {
         val owned = StoreCatalog.characters.filter { profile.value.owns(it) }.mapNotNull { it.characterId }
@@ -86,7 +96,7 @@ class HomeViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HomeViewModel(container.settingsRepository, container.profileRepository, container.soundEngine, container.clock) }
+            initializer { HomeViewModel(container.settingsRepository, container.profileRepository, container.soundEngine, container.haptics, container.clock) }
         }
     }
 }

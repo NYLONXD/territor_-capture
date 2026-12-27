@@ -61,6 +61,7 @@ fun NoInternetPopup(onTryAgain: () -> Boolean) {
     ) {
         Panel(
             Modifier
+                .popsUp()
                 .widthIn(max = 470.dp)
                 .padding(20.dp)
                 .semantics { paneTitle = "No internet connection" },

@@ -1,8 +1,6 @@
 package com.genoma.territoryconqueror.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +9,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +48,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.genoma.territoryconqueror.effects.EffectsConfig.Buttons
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
@@ -69,20 +66,18 @@ val LocalClickSound = staticCompositionLocalOf<() -> Unit> { {} }
 
 private val ButtonShape = RoundedCornerShape(16.dp)
 
-private class ButtonFeedback(val scale: Float, val focused: Boolean, val hovered: Boolean)
+private class ButtonFeedback(val focused: Boolean, val hovered: Boolean)
 
 /**
  * The custom buttons turn off the ripple, and with it the focus and hover highlights it would draw,
- * so they show their own: a slight shrink while pressed, a ring while focused from a keyboard or
- * gamepad, and a light wash while a mouse is over them.
+ * so they show their own: a ring while focused from a keyboard or gamepad, and a light wash while a
+ * mouse is over them. (Pressed, they [squash].)
  */
 @Composable
 private fun buttonFeedback(interaction: MutableInteractionSource): ButtonFeedback {
-    val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, animationSpec = tween(120), label = "press")
-    return ButtonFeedback(scale, focused, hovered)
+    return ButtonFeedback(focused, hovered)
 }
 
 /**
@@ -122,6 +117,7 @@ fun Modifier.gameClickable(
     val hovered by interaction.collectIsHoveredAsState()
     val click = LocalClickSound.current
     val styled = this
+        .squash(interaction, Buttons.CARDS)
         .focusRing(focused, shape, TcColors.TextPrimary)
         .clip(shape)
         .hoverWash(hovered, TcColors.Tint)
@@ -148,7 +144,7 @@ fun PrimaryButton(
     val content = TcColors.contentOn(color) // dark or white text, whichever reads better on [color]
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
+            .squash(interaction)
             .alpha(if (enabled) 1f else 0.35f)
             .heightIn(min = 52.dp)
             .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
@@ -185,7 +181,7 @@ fun SecondaryButton(
     val click = LocalClickSound.current
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
+            .squash(interaction)
             .alpha(if (enabled) 1f else 0.4f)
             .heightIn(min = 48.dp)
             .focusRing(feedback.focused, ButtonShape, TcColors.TextPrimary)
@@ -217,13 +213,14 @@ fun CircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
+    enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val feedback = buttonFeedback(interaction)
     val click = LocalClickSound.current
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = feedback.scale; scaleY = feedback.scale }
+            .squash(interaction)
             .size(size)
             .focusRing(feedback.focused, CircleShape, TcColors.TextPrimary)
             .clip(CircleShape)
@@ -232,7 +229,7 @@ fun CircleIconButton(
             .border(1.dp, TcColors.StrokeStrong, CircleShape)
             // The button's name, which the glyph alone does not give a screen reader.
             .semantics { this.contentDescription = contentDescription }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = enabled) {
                 click()
                 onClick()
             },

@@ -56,6 +56,7 @@ import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.blockTouches
+import com.genoma.territoryconqueror.ui.components.dimsIn
 import com.genoma.territoryconqueror.ui.components.gameClickable
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
@@ -164,7 +165,7 @@ fun ChestOpening(reward: ChestReward, onLidOpen: () -> Unit, onDone: () -> Unit)
         }
     }
     Box(
-        Modifier.fillMaxSize().background(TcColors.Scrim).blockTouches().semantics { paneTitle = "Opening the chest" },
+        Modifier.fillMaxSize().dimsIn().blockTouches().semantics { paneTitle = "Opening the chest" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {

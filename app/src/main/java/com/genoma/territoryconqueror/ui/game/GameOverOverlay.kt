@@ -79,15 +79,17 @@ import com.genoma.territoryconqueror.core.model.PlayerStanding
 import com.genoma.territoryconqueror.data.CoinReward
 import com.genoma.territoryconqueror.data.Mission
 import com.genoma.territoryconqueror.ui.components.CharacterImage
+import com.genoma.territoryconqueror.ui.components.CircleIconButton
 import com.genoma.territoryconqueror.ui.components.CoinIcon
 import com.genoma.territoryconqueror.ui.components.CONFETTI_LIFE_MS
 import com.genoma.territoryconqueror.ui.components.Confetti
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.GlyphIcon
-import com.genoma.territoryconqueror.ui.components.PrimaryButton
-import com.genoma.territoryconqueror.ui.components.SecondaryButton
+import com.genoma.territoryconqueror.ui.components.LivingCharacterImage
+import com.genoma.territoryconqueror.ui.components.RaisedButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.formatCoins
+import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.LocalReducedMotion
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
@@ -104,8 +106,8 @@ import kotlin.math.sin
 /**
  * End of a match, as a short show (about four seconds; a tap anywhere skips to the end):
  * - your character pops into a medal with light spinning behind it (and a crown for a win), the
- *   title bounces in letter by letter, and confetti falls on a victory;
- * - the final standings slide in and their bars fill, your numbers count up;
+ *   title bounces in letter by letter, and on a victory confetti falls and your character cheers;
+ * - the final standings slide in and their bars fill, the winner hops under a crown, your numbers count up;
  * - the coins you earned arrive line by line, then fly from the total into your wallet, which
  *   counts up with a clink for each.
  *
@@ -306,7 +308,7 @@ private fun Hero(
         verticalArrangement = Arrangement.Center,
     ) {
         Medal(characterId, playerId, outcome, place, accent, still, time, show)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         BouncyTitle(title, lerp(accent, Color.White, 0.3f), time, show) // on the dark scrim, in every theme
         Spacer(Modifier.height(4.dp))
         Text(
@@ -322,28 +324,46 @@ private fun Hero(
                 translationY = 10.dp.toPx() * (1f - p)
             },
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    val p = time().phase(show.buttons, 420f)
-                    alpha = p
-                    translationY = 16.dp.toPx() * (1f - p)
+                    val p = time().phase(show.buttons, 480f, PopEasing)
+                    alpha = time().phase(show.buttons, 160f)
+                    scaleX = 0.7f + 0.3f * p
+                    scaleY = 0.7f + 0.3f * p
                 },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val solid = Modifier.background(TcColors.Surface, RoundedCornerShape(16.dp))
-            if (online) {
-                PrimaryButton("To room", onPrimary, Modifier.weight(1.25f), color = accent, glyph = Glyph.PLAY, enabled = ready)
-                SecondaryButton("Leave", onSecondary, solid.weight(1f), glyph = Glyph.HOME, enabled = ready)
-            } else {
-                PrimaryButton("Play again", onPrimary, Modifier.weight(1.25f), color = accent, glyph = Glyph.RESTART, enabled = ready)
-                SecondaryButton("Menu", onSecondary, solid.weight(1f), glyph = Glyph.HOME, enabled = ready)
-            }
+            // The one to press is the home screen's big sunny Start button; the way out is small.
+            val sunny = LocalGameTheme.current.players[2]
+            RaisedButton(
+                if (online) "To room" else "Play again",
+                if (online) Glyph.PLAY else Glyph.RESTART,
+                onPrimary,
+                Color(sunny.base),
+                Color(sunny.dark),
+                Modifier.weight(1f),
+                height = 66.dp,
+                style = TcType.Title.copy(fontSize = 21.sp),
+                iconSize = 22.dp,
+                enabled = ready,
+            )
+            CircleIconButton(
+                Glyph.HOME,
+                if (online) "Leave room" else "Main menu",
+                onSecondary,
+                Modifier.background(TcColors.Surface, CircleShape),
+                size = 54.dp,
+                enabled = ready,
+            )
         }
     }
 }
+
+private val MEDAL = 144.dp
 
 /** Your character in a medal, with light spinning behind it, a crown on a win and your place below. */
 @Composable
@@ -374,10 +394,10 @@ private fun Medal(
     }
     val ring = Brush.linearGradient(listOf(lerp(accent, Color.White, 0.35f), accent, lerp(accent, Color.Black, 0.3f)))
     val pillText = TcColors.contentOn(accent)
-    Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(MEDAL), contentAlignment = Alignment.Center) {
         Canvas(
             Modifier
-                .size(150.dp)
+                .size(MEDAL)
                 .graphicsLayer {
                     val p = time().phase(show.medal, 520f)
                     scaleX = p
@@ -420,7 +440,11 @@ private fun Medal(
                 .background(TcColors.SurfaceRaised),
             contentAlignment = Alignment.Center,
         ) {
-            CharacterImage(characterId, Modifier.size(74.dp), playerId)
+            if (outcome == MatchOutcome.VICTORY) {
+                LivingCharacterImage(characterId, Modifier.size(74.dp), playerId, cheering = true)
+            } else {
+                CharacterImage(characterId, Modifier.size(74.dp), playerId)
+            }
         }
         if (outcome == MatchOutcome.VICTORY) {
             Canvas(
@@ -459,6 +483,7 @@ private fun Medal(
     }
 }
 
+/** A crown filling the canvas. */
 private fun DrawScope.drawCrown() {
     val w = size.width
     val h = size.height
@@ -473,11 +498,11 @@ private fun DrawScope.drawCrown() {
         close()
     }
     drawPath(crown, Gold)
-    drawPath(crown, GoldRim, style = Stroke(width = 2.dp.toPx()))
-    drawLine(GoldRim, Offset(w * 0.1f, h * 0.78f), Offset(w * 0.9f, h * 0.78f), strokeWidth = 1.5.dp.toPx())
-    drawCircle(Color(0xFFE2483D), 3.dp.toPx(), Offset(w * 0.5f, h * 0.1f))
-    drawCircle(Color(0xFF3A7BD5), 2.5.dp.toPx(), Offset(w * 0.04f, h * 0.3f))
-    drawCircle(Color(0xFF3FA36B), 2.5.dp.toPx(), Offset(w * 0.96f, h * 0.3f))
+    drawPath(crown, GoldRim, style = Stroke(width = w * 0.042f))
+    drawLine(GoldRim, Offset(w * 0.1f, h * 0.78f), Offset(w * 0.9f, h * 0.78f), strokeWidth = w * 0.031f)
+    drawCircle(Color(0xFFE2483D), w * 0.062f, Offset(w * 0.5f, h * 0.1f))
+    drawCircle(Color(0xFF3A7BD5), w * 0.052f, Offset(w * 0.04f, h * 0.3f))
+    drawCircle(Color(0xFF3FA36B), w * 0.052f, Offset(w * 0.96f, h * 0.3f))
 }
 
 /** The title, its letters dropping in one after another and bouncing into place. */
@@ -525,6 +550,8 @@ private fun StandingsCard(
     val me = state.localPlayerId
     val mine = result.standing(me)
     val leader = ranked.maxOf { it.percent }
+    // Whoever won celebrates, you or a rival. After a draw, nobody.
+    val winner = ranked.first().playerId.takeIf { result.outcomeFor(it) == MatchOutcome.VICTORY }
     ResultCard(time, show.board, modifier) {
         SectionLabel("Final territory")
         Spacer(Modifier.height(10.dp))
@@ -538,6 +565,7 @@ private fun StandingsCard(
                     isLocal = standing.playerId == me,
                     tagYou = state.online,
                     leader = leader,
+                    won = standing.playerId == winner,
                     time = time,
                     appearAt = show.row + rank * show.rowGap,
                     barsAt = show.bars,
@@ -578,6 +606,7 @@ private fun StandingRow(
     isLocal: Boolean,
     tagYou: Boolean,
     leader: Float,
+    won: Boolean,
     time: () -> Float,
     appearAt: Float,
     barsAt: Float,
@@ -609,7 +638,14 @@ private fun StandingRow(
     ) {
         RankBadge(rank)
         Spacer(Modifier.width(8.dp))
-        CharacterImage(characterId, Modifier.size(26.dp), standing.playerId)
+        if (won) {
+            Box(contentAlignment = Alignment.TopCenter) {
+                LivingCharacterImage(characterId, Modifier.padding(top = 5.dp).size(26.dp), standing.playerId, cheering = true)
+                Canvas(Modifier.size(15.dp, 10.dp)) { drawCrown() }
+            }
+        } else {
+            CharacterImage(characterId, Modifier.size(26.dp), standing.playerId)
+        }
         Spacer(Modifier.width(8.dp))
         Text(
             name,

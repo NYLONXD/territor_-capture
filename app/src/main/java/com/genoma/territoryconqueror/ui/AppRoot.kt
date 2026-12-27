@@ -29,6 +29,7 @@ import com.genoma.territoryconqueror.AppContainer
 import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.character.LocalCharacters
 import com.genoma.territoryconqueror.core.net.RoomState
+import com.genoma.territoryconqueror.effects.EffectsConfig.Popup
 import com.genoma.territoryconqueror.online.OnlineRepository
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.store.StoreCategory
@@ -209,6 +210,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             LocalDemoMatch provides rememberDemoMatch(container.characters, map),
             LocalReducedMotion provides (calm || phoneAnimationsOff()),
         ) {
+            val still = LocalReducedMotion.current
             Box(Modifier.fillMaxSize().background(TcColors.Background)) {
                 AnimatedContent(
                     targetState = screen,
@@ -217,7 +219,11 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             // Out of the white loading screen: a slower cross-fade into the dark app.
                             fadeIn(tween(420, delayMillis = 120)) togetherWith fadeOut(tween(360))
                         } else {
-                            (fadeIn(tween(280)) + scaleIn(tween(320), initialScale = 0.98f)) togetherWith fadeOut(tween(180))
+                            // The match is drawn on a surface of its own, which can't be scaled along.
+                            val flat = still || initialState == Screen.GAME || targetState == Screen.GAME
+                            val enter = fadeIn(tween(Popup.SCREEN_IN_MS))
+                            val grow = scaleIn(tween(Popup.SCREEN_IN_MS), initialScale = Popup.SCREEN_START_SCALE)
+                            (if (flat) enter else enter + grow) togetherWith fadeOut(tween(Popup.SCREEN_OUT_MS))
                         }
                     },
                     label = "screen",

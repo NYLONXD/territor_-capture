@@ -414,8 +414,8 @@ internal fun steeringHint(controlStyle: ControlStyle, thumbSide: ThumbSide): Str
 internal fun formatPercent(value: Float): String = String.format(Locale.US, "%.1f%%", value)
 
 /**
- * For the HUD's Pause button. Esc, P and Start pause from a keyboard or gamepad, so the button never
+ * For the HUD's Pause button (and the lesson's Skip). Esc, P and Start pause from a keyboard or gamepad, so the button never
  * takes keyboard focus: closing a menu would otherwise land focus there and leave its ring showing
  * during play. Touch and screen readers still reach it.
  */
-private val NoKeyboardFocus = Modifier.focusProperties { canFocus = false }
+internal val NoKeyboardFocus = Modifier.focusProperties { canFocus = false }

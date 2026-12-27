@@ -23,6 +23,7 @@ import com.genoma.territoryconqueror.data.GameSettings
 import com.genoma.territoryconqueror.data.ThumbSide
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.blockTouches
+import com.genoma.territoryconqueror.ui.components.popsUp
 import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
 import com.genoma.territoryconqueror.ui.components.SecondaryButton
@@ -56,6 +57,7 @@ fun PauseOverlay(
     ) {
         Panel(
             Modifier
+                .popsUp()
                 .widthIn(max = 680.dp)
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),

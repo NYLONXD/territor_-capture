@@ -69,7 +69,9 @@ import com.genoma.territoryconqueror.ui.components.ItemPicture
 import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.components.RaisedButton
 import com.genoma.territoryconqueror.ui.components.blockTouches
+import com.genoma.territoryconqueror.ui.components.dimsIn
 import com.genoma.territoryconqueror.ui.components.gameClickable
+import com.genoma.territoryconqueror.ui.components.popsUp
 import com.genoma.territoryconqueror.ui.theme.LocalGameTheme
 import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
@@ -151,10 +153,10 @@ private fun UnlockPopup(mission: UnlockMission, onAnswer: (StoreItem?) -> Unit, 
     BackHandler(onBack = ::continueOn)
 
     Box(
-        Modifier.fillMaxSize().background(TcColors.Scrim).blockTouches().semantics { paneTitle = title },
+        Modifier.fillMaxSize().dimsIn().blockTouches().semantics { paneTitle = title },
         contentAlignment = Alignment.Center,
     ) {
-        Panel(Modifier.widthIn(max = 640.dp).padding(16.dp), padding = 20.dp) {
+        Panel(Modifier.popsUp().widthIn(max = 640.dp).padding(16.dp), padding = 20.dp) {
             Row(
                 Modifier.verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),

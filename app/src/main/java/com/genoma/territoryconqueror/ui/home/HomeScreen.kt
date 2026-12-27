@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +32,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,6 +132,7 @@ fun HomeScreen(
             characterSize,
             loading,
             onStep = viewModel::stepCharacter,
+            onPoke = viewModel::onPoke,
             modifier = Modifier.align(Alignment.BottomCenter).offset(y = -(hillHeight - 16.dp)), // feet on the hill
         )
 
@@ -220,11 +224,18 @@ private fun matchInfo(difficulty: Difficulty, seconds: Int, captureEnemyTerritor
     "${difficultyLabel(difficulty)} bots  ·  ${seconds / 60} min" + if (captureEnemyTerritory) "" else "  ·  Peaceful"
 
 /**
- * Your character, large and alive, on top of the hill. The arrows switch between the characters you
- * own.
+ * Your character, large and alive, on top of the hill. Tap it and it jumps, wiggles or flips over. The
+ * arrows switch between the characters you own.
  */
 @Composable
-private fun CharacterStage(characterId: String, size: Dp, loading: Boolean, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun CharacterStage(
+    characterId: String,
+    size: Dp,
+    loading: Boolean,
+    onStep: (Int) -> Unit,
+    onPoke: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val name = GameCharacters.byId(characterId).name
     val solid = Modifier.background(TcColors.Surface.copy(alpha = 0.9f), CircleShape)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -235,9 +246,22 @@ private fun CharacterStage(characterId: String, size: Dp, loading: Boolean, onSt
                 (fadeIn(tween(180)) + scaleIn(tween(260), initialScale = 0.6f)) togetherWith
                     (fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f))
             },
-            modifier = Modifier.semantics { contentDescription = "Your character: $name" },
             label = "character",
-        ) { id -> LivingCharacterImage(id, Modifier.size(size).skeleton(loading, CircleShape)) }
+        ) { id ->
+            var pokes by remember { mutableIntStateOf(0) } // starts over with each character
+            LivingCharacterImage(
+                id,
+                Modifier
+                    .size(size)
+                    .skeleton(loading, CircleShape)
+                    .clickable(interactionSource = null, indication = null, enabled = !loading, onClickLabel = "Play with it") {
+                        pokes++
+                        onPoke(pokes)
+                    }
+                    .semantics { contentDescription = "Your character: $name" },
+                pokes = pokes,
+            )
+        }
         CircleIconButton(Glyph.NEXT, "Next character", { onStep(1) }, solid, size = 44.dp)
     }
 }

@@ -63,6 +63,13 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `the first match's lesson is taught once`() = runBlocking {
+        assertFalse(repository.load().lessonDone)
+        repository.setLessonDone(true)
+        assertTrue(repository.load().lessonDone)
+    }
+
+    @Test
     fun `reduced motion is remembered`() = runBlocking {
         repository.setReducedMotion(true)
         assertTrue(repository.load().reducedMotion)

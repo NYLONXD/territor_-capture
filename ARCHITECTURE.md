@@ -95,6 +95,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── KnockoutNotice.kt        GameEvent → "You got Ember!" or "You're out!"
 │   ├── LastSeconds.kt           When the clock ticks at the end of a match
+│   ├── Lesson.kt                The first match's hints: leave, loop, return (it only watches)
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
@@ -126,7 +127,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 └── ui/                          Compose
     ├── AppRoot.kt               Screen state + animated transitions (also driven by the room)
     ├── theme/                   Colours, typography, theme
-    ├── components/              Buttons, text input, app logo, icons, panels, CharacterImage,
+    ├── components/              Buttons, Playful (squash, popups popping up), text input, app logo, icons, panels, CharacterImage,
     │                            LiveBackdrop (the match behind the menus), BusyOverlay (the small
     │                            loading badge whose logo mark closes its loop while the app waits),
     │                            Skeleton (shimmering placeholders while the account's save or a room
@@ -134,7 +135,7 @@ app/src/main/java/com/genoma/territoryconqueror/
     ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
     │                            DailyCards (gift and missions)
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, SwipeArea, ControlStylePicker,
-    │                            Pause/GameOver overlays
+    │                            LessonCard, Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
     ├── store/                   StoreScreen (a tab per category; cards that turn over; rarity frames)

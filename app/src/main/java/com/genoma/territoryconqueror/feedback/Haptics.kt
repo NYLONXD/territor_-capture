@@ -40,8 +40,8 @@ class Haptics(context: Context) {
     /** You eliminated a rival: a heavy click. */
     fun elimination() = predefinedOr(PREDEFINED_HEAVY_CLICK, millis = 35, amplitude = 255)
 
-    /** A coin landing in the wallet: the lightest tick. */
-    fun coin() = predefinedOr(PREDEFINED_TICK, millis = 8, amplitude = 60)
+    /** The lightest tick: a coin landing in the wallet, a tap on your character. */
+    fun tick() = predefinedOr(PREDEFINED_TICK, millis = 8, amplitude = 60)
 
     /** You were eliminated: a short double buzz. */
     fun defeat() = vibrate {

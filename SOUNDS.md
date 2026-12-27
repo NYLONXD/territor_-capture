@@ -7,7 +7,7 @@ time the app starts, and kept as WAV files in the app's cache. Nothing is licens
 
 | Sound | When you hear it | Source |
 |---|---|---|
-| `POP` | You capture land. Deeper and louder for bigger captures | Original, `SoundSynth.kt` |
+| `POP` | You capture land: deeper and louder for bigger captures. Also when you tap your character on the home screen | Original, `SoundSynth.kt` |
 | `CAPTURE` | The chime under the pop. Louder and brighter for bigger captures | Original, `SoundSynth.kt` |
 | `TRAIL_START` | You leave your land | Original, `SoundSynth.kt` |
 | `TRAIL_COMPLETE` | Your line makes it home; also a draw, and the effects volume slider | Original, `SoundSynth.kt` |
