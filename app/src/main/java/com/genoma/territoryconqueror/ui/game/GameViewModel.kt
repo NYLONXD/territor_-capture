@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.genoma.territoryconqueror.audio.SoundEffect
 import com.genoma.territoryconqueror.AppContainer
 import com.genoma.territoryconqueror.core.model.CharacterPerks
+import com.genoma.territoryconqueror.core.model.Difficulty
 import com.genoma.territoryconqueror.core.model.Direction
 import com.genoma.territoryconqueror.core.model.GameConfig
 import com.genoma.territoryconqueror.core.model.GameEvent
@@ -27,8 +28,6 @@ import com.genoma.territoryconqueror.game.HudState
 import com.genoma.territoryconqueror.game.InputState
 import com.genoma.territoryconqueror.game.KnockoutNotice
 import com.genoma.territoryconqueror.game.LastSeconds
-import com.genoma.territoryconqueror.game.Lesson
-import com.genoma.territoryconqueror.game.LessonStep
 import com.genoma.territoryconqueror.game.NetworkDriver
 import com.genoma.territoryconqueror.game.WorldDriver
 import com.genoma.territoryconqueror.online.NetworkMatch
@@ -36,14 +35,15 @@ import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
+import com.genoma.territoryconqueror.tutorial.TutorialMatch
+import com.genoma.territoryconqueror.tutorial.TutorialState
+import com.genoma.territoryconqueror.tutorial.TutorialStep
 import android.os.SystemClock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -99,16 +99,24 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     /** The latest "You got ...!" or "You're out!" of this match. The screen decides how long it shows. */
     val knockout: StateFlow<KnockoutNotice?> = _knockout.asStateFlow()
 
-    /** True until this player has finished a match, solo or online. */
-    private var newPlayer = false
+    private val _tutorial = MutableStateFlow<TutorialState?>(null)
 
-    /** Runs during a new player's first match. Volatile: the game thread moves it on, Skip ends it. */
-    @Volatile
-    private var lesson: Lesson? = null
-    private val _lessonStep = MutableStateFlow<LessonStep?>(null)
+    /** What the tutorial shows, if that is what's being played instead of a match. */
+    val tutorial: StateFlow<TutorialState?> = _tutorial.asStateFlow()
 
-    /** What the lesson asks the player to do now, if one is running. */
-    val lessonStep: StateFlow<LessonStep?> = _lessonStep.asStateFlow()
+    private val _tutorialSpots = MutableStateFlow(TutorialSpots())
+    val tutorialSpots: StateFlow<TutorialSpots> = _tutorialSpots.asStateFlow()
+
+    private val _tutorialReward = MutableStateFlow<Int?>(null)
+
+    /** The coins finishing the tutorial has just paid, 0 if they were paid before; null until it is finished. */
+    val tutorialReward: StateFlow<Int?> = _tutorialReward.asStateFlow()
+
+    /** The tutorial whose end was already celebrated and saved. Game thread only. */
+    private var finishedTutorial: TutorialMatch? = null
+
+    /** The match on screen is played against easy bots, whatever the settings say. */
+    private var easyBots = false
 
     private val _overlay = MutableStateFlow<GameOverlay>(GameOverlay.None)
     val overlay: StateFlow<GameOverlay> = _overlay.asStateFlow()
@@ -139,33 +147,38 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
     @Volatile
     private var matchToken = 0
 
-    init {
-        viewModelScope.launch {
-            combine(container.statsRepository.stats, container.profileRepository.profile) { stats, profile ->
-                stats.gamesPlayed == 0 && profile.unlocks.career.matches == 0
-            }.distinctUntilChanged().collect { fresh ->
-                newPlayer = fresh
-                // Whoever has played knows the game: no lesson later either, when signing out clears their record.
-                if (!fresh && !container.settingsRepository.load().lessonDone) container.settingsRepository.setLessonDone(true)
-            }
-        }
-    }
-
-    /** Starts a solo match against the AI with the player's settings. */
-    fun startMatch(density: Float) {
+    /** Starts a solo match against the AI with the player's settings, or against [easyBots] just this once. */
+    fun startMatch(density: Float, easyBots: Boolean = false) {
         val settings = container.settingsRepository.current
         val config = GameConfig(
             boardSize = settings.mapSize.cells,
             playerCount = settings.soloBots + 1,
-            difficulty = settings.difficulty,
+            difficulty = if (easyBots) Difficulty.EASY else settings.difficulty,
             matchDurationSeconds = settings.matchDurationSeconds,
             captureEnemyTerritory = settings.captureEnemyTerritory,
             seed = System.nanoTime(),
         )
         val session = prepare(density, online = false)
+        this.easyBots = easyBots
         currentOnlineMatch = null
-        if (newPlayer && !settings.lessonDone) lesson = Lesson()
         session.startMatch(config, matchTheme, matchMap, settings.characterId, settings.reducedMotion)
+    }
+
+    /** Starts the tutorial from its first step. Nothing is saved before it is finished or skipped. */
+    fun startTutorial(density: Float) {
+        val settings = container.settingsRepository.current
+        val session = prepare(density, online = false)
+        currentOnlineMatch = null
+        _tutorial.value = TutorialState()
+        session.startTutorial(matchTheme, matchMap, settings.characterId, settings.reducedMotion)
+    }
+
+    /** The tutorial's last button: a first real match, on the same surface. */
+    fun startAfterTutorial() = startMatch(density, easyBots = true)
+
+    /** Skipped: it counts as finished, without the coins. */
+    fun skipTutorial() {
+        container.appScope.launch { container.tutorialRecord.skip() } // outlives this screen
     }
 
     /** Shows an online match streamed from the server. */
@@ -187,30 +200,29 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         _overlay.value = GameOverlay.None
         _hud.value = HudState()
         _knockout.value = null
-        lesson = null
-        _lessonStep.value = null
+        easyBots = false
+        _tutorial.value = null
+        _tutorialSpots.value = TutorialSpots()
+        _tutorialReward.value = null
         return session
     }
 
-    /** The player knows how it works: no hints, now or later. */
-    fun skipLesson() {
-        lesson = null
-        _lessonStep.value = null
-        endLesson()
-    }
-
-    private fun endLesson() {
-        viewModelScope.launch { container.settingsRepository.setLessonDone(true) }
-    }
-
-    /** Solo only: a new match with the same settings. */
+    /** Solo only: a new match with the same settings, or the tutorial from the start. */
     fun restart() {
-        if (!_isOnline.value) startMatch(density)
+        when {
+            _isOnline.value -> Unit
+            _tutorial.value != null -> startTutorial(density)
+            // Restarted from the menu it is still the same match; after a result, a new one.
+            else -> startMatch(density, easyBots && _overlay.value == GameOverlay.Paused)
+        }
     }
 
     fun pause() {
         val session = _session.value ?: return
-        if (_overlay.value != GameOverlay.None || _hud.value.phase == MatchPhase.FINISHED) return
+        if (_overlay.value != GameOverlay.None) return
+        val practice = _tutorial.value
+        // The tutorial goes on after a knockout, until its last card.
+        if (if (practice != null) practice.step == TutorialStep.FINISH else _hud.value.phase == MatchPhase.FINISHED) return
         input.clear()
         sendInput()
         session.setPaused(true) // ignored online: the room keeps playing
@@ -284,11 +296,24 @@ class GameViewModel(private val container: AppContainer) : ViewModel(), GameLoop
         _hud.value = hud
         val second = lastSeconds.next(hud.phase, hud.secondsRemaining)
         if (second > 0) feedback.tick(second)
-        val running = lesson
-        _lessonStep.value = running?.update(driver.world, driver.localPlayerId)
-        if (running != null && running.over) {
-            lesson = null
-            if (running.learned) endLesson()
+        val practice = driver as? TutorialMatch
+        _tutorial.value = practice?.state
+        if (practice != null) {
+            _tutorialSpots.value = TutorialSpots.of(practice)
+            if (practice.state.step == TutorialStep.FINISH && practice !== finishedTutorial) {
+                finishedTutorial = practice
+                onTutorialFinished()
+            }
+        }
+    }
+
+    /** All six steps done: saved at once, so closing the app on the last card loses nothing. */
+    private fun onTutorialFinished() {
+        val token = matchToken
+        feedback.tutorialFinished()
+        container.appScope.launch {
+            val paid = container.tutorialRecord.complete()
+            if (token == matchToken) _tutorialReward.value = paid
         }
     }
 

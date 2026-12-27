@@ -47,8 +47,6 @@ data class GameSettings(
     val serverUrl: String = "",
     /** The sign-in page has been offered once (signed in or chose to play as a guest). */
     val signInPromptShown: Boolean = false,
-    /** The first match's lesson was finished or skipped, or this player already knew the game. */
-    val lessonDone: Boolean = false,
     /** The tutorial was finished or skipped on this phone, or the app was used here before there was one. */
     val tutorialDone: Boolean = false,
     /** The tutorial's coins were paid on this phone (see [TutorialRecord]). */

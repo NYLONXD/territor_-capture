@@ -21,9 +21,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.territoryconqueror.core.model.MatchPhase
+import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.effects.EffectsConfig.Popup
 import kotlinx.coroutines.delay
 import com.genoma.territoryconqueror.game.GameSurfaceView
+import com.genoma.territoryconqueror.game.render.PlayerPalette
+import com.genoma.territoryconqueror.tutorial.TutorialStep
 import com.genoma.territoryconqueror.ui.settings.SettingsViewModel
 
 @Composable
@@ -37,13 +40,15 @@ fun GameScreen(
     onLeaveRoom: () -> Unit = {},
     /** Online: the room is back in its lobby (the match is over on the server). */
     roomInLobby: Boolean = false,
+    /** Skip in the tutorial: on to where it was opened from, or was in the way of. */
+    onSkipTutorial: () -> Unit = {},
     /** Runs what comes after the match result, now or once the unlock popups were seen. */
     afterResult: (proceed: () -> Unit) -> Unit = { it() },
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val hud by viewModel.hud.collectAsStateWithLifecycle()
     val knockout by viewModel.knockout.collectAsStateWithLifecycle()
-    val lesson by viewModel.lessonStep.collectAsStateWithLifecycle()
+    val tutorial by viewModel.tutorial.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
@@ -76,7 +81,8 @@ fun GameScreen(
 
     BackHandler {
         when (overlay) {
-            GameOverlay.None -> viewModel.pause()
+            // The tutorial's last card has nothing left to pause.
+            GameOverlay.None -> if (tutorial?.step == TutorialStep.FINISH) onExitToMenu() else viewModel.pause()
             GameOverlay.Paused -> viewModel.resume()
             is GameOverlay.GameOver -> afterResult(if (isOnline) onBackToRoom else onExitToMenu)
         }
@@ -96,10 +102,27 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        GameHud(hud, settings.controlStyle, settings.thumbSide, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
-        CountdownOverlay(hud, settings.controlStyle, settings.thumbSide)
-        LessonCard(lesson.takeIf { overlay == GameOverlay.None }, settings.controlStyle, settings.thumbSide, onSkip = viewModel::skipLesson)
-        KnockoutBanner(knockout)
+        val practice = tutorial
+        if (practice != null) {
+            TutorialLayer(
+                state = practice,
+                spots = viewModel.tutorialSpots.collectAsStateWithLifecycle(),
+                reward = viewModel.tutorialReward.collectAsStateWithLifecycle().value,
+                characterId = settings.characterId,
+                rivalName = PlayerPalette.SOLO_NAMES[PlayerIds.AI_ONE],
+                controlStyle = settings.controlStyle,
+                thumbSide = settings.thumbSide,
+                paused = overlay != GameOverlay.None,
+                onHeading = viewModel::onJoystick,
+                onSkip = onSkipTutorial,
+                onPlay = viewModel::startAfterTutorial,
+                onMenu = onExitToMenu,
+            )
+        } else {
+            GameHud(hud, settings.controlStyle, settings.thumbSide, onPause = viewModel::pause, onHeading = viewModel::onJoystick)
+            CountdownOverlay(hud, settings.controlStyle, settings.thumbSide)
+            KnockoutBanner(knockout)
+        }
 
         // Full-size container: no size animation (it would clip the overlay into a corner). An empty
         // Box has no pointer input, so with no overlay the touches still reach the HUD beneath.

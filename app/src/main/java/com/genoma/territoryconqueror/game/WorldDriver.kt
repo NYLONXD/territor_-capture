@@ -4,6 +4,7 @@ import com.genoma.territoryconqueror.core.engine.World
 import com.genoma.territoryconqueror.core.model.GameEvent
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.PlayerIds
+import com.genoma.territoryconqueror.game.render.Guides
 
 /**
  * Moves a [World] forward in real time for the [GameLoop]. All methods run on the game thread.
@@ -38,6 +39,9 @@ interface WorldDriver {
 
     /** True once nothing will change any more (finished, and the last animations have played). */
     val settled: Boolean
+
+    /** Arrows and marks to draw on the page. Only the tutorial has them. */
+    val guides: Guides? get() = null
 }
 
 /** Cuts real time into steps of 1/60 s with an accumulator, so speed is identical at any frame rate. */

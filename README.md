@@ -16,6 +16,9 @@ outside, your trail is your weak spot.
 - **Characters:** twelve of them, from a cat to a UFO, drawn as plain SVG files in
   `app/src/main/assets/characters`. Yours takes on your colour, looks where you steer, and is what
   friends see online. Three are free; the others cost coins and each has a small perk (see below).
+- **Learn by playing:** the first tap on Start opens a short tutorial: move, draw, capture, knock out a
+  rival, get home safely. You can't lose it, Skip is always there, and it can be played again from
+  How to Play. Finishing it pays 50 coins, once.
 - **A living menu:** behind the home screen bots play a real match, with your character up front.
 - **Reasons to come back:** a daily gift that grows over seven days in a row, and three daily
   missions (solo and online matches count). Both pay coins.
@@ -48,7 +51,7 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
 
 .\gradlew.bat assembleDebug                      # -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat installDebug                       # install on a connected device or running emulator
-.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (184)
+.\gradlew.bat :core:test :server:test :app:testDebugUnitTest   # all unit tests (300)
 .\gradlew.bat :server:run                        # run the online server locally on port 8080
 ```
 
@@ -220,15 +223,16 @@ core/      pure Kotlin/JVM module, shared by the app and the server, fully unit-
 server/    Ktor server: RoomManager, Room (one actor coroutine per room), ClientConnection
 app/       the Android game
   game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
-             GameSurfaceView, GameSession, InputState, HudState, KnockoutNotice, LastSeconds, Lesson (the first
-             match's hints), FeedbackDispatcher
+             GameSurfaceView, GameSession, InputState, HudState, KnockoutNotice, LastSeconds,
+             FeedbackDispatcher
     render/    GameRenderer, LandPainter, LandPattern, MapPainter + MapArt + MapScenes (the maps'
                ground, decorations and border), HeadPainter + Moods (characters trotting, leaning, smiling,
                scared, crowned), KnockoutPainter (paint splashes, breaking trails), Impact
                (screen shake, slow motion), Danger (the heartbeat when a rival nears your line), Particles (reused confetti, drops and pieces),
                PlayerPalette, ColorMath
   effects/   EffectsConfig (sizes and timings of the match effects)
-  tutorial/  TutorialMatch (the six steps), PracticeArena, RivalPlanner, TutorialConfig
+  tutorial/  TutorialMatch (the six steps), PracticeArena, RivalPlanner, GuidePlanner (what the arrows
+             point at), TutorialConfig
   online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress,
              InternetMonitor (is the phone online?)
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
@@ -266,9 +270,10 @@ app/       the Android game
 | Look of the page: paper grain, doodles, border, land pattern, line and thickness | `Arena` in `EffectsConfig.kt` |
 | Page thickness, mini-map | constants in `app/.../game/render/MapPainter.kt` and `GameRenderer.kt` |
 | Scoreboard slides, 3-2-1-GO, the red ticking clock, the danger heartbeat (how near, how quick), joystick fade | `Ranking`, `Countdown`, `LastSeconds`, `Danger` and `Joystick` in `EffectsConfig.kt` |
-| Buttons squashing, popups and screens appearing, the home character's reactions, the first match's lesson | `Buttons`, `Popup`, `HomeCharacter` and `Lesson` in `EffectsConfig.kt` |
+| Buttons squashing, popups and screens appearing, the home character's reactions | `Buttons`, `Popup` and `HomeCharacter` in `EffectsConfig.kt` |
 | Camera: how gently it follows and looks ahead | `Camera` in `EffectsConfig.kt` |
-| Tutorial: step timings, when a hint repeats, the practice page, the rival's speed, the coins | `app/.../tutorial/TutorialConfig.kt` |
+| Tutorial: step timings, when a hint repeats, the practice page, the rival's speed, the coins, how its arrows and ghost hand look | `app/.../tutorial/TutorialConfig.kt` |
+| Tutorial: its words, and translations of them | `app/src/main/res/values/strings_tutorial.xml` (copy it to `values-hi` and so on) |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing one; list new ones in `SOUNDS.md`) |
 | Joystick dead zone, how far a swipe must go to steer | `core/.../input/JoystickMath.kt`, `app/.../ui/game/SwipeArea.kt` (`STEP`) |
@@ -298,8 +303,8 @@ under 16.6 ms. (The numbers above only show the format.)
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (191 tests):** the whole tutorial on the real engine (every step, misses, being cut, 60 random
-  players), who sees it and that its coins are paid once (skip, replay, signing out, two phones),
+- **app (196 tests):** the whole tutorial on the real engine (every step, misses, being cut, its arrows,
+  60 random players), its words (six at most, never over the player or the joystick on six screen sizes), who sees it and that its coins are paid once (skip, replay, signing out, two phones),
   every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin

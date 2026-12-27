@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of the tutorial. To translate it, copy this file to values-xx (values-hi for Hindi).
+    Instructions and cheers have at most 6 words: they are read while playing (TutorialTextTest).
+-->
+<resources>
+    <!-- What to do, one at a time -->
+    <string name="tutorial_drag">Drag to move</string>
+    <string name="tutorial_leave">Leave your land</string>
+    <string name="tutorial_return">Return home to capture!</string>
+    <string name="tutorial_cut">Cross its trail!</string>
+    <string name="tutorial_protect">Don\'t let rivals cross yours!</string>
+    <string name="tutorial_try_again">Trail cut! Try again.</string>
+
+    <!-- Well done. %1$s is a number with a percent sign, like 4.2%, or a rival's name -->
+    <string name="tutorial_captured">You captured %1$s!</string>
+    <string name="tutorial_knocked_out">You got %1$s!</string>
+    <string name="tutorial_safe">Safe at home!</string>
+
+    <!-- The end -->
+    <string name="tutorial_ready">You\'re ready!</string>
+    <string name="tutorial_reward">+%1$s coins</string>
+    <string name="tutorial_play">Play</string>
+    <string name="tutorial_menu">Main menu</string>
+
+    <!-- Buttons -->
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_replay">Replay tutorial</string>
+</resources>

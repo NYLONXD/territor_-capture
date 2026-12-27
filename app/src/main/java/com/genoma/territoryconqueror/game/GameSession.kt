@@ -10,6 +10,7 @@ import com.genoma.territoryconqueror.game.render.PlayerPalette
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.online.NetworkMatch
 import com.genoma.territoryconqueror.theme.GameTheme
+import com.genoma.territoryconqueror.tutorial.TutorialMatch
 
 /**
  * One game-screen session: the loop thread and renderer, reused across "Play again" restarts and
@@ -33,6 +34,14 @@ class GameSession(
         // Rivals play with their characters' perks too.
         val world = MatchFactory.create(config, input, perks = lineup.map(CharacterPerks::of))
         loop.setDriver(LocalDriver(world, PlayerPalette.SOLO_NAMES, lineup), theme, map, reducedMotion)
+    }
+
+    /** The tutorial, with a rival who follows its script. It holds [input] until the player's first touch. */
+    fun startTutorial(theme: GameTheme, map: GameMap, character: String, reducedMotion: Boolean) {
+        input.clear()
+        loop.setPaused(false)
+        val lineup = GameCharacters.lineup(character, players = 2, seed = System.nanoTime())
+        loop.setDriver(TutorialMatch(input, PlayerPalette.SOLO_NAMES, lineup), theme, map, reducedMotion)
     }
 
     fun startOnline(match: NetworkMatch, theme: GameTheme, map: GameMap, reducedMotion: Boolean, onDesync: () -> Unit) {

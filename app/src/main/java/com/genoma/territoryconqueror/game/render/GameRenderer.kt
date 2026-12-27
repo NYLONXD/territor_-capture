@@ -27,6 +27,7 @@ import com.genoma.territoryconqueror.effects.EffectsConfig.SlowMotion
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.theme.GameTheme
 import com.genoma.territoryconqueror.theme.GameThemes
+import com.genoma.territoryconqueror.tutorial.TutorialConfig.Look
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -42,7 +43,8 @@ import kotlin.math.sqrt
  * Runs on the game thread between simulation steps, so it always sees a consistent snapshot.
  *
  * Layers, bottom to top: the map around the page ([MapPainter]), the round page with everyone's land
- * ([LandPainter]), paint on the page, trails, effects, heads with names, and the mini-map. A camera
+ * ([LandPainter]), paint on the page, trails, effects, the tutorial's arrows ([GuidePainter]), heads
+ * with names, and the mini-map. A camera
  * ([ArenaCamera]) follows the local player; before and after the match, and while watching, it shows
  * the whole page. The characters are [HeadPainter]'s, knockouts [KnockoutPainter]'s. The effects'
  * sizes and timings are in [EffectsConfig].
@@ -74,6 +76,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     private val confetti = Particles(Confetti.POOL)
     private val knockouts = KnockoutPainter(density)
     private val heads = HeadPainter()
+    private val guidePainter = GuidePainter()
 
     /** How far the nearest rival is from each player's line, in cells ([DangerConfig.RANGE] is safe). */
     private val rivalDistance = FloatArray(PlayerIds.MAX) { DangerConfig.RANGE }
@@ -144,18 +147,47 @@ class GameRenderer(private val density: Float, private val characters: Character
      * @param now fractional tick for animations.
      * @param localPlayerId the player this phone controls: the camera follows them.
      * @param names display names by player id, shown above the rivals.
+     * @param guides the tutorial's arrows. It also gets no mini-map, which would only distract.
      */
-    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
+    fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>, guides: Guides? = null) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
-        val dt = beginFrame(world, alpha, now, localPlayerId)
+        val dt = beginFrame(world, alpha, now, localPlayerId, alarm = guides?.alarm == true)
         moveCamera(world, alpha, dt, localPlayerId)
         canvas.save()
         canvas.translate(knockouts.shakeX, knockouts.shakeY)
-        drawPage(canvas, world, alpha, now, localPlayerId)
+        drawPage(canvas, world, alpha, now, localPlayerId, guides)
         drawLabels(canvas, world, alpha, now, localPlayerId, names)
         canvas.restore()
-        if (following(world, localPlayerId)) drawMiniMap(canvas, world, alpha, localPlayerId)
+        if (guides != null) {
+            locate(guides, world, alpha, localPlayerId)
+        } else if (following(world, localPlayerId)) {
+            drawMiniMap(canvas, world, alpha, localPlayerId)
+        }
+    }
+
+    /** Tells the tutorial where the player and its hint are on the screen, to put its words beside them. */
+    private fun locate(guides: Guides, world: World, alpha: Float, localPlayerId: Int) {
+        val me = world.players[localPlayerId]
+        guides.scale = camera.scale
+        guides.meX = camera.screenX(headX(me, alpha))
+        guides.meY = camera.screenY(headY(me, alpha))
+        when {
+            guides.arrow != Guides.Arrow.NONE -> {
+                guides.spotX = camera.screenX(guides.arrowX)
+                guides.spotY = camera.screenY(guides.arrowY)
+            }
+
+            guides.showPath -> {
+                guides.spotX = camera.screenX(guides.path[6])
+                guides.spotY = camera.screenY(guides.path[7])
+            }
+
+            else -> {
+                guides.spotX = guides.meX
+                guides.spotY = guides.meY
+            }
+        }
     }
 
     /**
@@ -181,7 +213,7 @@ class GameRenderer(private val density: Float, private val characters: Character
      * Moves the effects on, and starts over for a new match. Returns the time since the last frame in
      * seconds.
      */
-    private fun beginFrame(world: World, alpha: Float, now: Float, localPlayerId: Int): Float {
+    private fun beginFrame(world: World, alpha: Float, now: Float, localPlayerId: Int, alarm: Boolean = false): Float {
         if (world.grid !== renderedGrid) {
             renderedGrid = world.grid
             camera.reset()
@@ -204,7 +236,8 @@ class GameRenderer(private val density: Float, private val characters: Character
         confetti.update(slowed)
         for (p in world.players) rivalDistance[p.id] = nearestRival(world, p)
         if (localPlayerId in world.players.indices && world.phase == MatchPhase.PLAYING) {
-            dangerBeat = max(dangerBeat, danger.update(rivalDistance[localPlayerId], dt))
+            val distance = if (alarm) min(rivalDistance[localPlayerId], Look.ALARM_DISTANCE) else rivalDistance[localPlayerId]
+            dangerBeat = max(dangerBeat, danger.update(distance, dt))
         } else {
             danger.reset()
         }
@@ -212,7 +245,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         return dt
     }
 
-    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+    private fun drawPage(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, guides: Guides? = null) {
         // Behind the menus, captures stay quiet: no confetti under the buttons.
         val scraps = if (still || localPlayerId == PlayerIds.NONE) null else confetti
         land.update(world, effectNow, palette, scraps, still, localPlayerId)
@@ -237,6 +270,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         drawTrailBreaks(canvas, world, alpha, now)
         knockouts.drawFlying(canvas, world, palette, sprites, Characters.SIZE, view)
         drawConfetti(canvas)
+        if (guides != null) guidePainter.draw(canvas, guides, palette, now, world.config.ticksPerSecond, view, still)
         drawHeads(canvas, world, alpha, now, localPlayerId)
         canvas.restore()
     }

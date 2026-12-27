@@ -95,7 +95,6 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── HudState.kt              Immutable HUD snapshot built from the World
 │   ├── KnockoutNotice.kt        GameEvent → "You got Ember!" or "You're out!"
 │   ├── LastSeconds.kt           When the clock ticks at the end of a match
-│   ├── Lesson.kt                The first match's hints: leave, loop, return (it only watches)
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
@@ -109,7 +108,9 @@ app/src/main/java/com/genoma/territoryconqueror/
 ├── tutorial/                    TutorialMatch: the first match's six steps, a WorldDriver on a
 │                                PracticeArena (a small real World whose rival follows a script,
 │                                placed by RivalPlanner). It never reports a finished match, so
-│                                nothing is recorded. TutorialConfig: timings and the reward
+│                                nothing is recorded. GuidePlanner decides what the arrows point
+│                                at; the renderer's GuidePainter draws them on the page.
+│                                TutorialConfig: timings, looks and the reward
 │
 ├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
 │                                NetworkMatch, ServerAddress, InternetMonitor (is the phone online?)
@@ -140,7 +141,8 @@ app/src/main/java/com/genoma/territoryconqueror/
     ├── home/                    HomeScreen + HomeViewModel, HomeHill (the curved bottom),
     │                            DailyCards (gift and missions)
     ├── game/                    GameScreen, GameViewModel, Hud, Joystick, SwipeArea, ControlStylePicker,
-    │                            LessonCard, Pause/GameOver overlays
+    │                            TutorialLayer (replaces the HUD in the tutorial: one line of text that
+    │                            TextSpot places, GhostHand, Skip, the last card), Pause/GameOver overlays
     ├── online/                  OnlineScreen (create/join), LobbyScreen, OnlineViewModel
     ├── settings/                SettingsScreen + SettingsViewModel, ThemePicker
     ├── store/                   StoreScreen (a tab per category; cards that turn over; rarity frames)

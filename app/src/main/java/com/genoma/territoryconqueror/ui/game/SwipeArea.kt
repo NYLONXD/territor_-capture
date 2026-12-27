@@ -33,10 +33,13 @@ import kotlin.math.sin
  *
  * While a finger is down, a faint ring follows it with a dot on the side you are steering to, so
  * you can see what the game reads. Drawn in the draw phase only: dragging never recomposes.
+ *
+ * @param onTouch where the finger went down (in this area's pixels), null when it lifts.
  */
 @Composable
-fun SwipeArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit) {
+fun SwipeArea(modifier: Modifier = Modifier, onTouch: (Offset?) -> Unit = {}, onHeadingChange: (Float) -> Unit) {
     val onChange by rememberUpdatedState(onHeadingChange)
+    val touched by rememberUpdatedState(onTouch)
     val density = LocalDensity.current
     val stick = remember(density) { SwipeStick(with(density) { STEP.toPx() }) }
     // Read here: theme colours cannot be read inside the draw block.
@@ -54,6 +57,7 @@ fun SwipeArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit) {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     stick.press(down.position.x, down.position.y)
                     finger = down.position
+                    touched(down.position)
                     down.consume()
                     var current = Heading.NONE
                     while (true) {
@@ -71,6 +75,7 @@ fun SwipeArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit) {
                         change.consume()
                     }
                     finger = null
+                    touched(null)
                     heading = Heading.NONE
                     if (!current.isNaN()) onChange(Heading.NONE)
                 }

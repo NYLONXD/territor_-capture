@@ -32,6 +32,47 @@ object TutorialConfig {
     /** From being cut to standing at home again: the knockout's slow motion fits in. */
     const val RESPAWN_SECONDS = 1.2f
 
+    /** The arrows, the dotted way home and the ghost hand. */
+    object Look {
+        /** Length of an arrow, and how much larger everything gets when the hint is repeated. */
+        const val ARROW = 13f
+        const val STRONGER = 1.35f
+        const val POP_SECONDS = 0.3f
+
+        /** Arrows bounce towards what they point at: how far, and how often a second. */
+        const val BOUNCE = 3.5f
+        const val BOUNCES_PER_SECOND = 1.4f
+
+        /** The tip of the arrow out of your land is this far outside; the one on a line this far off it. */
+        const val OVER_BORDER = 8f
+        const val OFF_LINE = 3f
+
+        /** The ring around a repeated hint. */
+        const val RING = 13f
+        const val RINGS_PER_SECOND = 0.9f
+
+        /** The way home: size of its dots, one every so many cells, how fast they walk, how wide it swings. */
+        const val DOT = 1.05f
+        const val DOT_EVERY = 5f
+        const val DOTS_SPEED = 9f
+        const val CURVE = 0.45f
+
+        /** How often a hint checks whether its place still makes sense, and how far off an exit may get. */
+        const val RETHINK_TICKS = 10
+        const val FAR_EXIT = 50f
+
+        /** How quickly the arrow on a line follows it: the share of the gap closed each tick. */
+        const val GLIDE = 0.12f
+
+        /** With the rival coming, your line pulses as if they were this close to it. */
+        const val ALARM_DISTANCE = 13f
+
+        /** The ghost hand: one round of press, drag and let go, and how dark the rest of the screen gets. */
+        const val HAND_ROUND_MS = 2400
+        const val HAND_DRAG_DP = 38f
+        const val DIM = 0.42f
+    }
+
     /** The rival whose line is there to be cut. It walks a loop in front of you, over and over. */
     object Target {
         const val SPEED = 9f
@@ -65,6 +106,9 @@ object TutorialConfig {
 
         /** It keeps this far from your way back home when it turns up. */
         const val CLEAR_OF_WAY_BACK = 30f
+
+        /** And this far from every part of your line: there has to be time to see it coming. */
+        const val CLEAR_OF_LINE = 28f
 
         /** It turns up once your line is this long, this far away from you. */
         const val AFTER_CELLS = 14

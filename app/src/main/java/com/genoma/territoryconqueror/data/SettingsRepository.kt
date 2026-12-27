@@ -48,7 +48,6 @@ class SettingsRepository(
     suspend fun setPlayerName(name: String) = dataStore.edit { it[PLAYER_NAME] = name }
     suspend fun setServerUrl(url: String) = dataStore.edit { it[SERVER_URL] = url }
     suspend fun setSignInPromptShown(shown: Boolean) = dataStore.edit { it[SIGN_IN_PROMPT_SHOWN] = shown }
-    suspend fun setLessonDone(done: Boolean) = dataStore.edit { it[LESSON_DONE] = done }
     suspend fun setTutorialDone() = dataStore.edit { it[TUTORIAL_DONE] = true }
 
     /** Finished, and paid for. */
@@ -121,7 +120,6 @@ class SettingsRepository(
             playerName = this[PLAYER_NAME] ?: defaults.playerName,
             serverUrl = this[SERVER_URL] ?: defaults.serverUrl,
             signInPromptShown = this[SIGN_IN_PROMPT_SHOWN] ?: defaults.signInPromptShown,
-            lessonDone = this[LESSON_DONE] ?: defaults.lessonDone,
             tutorialDone = this[TUTORIAL_DONE] ?: defaults.tutorialDone,
             tutorialPaid = this[TUTORIAL_PAID] ?: defaults.tutorialPaid,
             // An id this version does not know (say, a theme removed in an update) falls back to the default.
@@ -153,7 +151,6 @@ class SettingsRepository(
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val SERVER_URL = stringPreferencesKey("server_url")
         val SIGN_IN_PROMPT_SHOWN = booleanPreferencesKey("sign_in_prompt_shown")
-        val LESSON_DONE = booleanPreferencesKey("lesson_done")
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
         val TUTORIAL_PAID = booleanPreferencesKey("tutorial_paid")
         val THEME_ID = stringPreferencesKey("theme_id")

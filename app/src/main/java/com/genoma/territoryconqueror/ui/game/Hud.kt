@@ -47,11 +47,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -104,19 +107,7 @@ fun BoxScope.GameHud(
     onHeading: (Float) -> Unit,
 ) {
     // Under everything else, so the pause button still gets its taps.
-    if (!hud.spectating) {
-        when (controlStyle) {
-            ControlStyle.JOYSTICK -> JoystickArea(
-                Modifier
-                    .align(if (thumbSide == ThumbSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.5f),
-                onHeading,
-            )
-
-            ControlStyle.SWIPE -> SwipeArea(Modifier.fillMaxSize(), onHeading)
-        }
-    }
+    if (!hud.spectating) SteeringArea(controlStyle, thumbSide, onHeading)
     YourScore(
         hud,
         Modifier
@@ -151,6 +142,30 @@ fun BoxScope.GameHud(
                 .hudCard()
                 .padding(16.dp),
         )
+    }
+}
+
+/**
+ * The controls in use: the joystick's half of the screen, or all of it to swipe on.
+ * @param onTouch where the thumb is steering, in pixels of the whole screen; null when it lets go.
+ */
+@Composable
+internal fun BoxScope.SteeringArea(controlStyle: ControlStyle, thumbSide: ThumbSide, onHeading: (Float) -> Unit, onTouch: (Offset?) -> Unit = {}) {
+    when (controlStyle) {
+        ControlStyle.JOYSTICK -> {
+            var left by remember { mutableFloatStateOf(0f) }
+            JoystickArea(
+                Modifier
+                    .align(if (thumbSide == ThumbSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.5f)
+                    .onGloballyPositioned { left = it.positionInParent().x },
+                onTouch = { at -> onTouch(at?.let { Offset(it.x + left, it.y) }) },
+                onHeadingChange = onHeading,
+            )
+        }
+
+        ControlStyle.SWIPE -> SwipeArea(Modifier.fillMaxSize(), onTouch, onHeading)
     }
 }
 
@@ -414,7 +429,7 @@ internal fun steeringHint(controlStyle: ControlStyle, thumbSide: ThumbSide): Str
 internal fun formatPercent(value: Float): String = String.format(Locale.US, "%.1f%%", value)
 
 /**
- * For the HUD's Pause button (and the lesson's Skip). Esc, P and Start pause from a keyboard or gamepad, so the button never
+ * For the HUD's Pause button (and the tutorial's Skip). Esc, P and Start pause from a keyboard or gamepad, so the button never
  * takes keyboard focus: closing a menu would otherwise land focus there and leave its ring showing
  * during play. Touch and screen readers still reach it.
  */

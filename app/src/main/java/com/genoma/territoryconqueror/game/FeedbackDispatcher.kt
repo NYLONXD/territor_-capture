@@ -71,6 +71,12 @@ class FeedbackDispatcher(
         rate = EffectsConfig.between(Sound.DANGER_PITCH_FAR, Sound.DANGER_PITCH_NEAR, strength),
     )
 
+    /** The tutorial's last step is done. */
+    fun tutorialFinished() {
+        sound.play(SoundEffect.VICTORY)
+        haptics.capture(1f)
+    }
+
     /** The clock ticking, with [second] to go. */
     fun tick(second: Int) {
         val final = second <= EffectsConfig.LastSeconds.FINAL

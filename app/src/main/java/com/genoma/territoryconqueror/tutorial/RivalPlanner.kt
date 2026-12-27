@@ -3,6 +3,7 @@ package com.genoma.territoryconqueror.tutorial
 import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.PlayerIds
+import com.genoma.territoryconqueror.core.model.Trail
 import com.genoma.territoryconqueror.tutorial.TutorialConfig.Hunter
 import com.genoma.territoryconqueror.tutorial.TutorialConfig.Target
 import kotlin.math.PI
@@ -65,10 +66,11 @@ internal object RivalPlanner {
     }
 
     /**
-     * A place for a hunter near a player at (x, y) walking in [heading]: clear of their way back to
-     * the middle of their home at (homeX, homeY), and rather not where they are running.
+     * A place for a hunter near a player at (x, y) walking in [heading]: clear of the [line] behind
+     * them and of their way back to the middle of their home at (homeX, homeY), and rather not where
+     * they are running.
      */
-    fun ambush(grid: Grid, x: Float, y: Float, heading: Float, homeX: Float, homeY: Float): Pair<Float, Float> {
+    fun ambush(grid: Grid, x: Float, y: Float, heading: Float, line: Trail, homeX: Float, homeY: Float): Pair<Float, Float> {
         var bestX = grid.center
         var bestY = grid.center
         var bestCost = Float.MAX_VALUE
@@ -82,7 +84,8 @@ internal object RivalPlanner {
                 val onLand = if (grid.ownerAt(hx, hy) == PlayerIds.HUMAN) 50f else 0f
                 val fromWayBack = distanceToSegment(hx, hy, x, y, homeX, homeY)
                 val inTheWay = (1f - fromWayBack / Hunter.CLEAR_OF_WAY_BACK).coerceAtLeast(0f)
-                val cost = onLand + 60f * inTheWay + 15f * abs(sin(angle)) + 12f * cos(angle - heading).coerceAtLeast(0f) + abs(far)
+                val atTheLine = (1f - distanceToLine(hx, hy, line) / Hunter.CLEAR_OF_LINE).coerceAtLeast(0f)
+                val cost = onLand + 60f * inTheWay + 150f * atTheLine + 15f * abs(sin(angle)) + 12f * cos(angle - heading).coerceAtLeast(0f) + abs(far)
                 if (cost < bestCost) {
                     bestCost = cost
                     bestX = hx
@@ -91,6 +94,12 @@ internal object RivalPlanner {
             }
         }
         return bestX to bestY
+    }
+
+    fun distanceToLine(x: Float, y: Float, line: Trail): Float {
+        var nearest = Float.MAX_VALUE
+        for (i in 0 until line.size) nearest = minOf(nearest, hypot(line.x(i) - x, line.y(i) - y))
+        return nearest
     }
 
     /** How much of the round (0..1) runs over the player's land. */

@@ -94,6 +94,8 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var storeBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         var storeTab by rememberSaveable { mutableStateOf(StoreCategory.CHARACTERS) }
         var onlineBack by rememberSaveable { mutableStateOf(Screen.HOME) }
+        var tutorialBack by rememberSaveable { mutableStateOf(Screen.SETUP) }
+        val scope = rememberCoroutineScope()
         val setupViewModel: MatchSetupViewModel = viewModel(factory = MatchSetupViewModel.factory(container))
         val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(container))
         val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
@@ -153,6 +155,25 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
             screen = Screen.GAME
         }
 
+        fun startTutorial(from: Screen) {
+            tutorialBack = from
+            gameViewModel.startTutorial(density)
+            screen = Screen.GAME
+        }
+
+        // "Start": a new player learns the game first, everyone else sets up their match.
+        fun start() {
+            scope.launch {
+                if (container.tutorialRecord.isNeeded()) startTutorial(from = Screen.SETUP) else screen = Screen.SETUP
+            }
+        }
+
+        fun skipTutorial() {
+            gameViewModel.skipTutorial()
+            gameViewModel.endSession()
+            screen = tutorialBack
+        }
+
         fun exitGame() {
             gameViewModel.endSession()
             screen = Screen.HOME
@@ -176,7 +197,6 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
         var afterUnlocks by remember { mutableStateOf<(() -> Unit)?>(null) }
         val showingResult = screen == Screen.GAME && overlay is GameOverlay.GameOver
         LaunchedEffect(showingResult) { if (!showingResult) afterUnlocks = null }
-        val scope = rememberCoroutineScope()
 
         // In a room now: show its lobby.
         LaunchedEffect(online.status) {
@@ -238,7 +258,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
 
                         Screen.HOME -> HomeScreen(
                             viewModel = homeViewModel,
-                            onStart = { screen = Screen.SETUP },
+                            onStart = ::start,
                             onSettings = { screen = Screen.SETTINGS },
                             onInstructions = { screen = Screen.INSTRUCTIONS },
                             onPlayOnline = { openOnline(Screen.HOME) },
@@ -261,6 +281,7 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             onExitToMenu = ::exitGame,
                             onBackToRoom = ::backToRoom,
                             onLeaveRoom = ::leaveRoom,
+                            onSkipTutorial = ::skipTutorial,
                             roomInLobby = online.room?.state == RoomState.LOBBY,
                             afterResult = { proceed ->
                                 if (container.profileRepository.profile.value.unlocksToShow.isEmpty()) proceed() else afterUnlocks = proceed
@@ -286,7 +307,11 @@ fun AppRoot(container: AppContainer, gameViewModel: GameViewModel) {
                             accountError = signInState.error,
                             onDismissAccountError = signInViewModel::dismissError,
                         )
-                        Screen.INSTRUCTIONS -> InstructionsScreen(onBack = { screen = Screen.HOME }, onPlay = { screen = Screen.SETUP })
+                        Screen.INSTRUCTIONS -> InstructionsScreen(
+                            onBack = { screen = Screen.HOME },
+                            onPlay = ::start,
+                            onReplayTutorial = { startTutorial(from = Screen.INSTRUCTIONS) },
+                        )
                         Screen.ONLINE -> OnlineScreen(onlineViewModel, onBack = { screen = onlineBack })
                         Screen.LOBBY -> LobbyScreen(onlineViewModel, onLeave = {
                             onlineViewModel.leaveRoom()

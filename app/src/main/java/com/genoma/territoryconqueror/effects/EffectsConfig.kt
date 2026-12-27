@@ -402,18 +402,6 @@ object EffectsConfig {
         const val POP_PITCH_STEP = 0.14f
     }
 
-    /** The first match teaches the game as you play it. */
-    object Lesson {
-        /** Outside your land for this long, you have left it. */
-        const val LEFT_SECONDS = 0.25f
-
-        /** After this long it is time to turn back: a small loop is a safe one. */
-        const val LOOP_SECONDS = 1.6f
-
-        /** How long the last card stays. */
-        const val DONE_SECONDS = 4f
-    }
-
     /** From the end of a match to its results. */
     object Results {
         const val DELAY_MS = 1700L

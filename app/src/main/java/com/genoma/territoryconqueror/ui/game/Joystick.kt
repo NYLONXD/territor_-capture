@@ -39,10 +39,13 @@ import kotlin.math.sin
  * and fades out again when you let go. The drag vector goes through
  * [JoystickMath] (dead zone), and [onHeadingChange] gets the heading, or [Heading.NONE] when let go.
  * Drawing happens in the draw phase only, so dragging never triggers recomposition.
+ *
+ * @param onTouch where the joystick is while it is held (in this area's pixels), null when let go.
  */
 @Composable
-fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit) {
+fun JoystickArea(modifier: Modifier = Modifier, onTouch: (Offset?) -> Unit = {}, onHeadingChange: (Float) -> Unit) {
     val onChange by rememberUpdatedState(onHeadingChange)
+    val touched by rememberUpdatedState(onTouch)
     val density = LocalDensity.current
     val baseRadius = with(density) { 58.dp.toPx() }
     val knobRadius = with(density) { 24.dp.toPx() }
@@ -71,6 +74,7 @@ fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit
                     )
                     base = center
                     held = true
+                    touched(center)
                     var current = Heading.NONE
 
                     fun track(position: Offset) {
@@ -97,6 +101,7 @@ fun JoystickArea(modifier: Modifier = Modifier, onHeadingChange: (Float) -> Unit
                     }
 
                     held = false
+                    touched(null)
                     knobOffset = Offset.Zero
                     heading = Heading.NONE
                     if (!current.isNaN()) onChange(Heading.NONE)

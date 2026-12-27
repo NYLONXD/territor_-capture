@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,10 +32,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.genoma.territoryconqueror.R
 import com.genoma.territoryconqueror.ui.components.Glyph
 import com.genoma.territoryconqueror.ui.components.Panel
 import com.genoma.territoryconqueror.ui.components.PrimaryButton
+import com.genoma.territoryconqueror.ui.components.SecondaryButton
 import com.genoma.territoryconqueror.ui.components.SectionLabel
 import com.genoma.territoryconqueror.ui.components.drawPlayerHead
 import com.genoma.territoryconqueror.ui.components.smoothPath
@@ -44,7 +48,7 @@ import com.genoma.territoryconqueror.ui.theme.TcColors
 import com.genoma.territoryconqueror.ui.theme.TcType
 
 @Composable
-fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
+fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit, onReplayTutorial: () -> Unit) {
     BackHandler(onBack = onBack)
     Column(
         Modifier
@@ -53,7 +57,10 @@ fun InstructionsScreen(onBack: () -> Unit, onPlay: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 40.dp, vertical = 24.dp),
     ) {
-        ScreenHeader("How to play", onBack)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ScreenHeader("How to play", onBack) }
+            SecondaryButton(stringResource(R.string.tutorial_replay), onReplayTutorial, glyph = Glyph.RESTART)
+        }
         Spacer(Modifier.height(22.dp))
         Row(
             Modifier.horizontalScroll(rememberScrollState()),

@@ -186,7 +186,7 @@ class GameLoop(
             return
         }
         try {
-            renderer.render(canvas, d.world, d.alpha, d.now, d.localPlayerId, d.names)
+            renderer.render(canvas, d.world, d.alpha, d.now, d.localPlayerId, d.names, d.guides)
         } finally {
             target.unlockCanvasAndPost(canvas)
         }

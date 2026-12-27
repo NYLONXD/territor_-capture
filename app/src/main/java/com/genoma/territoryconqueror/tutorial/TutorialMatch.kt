@@ -7,6 +7,7 @@ import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.game.FixedSteps
 import com.genoma.territoryconqueror.game.WorldDriver
+import com.genoma.territoryconqueror.game.render.Guides
 import kotlin.math.hypot
 import kotlin.math.pow
 
@@ -74,6 +75,11 @@ class TutorialMatch(
     override val alpha: Float get() = steps.alpha
     override val now: Float get() = world.tick + steps.alpha
     override val settled: Boolean = false
+    override val guides = Guides()
+    private val planner = GuidePlanner(guides)
+
+    /** The player stands still and waits for a first touch. */
+    val waiting: Boolean get() = arena.waiting
 
     /** What to show now. Read it on the game thread. */
     var state = TutorialState()
@@ -95,6 +101,11 @@ class TutorialMatch(
 
     /** This step's rival has been on the page. */
     private var rivalCame = false
+
+    // What the arrows were last placed for.
+    private var pointedAt: TutorialCue? = null
+    private var pointedHint = 0
+    private var pointedWorld: World? = null
 
     // What this tick's events said.
     private var closedLoop = false
@@ -129,6 +140,26 @@ class TutorialMatch(
             }
 
             state.step != TutorialStep.FINISH -> teach()
+        }
+        point()
+    }
+
+    /** Puts the arrows where this moment's request needs them. */
+    private fun point() {
+        if (state.cue != pointedAt || state.hint != pointedHint || world !== pointedWorld) {
+            if (state.cue != pointedAt || world !== pointedWorld) planner.reset()
+            pointedAt = state.cue
+            pointedHint = state.hint
+            pointedWorld = world
+            guides.since = world.tick
+            guides.strong = state.hint > 0
+        }
+        guides.alarm = state.cue == TutorialCue.PROTECT
+        when (state.cue) {
+            TutorialCue.LEAVE -> planner.leave(world, arena.me)
+            TutorialCue.RETURN, TutorialCue.PROTECT -> planner.comeHome(world, arena.me)
+            TutorialCue.CUT -> planner.mark(arena.me, arena.rival)
+            TutorialCue.DRAG, null -> guides.clear()
         }
     }
 
@@ -189,7 +220,7 @@ class TutorialMatch(
 
             TutorialStep.DANGER -> when {
                 !rivalCame -> if (me.trail.size >= TutorialConfig.Hunter.AFTER_CELLS) {
-                    val (x, y) = RivalPlanner.ambush(world.grid, me.x, me.y, me.heading, arena.homeX, arena.homeY)
+                    val (x, y) = RivalPlanner.ambush(world.grid, me.x, me.y, me.heading, me.trail, arena.homeX, arena.homeY)
                     val speed = TutorialConfig.Hunter.SPEED * TutorialConfig.Hunter.SLOWER_EACH_TRY.pow(knockouts)
                     arena.sendHunter(x, y, speed.coerceAtLeast(TutorialConfig.Hunter.SLOWEST))
                     rivalCame = true
