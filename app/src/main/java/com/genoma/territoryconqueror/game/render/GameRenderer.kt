@@ -12,13 +12,13 @@ import com.genoma.territoryconqueror.core.engine.World
 import com.genoma.territoryconqueror.core.layout.ArenaCamera
 import com.genoma.territoryconqueror.core.model.CharacterPerks
 import com.genoma.territoryconqueror.core.model.Grid
-import com.genoma.territoryconqueror.core.model.Heading
 import com.genoma.territoryconqueror.core.model.MatchPhase
 import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.Trail
 import com.genoma.territoryconqueror.effects.EffectsConfig
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
+import com.genoma.territoryconqueror.effects.EffectsConfig.Characters
 import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
 import com.genoma.territoryconqueror.effects.EffectsConfig.GainText
 import com.genoma.territoryconqueror.effects.EffectsConfig.SlowMotion
@@ -28,10 +28,10 @@ import com.genoma.territoryconqueror.theme.GameThemes
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Draws a [World] onto a canvas. It reads the world and never modifies it.
@@ -41,8 +41,8 @@ import kotlin.math.sin
  * Layers, bottom to top: the map around the page ([MapPainter]), the round page with everyone's land
  * ([LandPainter]), paint on the page, trails, effects, heads with names, and the mini-map. A camera
  * ([ArenaCamera]) follows the local player; before and after the match, and while watching, it shows
- * the whole page. Knockouts are [KnockoutPainter]'s. The effects' sizes and timings are in
- * [EffectsConfig].
+ * the whole page. The characters are [HeadPainter]'s, knockouts [KnockoutPainter]'s. The effects'
+ * sizes and timings are in [EffectsConfig].
  *
  * Nothing is allocated per frame: paints and paths are reused, and land shapes are only rebuilt when
  * land changes hands.
@@ -63,6 +63,10 @@ class GameRenderer(private val density: Float, private val characters: Character
     private val scenery = MapPainter()
     private val confetti = Particles(Confetti.POOL)
     private val knockouts = KnockoutPainter(density)
+    private val heads = HeadPainter()
+
+    /** How far the nearest rival is from each player's line, in cells ([DANGER_RANGE] or more is safe). */
+    private val rivalDistance = FloatArray(PlayerIds.MAX) { DANGER_RANGE }
 
     /** No confetti, bounces or map motion, by the player's choice ([startMatch]) or the phone's. */
     private var reducedMotion = false
@@ -127,7 +131,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun render(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
-        val dt = beginFrame(world, now, localPlayerId)
+        val dt = beginFrame(world, alpha, now, localPlayerId)
         moveCamera(world, alpha, dt, localPlayerId)
         canvas.save()
         canvas.translate(knockouts.shakeX, knockouts.shakeY)
@@ -144,7 +148,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     fun renderScenery(canvas: Canvas, world: World, alpha: Float, now: Float) {
         canvas.drawColor(palette.screen)
         if (camera.viewWidth <= 0f || camera.viewHeight <= 0f) return
-        val dt = beginFrame(world, now, PlayerIds.NONE)
+        val dt = beginFrame(world, alpha, now, PlayerIds.NONE)
         val seconds = now / world.config.ticksPerSecond
         camera.moveTowards(
             targetX = world.grid.center + cos(seconds * 0.07f) * world.grid.radius * 0.3f,
@@ -160,7 +164,7 @@ class GameRenderer(private val density: Float, private val characters: Character
      * Moves the effects on, and starts over for a new match. Returns the time since the last frame in
      * seconds.
      */
-    private fun beginFrame(world: World, now: Float, localPlayerId: Int): Float {
+    private fun beginFrame(world: World, alpha: Float, now: Float, localPlayerId: Int): Float {
         if (world.grid !== renderedGrid) {
             renderedGrid = world.grid
             camera.reset()
@@ -170,6 +174,7 @@ class GameRenderer(private val density: Float, private val characters: Character
             gainStart = Float.NEGATIVE_INFINITY
             confetti.clear()
             knockouts.reset(world)
+            heads.reset(world)
         }
         val dt = ((now - lastNow) / world.config.ticksPerSecond).coerceIn(0f, 0.25f)
         lastNow = now
@@ -178,6 +183,8 @@ class GameRenderer(private val density: Float, private val characters: Character
         val slowed = dt * knockouts.speed
         effectNow += slowed * world.config.ticksPerSecond
         confetti.update(slowed)
+        for (p in world.players) rivalDistance[p.id] = nearestRival(world, p)
+        heads.update(world, alpha, dt, slowed, rivalDistance, still)
         return dt
     }
 
@@ -202,7 +209,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         knockouts.drawSplashes(canvas, view) // under every line, so they never hide one
         drawTrails(canvas, world, alpha, now, localPlayerId)
         drawTrailBreaks(canvas, world, alpha, now)
-        knockouts.drawFlying(canvas, world, palette, sprites, SPRITE_SIZE, view)
+        knockouts.drawFlying(canvas, world, palette, sprites, Characters.SIZE, view)
         drawConfetti(canvas)
         if (!still) scenery.drawDrift(canvas, view) // falling leaves pass under the players
         drawHeads(canvas, world, alpha, now, localPlayerId)
@@ -235,7 +242,7 @@ class GameRenderer(private val density: Float, private val characters: Character
             return
         }
         val me = world.players[localPlayerId]
-        val h = headingOf(me, alpha)
+        val h = shownHeading(me, alpha)
         camera.moveTowards(
             // A little ahead of the player, to see what is coming.
             targetX = headX(me, alpha) + cos(h) * LOOK_AHEAD,
@@ -248,19 +255,18 @@ class GameRenderer(private val density: Float, private val characters: Character
 
     private fun headX(p: Player, alpha: Float) = if (p.alive) p.prevX + (p.x - p.prevX) * alpha else p.x
     private fun headY(p: Player, alpha: Float) = if (p.alive) p.prevY + (p.y - p.prevY) * alpha else p.y
-    private fun headingOf(p: Player, alpha: Float) = p.prevHeading + Heading.delta(p.prevHeading, p.heading) * alpha
 
     // ---------------------------------------------------------------------------------------------
     // Trails
     // ---------------------------------------------------------------------------------------------
 
     private fun drawTrails(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
-        val danger = trailDanger(world, localPlayerId)
         for (p in world.players) {
             if (!p.alive || !p.hasTrail) continue
             buildTrailPath(p.trail, headX(p, alpha), headY(p, alpha))
 
             // Exposed and threatened: a glow in the player's colour pulses as a warning.
+            val danger = 1f - rivalDistance[p.id] / DANGER_RANGE
             val warning = if (p.id == localPlayerId && danger > 0f) danger * (110 + 70 * sin(now * 0.45f)) else 0f
             val width = trailWidths[p.id]
             if (palette.trailOutlined) {
@@ -300,16 +306,19 @@ class GameRenderer(private val density: Float, private val characters: Character
         trailPath.quadTo(trail.x(last), trail.y(last), headX, headY)
     }
 
-    /** 0 = safe, 1 = an enemy is touching distance from the local player's trail. */
-    private fun trailDanger(world: World, localPlayerId: Int): Float {
-        val me = world.players.getOrNull(localPlayerId) ?: return 0f
-        if (!me.alive || !me.hasTrail) return 0f
-        var best = DANGER_RANGE
+    /** How far the nearest rival is from [p]'s line, in cells. [DANGER_RANGE] when there is no danger. */
+    private fun nearestRival(world: World, p: Player): Float {
+        if (!p.alive || !p.hasTrail) return DANGER_RANGE
+        var best = DANGER_RANGE * DANGER_RANGE
         for (e in world.players) {
-            if (e.id == localPlayerId || !e.alive || !me.trail.mayBeNear(e.x, e.y, DANGER_RANGE)) continue
-            for (k in 0 until me.trail.size) best = min(best, hypot(e.x - me.trail.x(k), e.y - me.trail.y(k)))
+            if (e.id == p.id || !e.alive || !p.trail.mayBeNear(e.x, e.y, DANGER_RANGE)) continue
+            for (k in 0 until p.trail.size) {
+                val dx = e.x - p.trail.x(k)
+                val dy = e.y - p.trail.y(k)
+                best = min(best, dx * dx + dy * dy)
+            }
         }
-        return 1f - best / DANGER_RANGE
+        return sqrt(best)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -317,6 +326,7 @@ class GameRenderer(private val density: Float, private val characters: Character
     // ---------------------------------------------------------------------------------------------
 
     private fun drawHeads(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int) {
+        // All the shadows first, so none falls on another character.
         for (p in world.players) {
             if (!p.alive) continue
             val x = headX(p, alpha)
@@ -326,16 +336,18 @@ class GameRenderer(private val density: Float, private val characters: Character
                 val pulse = (now % 45f) / 45f
                 ringPaint.strokeWidth = 0.8f
                 ringPaint.color = ColorMath.withAlpha(palette.player[p.id], ((1f - pulse) * 220).toInt())
-                canvas.drawCircle(x, y, HEAD_RADIUS * (1.1f + pulse * 2.4f), ringPaint)
+                canvas.drawCircle(x, y, HEAD_RADIUS * (1.1f + pulse * 1.8f), ringPaint)
             }
-            fillPaint.color = ColorMath.withAlpha(BLACK, 40)
-            canvas.drawOval(x - HEAD_RADIUS, y + HEAD_RADIUS * 0.75f, x + HEAD_RADIUS, y + HEAD_RADIUS * 1.45f, fillPaint)
-            sprites.getOrNull(p.id)?.draw(
-                canvas, x, y, SPRITE_SIZE, palette.theme.players[p.id],
-                heading = headingOf(p, alpha),
-                tilt = sin(effectNow * 0.3f + p.id) * 6f, // a little waddle
-            )
+            sprites.getOrNull(p.id)?.let { heads.drawShadow(canvas, p.id, it, x, y) }
         }
+        for (p in world.players) if (p.id != localPlayerId) drawHead(canvas, p, alpha)
+        world.players.getOrNull(localPlayerId)?.let { drawHead(canvas, it, alpha) } // nobody covers you
+    }
+
+    private fun drawHead(canvas: Canvas, p: Player, alpha: Float) {
+        if (!p.alive) return
+        val sprite = sprites.getOrNull(p.id) ?: return
+        heads.draw(canvas, p.id, sprite, palette.theme.players[p.id], headX(p, alpha), headY(p, alpha), shownHeading(p, alpha))
     }
 
     /** Someone ran into their own line and lost it: a quick ring around the head. */
@@ -376,11 +388,10 @@ class GameRenderer(private val density: Float, private val characters: Character
     // ---------------------------------------------------------------------------------------------
 
     private fun drawLabels(canvas: Canvas, world: World, alpha: Float, now: Float, localPlayerId: Int, names: List<String>) {
-        val above = SPRITE_SIZE * 0.5f * camera.scale + 5f * density
         for (p in world.players) {
             if (!p.alive || p.id == localPlayerId) continue
             val name = names.getOrNull(p.id) ?: continue
-            drawText(canvas, name, camera.screenX(headX(p, alpha)), camera.screenY(headY(p, alpha)) - above, 12f * density, palette.ink[p.id], 255)
+            drawText(canvas, name, camera.screenX(headX(p, alpha)), camera.screenY(headY(p, alpha)) - roomAbove(p.id), 12f * density, palette.ink[p.id], 255)
         }
 
         val me = world.players.getOrNull(localPlayerId) ?: return
@@ -397,7 +408,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         val t = seconds / GainText.SECONDS
         if (me.alive && t in 0f..1f) {
             val x = camera.screenX(headX(me, alpha))
-            val y = camera.screenY(headY(me, alpha)) - above - if (still) 0f else t * GainText.RISE_DP * density
+            val y = camera.screenY(headY(me, alpha)) - roomAbove(me.id) - if (still) 0f else t * GainText.RISE_DP * density
             val size = EffectsConfig.between(GainText.SIZE_SMALL_DP, GainText.SIZE_BIG_DP, gainStrength) * density
             val pop = if (still) 1f else popIn(seconds / GainText.POP_SECONDS)
             canvas.save()
@@ -407,13 +418,9 @@ class GameRenderer(private val density: Float, private val characters: Character
         }
     }
 
-    /** Grows from half size to full, shooting a little past it on the way. */
-    private fun popIn(t: Float): Float {
-        if (t >= 1f) return 1f
-        val u = t.coerceAtLeast(0f) - 1f
-        val s = GainText.POP_OVERSHOOT
-        return 0.5f + 0.5f * (u * u * ((s + 1f) * u + s) + 1f)
-    }
+    /** From the middle of a character to the text above it, in pixels: clear of the crown, if it wears one. */
+    private fun roomAbove(id: Int): Float =
+        if (id == heads.leader) Characters.SIZE * 0.52f * camera.scale + 9f * density else Characters.SIZE * 0.44f * camera.scale + 5f * density
 
     /** Text with an outline in the page's colour, readable on top of anything. */
     private fun drawText(canvas: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, alpha: Int) {
@@ -461,11 +468,8 @@ class GameRenderer(private val density: Float, private val characters: Character
     }
 
     companion object {
-        /** Size of a player's head, in board cells. */
-        const val HEAD_RADIUS = 3.6f
-
-        /** The characters are drawn on a square this large; most of them fill three quarters of it. */
-        private const val SPRITE_SIZE = 10f
+        /** For the rings around a character, in board cells. */
+        private const val HEAD_RADIUS = Characters.SIZE * 0.36f
 
         private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
         private const val LOOK_AHEAD = 7f
@@ -481,6 +485,14 @@ class GameRenderer(private val density: Float, private val characters: Character
         /** Same as the top padding of the HUD cards (Hud.kt). */
         private const val MINI_MAP_MARGIN_TOP_DP = 16f
     }
+}
+
+/** Grows from half size to full, shooting a little past it on the way. */
+internal fun popIn(t: Float): Float {
+    if (t >= 1f) return 1f
+    val u = t.coerceAtLeast(0f) - 1f
+    val s = GainText.POP_OVERSHOOT
+    return 0.5f + 0.5f * (u * u * ((s + 1f) * u + s) + 1f)
 }
 
 /** "+4.6%", or "+5%" when it is exactly that. */

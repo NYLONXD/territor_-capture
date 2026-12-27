@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.core.graphics.PathParser
+import com.genoma.territoryconqueror.effects.EffectsConfig.Characters
 import com.genoma.territoryconqueror.game.render.ColorMath
 import com.genoma.territoryconqueror.theme.PlayerShades
 import kotlin.math.PI
@@ -28,16 +29,34 @@ class CharacterSprite(private val art: CharacterArt) {
         strokeJoin = Paint.Join.ROUND
     }
 
+    /** The left and the right eye. Empty for characters without a face (those that turn). */
+    private val eyes = arrayOf(RectF(), RectF())
+
+    /** Which of the two [eyes] each layer belongs to. */
+    private val eyeOf = IntArray(paths.size)
+
     /** The height of the eyes, which blinking closes towards. */
-    private val eyeLine: Float = run {
+    private val eyeLine: Float
+
+    /** Smiling eyes are drawn in the colour of the eyes, or in ink where those are white. */
+    private val smileColor: Int
+
+    init {
         val all = RectF()
         val one = RectF()
-        art.layers.forEachIndexed { i, layer ->
-            if (layer.part == CharacterArt.Part.BODY) return@forEachIndexed
-            paths[i].computeBounds(one, true)
-            all.union(one)
+        fun eachEyeLayer(action: (Int) -> Unit) = art.layers.forEachIndexed { i, layer ->
+            if (layer.part != CharacterArt.Part.BODY) {
+                paths[i].computeBounds(one, true)
+                action(i)
+            }
         }
-        all.centerY()
+        eachEyeLayer { all.union(one) }
+        eyeLine = all.centerY()
+        eachEyeLayer { i ->
+            eyeOf[i] = if (one.centerX() < all.centerX()) 0 else 1
+            eyes[eyeOf[i]].union(one)
+        }
+        smileColor = art.layers.firstOrNull { it.part == CharacterArt.Part.EYES }?.fill?.takeIf { it != WHITE } ?: INK
     }
 
     /**
@@ -45,6 +64,8 @@ class CharacterSprite(private val art: CharacterArt) {
      * @param heading where the character is going (radians, 0 = right), or NaN to look straight at you.
      * @param tilt leans the whole picture, in degrees. Ignored by characters that turn.
      * @param openEyes 1 = wide open, 0 = closed.
+     * @param happy smiles with its eyes.
+     * @param fear widens its eyes, from 0 (calm) to 1 (terrified). Like [happy], only for faces.
      */
     fun draw(
         canvas: Canvas,
@@ -56,6 +77,8 @@ class CharacterSprite(private val art: CharacterArt) {
         tilt: Float = 0f,
         openEyes: Float = 1f,
         alpha: Float = 1f,
+        happy: Boolean = false,
+        fear: Float = 0f,
     ) {
         val looks = !heading.isNaN()
         canvas.save()
@@ -71,20 +94,48 @@ class CharacterSprite(private val art: CharacterArt) {
 
         val lookX = if (looks) cos(heading) else 0f
         val lookY = if (looks) sin(heading) else 0f
+        var smiling = false
         for (i in paths.indices) {
             val layer = art.layers[i]
             if (layer.part == CharacterArt.Part.BODY || art.turns) {
                 drawLayer(canvas, i, shades, alpha)
                 continue
             }
-            val reach = if (layer.part == CharacterArt.Part.PUPILS) EYE_REACH + PUPIL_REACH else EYE_REACH
+            if (happy) {
+                // Once, where the first eye would have been: whatever covers the eyes still does.
+                if (!smiling) drawSmilingEyes(canvas, lookX * EYE_REACH, lookY * EYE_REACH, alpha)
+                smiling = true
+                continue
+            }
+            val pupil = layer.part == CharacterArt.Part.PUPILS
+            val reach = if (pupil) EYE_REACH + PUPIL_REACH else EYE_REACH
             canvas.save()
             canvas.translate(lookX * reach, lookY * reach)
             if (openEyes < 1f) canvas.scale(1f, openEyes.coerceAtLeast(0.08f), 0f, eyeLine)
+            if (fear > 0f) {
+                val eye = eyes[eyeOf[i]]
+                val wide = if (pupil) 1f - Characters.SMALL_PUPILS * fear else 1f + Characters.WIDE_EYES * fear
+                canvas.scale(wide, wide, eye.centerX(), eye.centerY())
+            }
             drawLayer(canvas, i, shades, alpha)
             canvas.restore()
         }
         canvas.restore()
+    }
+
+    /** Two arches, as eyes squeezed shut by a grin. */
+    private fun drawSmilingEyes(canvas: Canvas, dx: Float, dy: Float, alpha: Float) {
+        paint.style = Paint.Style.STROKE
+        paint.color = ColorMath.withAlpha(smileColor, (alpha * 255).toInt())
+        for (eye in eyes) {
+            if (eye.isEmpty) continue
+            val x = eye.centerX() + dx
+            val y = eye.centerY() + dy
+            val across = eye.width() * 0.4f
+            val up = eye.height() * 0.4f
+            paint.strokeWidth = (eye.width() * 0.22f).coerceAtLeast(3f)
+            canvas.drawArc(x - across, y - up * 0.6f, x + across, y + up * 1.4f, 195f, 150f, false, paint)
+        }
     }
 
     private fun drawLayer(canvas: Canvas, index: Int, shades: PlayerShades, alpha: Float) {
@@ -114,5 +165,8 @@ class CharacterSprite(private val art: CharacterArt) {
         /** How far the eyes, and the pupils within them, move when looking around. */
         const val EYE_REACH = 3.5f
         const val PUPIL_REACH = 3f
+
+        const val WHITE = 0xFFFFFFFF.toInt()
+        const val INK = 0xFF1B1730.toInt()
     }
 }

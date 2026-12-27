@@ -6,13 +6,68 @@ import kotlin.math.sqrt
  * Every size and timing of the match effects, in one place to tune. Nothing here changes the rules:
  * these numbers are only seen, heard and felt.
  *
- * Units: lengths on the board are in cells (a character is about 7 cells wide, a trail 3), times are
+ * Units: lengths on the board are in cells (a character is about 10 cells wide, a trail 3), times are
  * in seconds unless the name says otherwise, volumes and opacities go from 0 to 1.
  *
  * Many effects have a small and a big end (`..._SMALL`, `..._BIG`): how far a capture gets from one
  * to the other is its [Capture.strength].
  */
 object EffectsConfig {
+
+    /** The characters on the page. Only their pictures: how close counts as a hit is the engine's. */
+    object Characters {
+        /** The square a character is drawn on; most fill three quarters of it. It was 10 before. */
+        const val SIZE = 14f
+
+        /** Trotting along: steps (left and right) per second, how far it tips and how high it bobs. */
+        const val STEPS_PER_SECOND = 2.6f
+        const val WADDLE_DEGREES = 5f
+        const val BOB = 0.55f
+
+        /** Leaning into a turn: degrees for each radian per second it turns, at most, and how quickly. */
+        const val LEAN_PER_TURN = 2.2f
+        const val LEAN_MAX = 16f
+        const val LEAN_QUICKNESS = 11f
+
+        /** Blinking: about how often, and how long the eyes take to close and open. */
+        const val BLINK_EVERY_SECONDS = 3.1f
+        const val BLINK_SECONDS = 0.16f
+
+        /** Smiling eyes after a capture: how long, for a small one and a big one. */
+        const val HAPPY_SECONDS_SMALL = 0.8f
+        const val HAPPY_SECONDS_BIG = 1.5f
+
+        /** Characters seen from above hop for joy instead: how high, and how often in that time. */
+        const val HOP = 2.4f
+        const val HOPS = 3
+
+        /** Scared: from a rival this close to their line (in cells), and at its worst this close. */
+        const val SCARED_AT = 17f
+        const val TERRIFIED_AT = 7f
+        const val FEAR_QUICKNESS = 9f
+
+        /** Scared eyes: how much larger the whites get, and how much smaller the pupils. */
+        const val WIDE_EYES = 0.24f
+        const val SMALL_PUPILS = 0.42f
+
+        /** The drop of sweat: how long each takes to run down, how far (100 is the character) and its size. */
+        const val SWEAT_SECONDS = 0.75f
+        const val SWEAT_FALL = 20f
+        const val SWEAT_SIZE = 1.15f
+
+        /** Characters seen from above shiver as well. */
+        const val SHIVER = 0.4f
+        const val SHIVERS_PER_SECOND = 11f
+
+        /** The soft shadow: how dark in the middle, and how much it shrinks per cell off the ground. */
+        const val SHADOW_OPACITY = 0.32f
+        const val SHADOW_SHRINK = 0.06f
+
+        /** The leader's crown: its size, how long it takes to pop up, and the lead (in percent) to win it. */
+        const val CROWN_SIZE = 1f
+        const val CROWN_POP_SECONDS = 0.3f
+        const val CLEAR_LEAD_PERCENT = 0.3f
+    }
 
     /** New land filling in. */
     object Capture {
@@ -114,7 +169,7 @@ object EffectsConfig {
         const val BURST_GROWTH = 0.7f
 
         /** The big splash where they were (from its centre to its edge), and the depth of its wet edge. */
-        const val SPLASH_SIZE = 6.5f
+        const val SPLASH_SIZE = 8.5f
         const val SPLASH_DEPTH = 0.45f
 
         /** Splashes take this long to land, stay, and fade in the last part of their life. */
@@ -126,8 +181,8 @@ object EffectsConfig {
         const val SMALL_SPLASHES = 6
         const val SMALL_SPLASH_MIN = 0.9f
         const val SMALL_SPLASH_MAX = 2.1f
-        const val SMALL_REACH_MIN = 7f
-        const val SMALL_REACH_MAX = 13f
+        const val SMALL_REACH_MIN = 9f
+        const val SMALL_REACH_MAX = 15f
 
         /** Drops of paint flying off, in cells and cells per second. */
         const val DROPS = 26

@@ -97,7 +97,8 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
-│                                LandPainter (page + land), KnockoutPainter (players bursting into
+│                                LandPainter (page + land), HeadPainter (characters, shadow, crown; how
+│                                they feel is in Moods), KnockoutPainter (players bursting into
 │                                paint, with TrailMemory for their line), Impact (screen shake, slow
 │                                motion), Particles (fixed pools: confetti, drops, pieces),
 │                                PlayerPalette, ColorMath
@@ -253,6 +254,10 @@ smallest angle that does not.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
   Characters, names and a danger pulse on your trail are drawn on top, then the mini-map at the top
   centre of the screen.
+* **Moods** (`Moods`, drawn by `HeadPainter`) are read off the world each frame: how fast someone turns
+  (lean), a capture (smiling eyes), a rival near their line (wide eyes and sweat), the most land (crown).
+  Faces need the `eyes` group; characters drawn from above hop and shiver instead. Only the picture
+  is larger and moves: the engine's hit distances know nothing of it.
 * **Knockouts** (`KnockoutPainter`) are noticed by watching the world, so solo and online look the same.
   The engine wipes a line the moment its owner is out, so `TrailMemory` keeps a copy to break into
   pieces. When you are out, effects run on a slower clock (`effectNow`) for a second and the camera
