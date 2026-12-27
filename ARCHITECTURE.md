@@ -97,7 +97,8 @@ app/src/main/java/com/genoma/territoryconqueror/
 │   ├── FeedbackDispatcher.kt    GameEvent → sound + haptics (for the local player)
 │   ├── FrameMeter.kt            Debug builds: logs frame rate and frame times
 │   └── render/                  GameRenderer (camera, trails, heads, mini-map),
-│                                LandPainter (page + land), HeadPainter (characters, shadow, crown; how
+│                                LandPainter (page + land), LandPattern (what is printed on it),
+│                                MapPainter, MapArt, MapScenes (ground, decorations, border), HeadPainter (characters, shadow, crown; how
 │                                they feel is in Moods), KnockoutPainter (players bursting into
 │                                paint, with TrailMemory for their line), Impact (screen shake, slow
 │                                motion), Particles (fixed pools: confetti, drops, pieces),
@@ -245,11 +246,16 @@ smallest angle that does not.
 ### 4.5 Rendering (`GameRenderer`)
 * **Land** (`LandPainter`): `TerritoryOutline` softens the ownership grid with a small blur, traces the
   outline with marching squares, smooths it and hands it over as curves. This runs only when land
-  changes hands, and only for the players involved. Shapes are drawn twice, first a darker copy
-  slightly lower, which makes land look like thick paper.
+  changes hands, and only for the players involved. Shapes are drawn over a soft shadow and a darker
+  copy slightly lower, which makes land look like thick paper. Each player's fill carries a soft
+  pattern (`LandPattern`), painted once per match, so it costs nothing extra to draw.
+* **Maps** (`MapPainter`, `MapScenes`): ground, decorations and a border line round the page. The classic
+  page is the theme's own colour with paper grain and pencil doodles, tinted for light and dark themes.
+  Decorations lie under land; paint, leaves and butterflies pass under every trail, so none is hidden.
 * A change **spreads like ink**: inside a growing circle around the closing point the new shapes are
   drawn, outside it the old ones.
 * **Camera** (`ArenaCamera`): glides after the local player and zooms out a little as their land grows.
+  The renderer eases what it aims at too (looking ahead, zoom), so turns and big captures stay smooth.
   Before and after the match, and while watching, it shows the whole page.
 * **Trails** are one smooth curve through the trail's points, ending at the *interpolated* head.
   Characters, names and a danger pulse on your trail are drawn on top, then the mini-map at the top

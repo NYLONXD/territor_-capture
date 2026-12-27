@@ -1,6 +1,7 @@
 package com.genoma.territoryconqueror.game.render
 
 import com.genoma.territoryconqueror.core.model.PlayerIds
+import com.genoma.territoryconqueror.effects.EffectsConfig.Arena
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.map.GameMaps
 import com.genoma.territoryconqueror.theme.GameTheme
@@ -34,6 +35,12 @@ class PlayerPalette(val theme: GameTheme, val map: GameMap = GameMaps.Classic) {
         ColorMath.lerp(ground, player[it], map.landMix)
     }
 
+    /** The soft pattern printed on it. */
+    val landMark = IntArray(PlayerIds.MAX) { patternOn(territory[it], theme.players[it].light, theme.players[it].dark) }
+
+    /** The line around the page. The classic page's cut edge is close to its own colour, so there it is darker (or lighter). */
+    val border: Int = if (map.isClassic) ColorMath.lerp(board.outline, board.marker, 0.35f) else board.outline
+
     /** Bright flash used at the peak of a capture animation. */
     val flash = IntArray(PlayerIds.MAX) { ColorMath.lerp(player[it], board.flash, board.flashAmount) }
 
@@ -62,6 +69,15 @@ class PlayerPalette(val theme: GameTheme, val map: GameMap = GameMaps.Classic) {
 
     /** The cartoon ink line around land (Anime), or 0 for none. */
     val inkLine: Int = map.inkLine ?: 0
+
+    /**
+     * [land] a little towards the player's [light] shade, or the [dark] one where the land is nearly as
+     * light already: just as far as it takes to look equally soft in every theme.
+     */
+    private fun patternOn(land: Int, light: Int, dark: Int): Int {
+        val towards = if (ColorMath.deltaE(land, light) >= 2 * Arena.PATTERN_CONTRAST) light else dark
+        return ColorMath.lerp(land, towards, (Arena.PATTERN_CONTRAST / ColorMath.deltaE(land, towards)).toFloat().coerceIn(0f, 0.5f))
+    }
 
     companion object {
         const val WHITE = 0xFFFFFFFF.toInt()

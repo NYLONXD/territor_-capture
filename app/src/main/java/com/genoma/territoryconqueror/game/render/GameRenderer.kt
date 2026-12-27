@@ -17,6 +17,7 @@ import com.genoma.territoryconqueror.core.model.Player
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.core.model.Trail
 import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Camera as Follow
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
 import com.genoma.territoryconqueror.effects.EffectsConfig.Characters
 import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
@@ -28,6 +29,7 @@ import com.genoma.territoryconqueror.theme.GameThemes
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -59,6 +61,13 @@ class GameRenderer(private val density: Float, private val characters: Character
     private var sprites: List<CharacterSprite> = emptyList()
 
     private val camera = ArenaCamera()
+
+    // Where the camera is heading, itself moving gently: how far ahead of the player it looks, and
+    // how many cells it shows (0 = not following anyone yet).
+    private var aheadX = 0f
+    private var aheadY = 0f
+    private var followCells = 0f
+
     private val land = LandPainter()
     private val scenery = MapPainter()
     private val confetti = Particles(Confetti.POOL)
@@ -168,6 +177,7 @@ class GameRenderer(private val density: Float, private val characters: Character
         if (world.grid !== renderedGrid) {
             renderedGrid = world.grid
             camera.reset()
+            followCells = 0f
             lastNow = now
             effectNow = now
             seenCapturedCells = world.players.getOrNull(localPlayerId)?.capturedCells ?: 0
@@ -206,12 +216,13 @@ class GameRenderer(private val density: Float, private val characters: Character
         canvas.translate(-camera.x, -camera.y)
         scenery.drawSurroundings(canvas, view)
         land.draw(canvas, palette, effectNow, scenery, view)
-        knockouts.drawSplashes(canvas, view) // under every line, so they never hide one
+        // Paint on the page and falling leaves come under every line, so they never hide one.
+        knockouts.drawSplashes(canvas, view)
+        if (!still) scenery.drawDrift(canvas, view)
         drawTrails(canvas, world, alpha, now, localPlayerId)
         drawTrailBreaks(canvas, world, alpha, now)
         knockouts.drawFlying(canvas, world, palette, sprites, Characters.SIZE, view)
         drawConfetti(canvas)
-        if (!still) scenery.drawDrift(canvas, view) // falling leaves pass under the players
         drawHeads(canvas, world, alpha, now, localPlayerId)
         canvas.restore()
     }
@@ -238,18 +249,28 @@ class GameRenderer(private val density: Float, private val characters: Character
             return
         }
         if (!following(world, localPlayerId)) {
-            camera.moveTowards(world.grid.center, world.grid.center, ArenaCamera.overviewCells(world.grid.size), dt, quickness = 2.5f)
+            camera.moveTowards(world.grid.center, world.grid.center, ArenaCamera.overviewCells(world.grid.size), dt, Follow.OVERVIEW_QUICKNESS)
+            followCells = 0f // start afresh next time
             return
         }
         val me = world.players[localPlayerId]
         val h = shownHeading(me, alpha)
+        val wanted = ArenaCamera.followCells(world.grid.ownedPercent(localPlayerId))
+        if (followCells == 0f) {
+            followCells = wanted
+            aheadX = 0f
+            aheadY = 0f
+        }
+        followCells = eased(followCells, wanted, dt, Follow.ZOOM_QUICKNESS)
+        aheadX = eased(aheadX, cos(h) * Follow.LOOK_AHEAD, dt, Follow.LOOK_QUICKNESS)
+        aheadY = eased(aheadY, sin(h) * Follow.LOOK_AHEAD, dt, Follow.LOOK_QUICKNESS)
         camera.moveTowards(
             // A little ahead of the player, to see what is coming.
-            targetX = headX(me, alpha) + cos(h) * LOOK_AHEAD,
-            targetY = headY(me, alpha) + sin(h) * LOOK_AHEAD,
-            cellsAcross = ArenaCamera.followCells(world.grid.ownedPercent(localPlayerId)),
+            targetX = headX(me, alpha) + aheadX,
+            targetY = headY(me, alpha) + aheadY,
+            cellsAcross = followCells,
             dt = dt,
-            quickness = if (world.phase == MatchPhase.COUNTDOWN) 3f else 5f,
+            quickness = if (world.phase == MatchPhase.COUNTDOWN) Follow.SWOOP_QUICKNESS else Follow.FOLLOW_QUICKNESS,
         )
     }
 
@@ -472,7 +493,6 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val HEAD_RADIUS = Characters.SIZE * 0.36f
 
         private const val TRAIL_WIDTH = 3.2f // what a finished line leaves behind (CaptureEngine.LINE_RADIUS)
-        private const val LOOK_AHEAD = 7f
         private const val SWOOP_SECONDS = 2f
         private const val SCENERY_CELLS = 104f
         private const val BREAK_TICKS = 26f
@@ -486,6 +506,10 @@ class GameRenderer(private val density: Float, private val characters: Character
         private const val MINI_MAP_MARGIN_TOP_DP = 16f
     }
 }
+
+/** Part of the way from [from] to [to]: after 1/[quickness] seconds about a third is left, at any frame rate. */
+internal fun eased(from: Float, to: Float, seconds: Float, quickness: Float): Float =
+    from + (to - from) * (1f - exp(-seconds * quickness))
 
 /** Grows from half size to full, shooting a little past it on the way. */
 internal fun popIn(t: Float): Float {

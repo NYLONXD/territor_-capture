@@ -10,6 +10,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Shader
 import com.genoma.territoryconqueror.core.model.Grid
+import com.genoma.territoryconqueror.effects.EffectsConfig.Arena
 import com.genoma.territoryconqueror.map.GameMap
 import com.genoma.territoryconqueror.map.GameMaps
 import java.util.Random
@@ -25,8 +26,8 @@ import kotlin.math.sin
 
 /**
  * Draws the map a match is played on: the land around the round page, the page's edge, and its
- * ground with the decorations scattered over it ([MapArt]). On [GameMaps.Classic] it draws the
- * plain page in the theme's colours, exactly as the game did before maps.
+ * ground with the decorations scattered over it ([MapArt]). On [GameMaps.Classic] the page keeps
+ * the theme's colours, with a little paper grain and pencil doodles on it.
  *
  * Works in board coordinates (the caller has moved and scaled the canvas) and only draws what is
  * inside `view`, the part of the board on screen. Nothing is allocated per frame: the decorations
@@ -42,6 +43,10 @@ internal class MapPainter {
     var map: GameMap = GameMaps.Classic
         private set
     private var art: MapArt? = null
+
+    /** The pencil's colour on maps drawn with one ([MapScene.pencil]). */
+    private var pencil: PorterDuffColorFilter? = null
+    private var pencilColor = 0
 
     private var groundShader: BitmapShader? = null
     private var aroundShader: BitmapShader? = null
@@ -88,11 +93,13 @@ internal class MapPainter {
 
     /** Switches to [newMap]. The first time a map is used its art is painted, which takes a moment. */
     fun setMap(newMap: GameMap) {
-        if (newMap == map) return
+        if (newMap == map && art != null) return
         map = newMap
         art = MapArt.of(newMap)
+        pencil = null
+        spritePaint.colorFilter = null
         groundShader = art?.let { tiled(it.ground) }
-        aroundShader = art?.let { tiled(it.surroundings) }
+        aroundShader = art?.surroundings?.let { tiled(it) }
         shimmerShader = art?.shimmer?.let { tiled(it) }
         groundSprites = art?.scene?.groundSprites.orEmpty()
         rimSprites = art?.scene?.rings?.flatMap { it.sprites }?.distinct().orEmpty()
@@ -196,7 +203,7 @@ internal class MapPainter {
         return sprites.last()
     }
 
-    /** The land around the page. On the classic page there is none: the screen colour shows. */
+    /** The land around the page. The classic page has none: the screen's colour shows. */
     fun drawSurroundings(canvas: Canvas, view: RectF) {
         val shader = aroundShader ?: return
         texture.shader = shader
@@ -258,16 +265,48 @@ internal class MapPainter {
      */
     fun drawGround(canvas: Canvas, x: Float, y: Float, r: Float, palette: PlayerPalette, view: RectF) {
         val shader = groundShader
-        if (shader == null) {
+        val scene = art?.scene
+        if (shader == null || scene == null || scene.pencil) {
             paint.color = palette.neutralTile
             canvas.drawCircle(x, y, r, paint)
-            return
         }
+        if (shader == null || scene == null) return
+        if (scene.pencil) takePencil(palette.marker)
         texture.shader = shader
+        texture.colorFilter = pencil
+        texture.alpha = scene.textureAlpha
         canvas.drawCircle(x, y, r, texture)
+        texture.alpha = 255
+        texture.colorFilter = null
         texture.shader = null
         drawSprites(canvas, decor, view, art?.scene?.groundAlpha ?: 255)
         shimmerShader?.let { drawShimmer(canvas, it, x, y, r) }
+    }
+
+    private fun takePencil(color: Int) {
+        if (pencil != null && pencilColor == color) return
+        pencilColor = color
+        pencil = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+        spritePaint.colorFilter = pencil
+    }
+
+    /**
+     * A clear line around the page: this far and no further. Over the land, which may reach the edge,
+     * and under every trail. (x, y) is the page's centre and [r] its radius.
+     */
+    fun drawBorder(canvas: Canvas, x: Float, y: Float, r: Float, palette: PlayerPalette) {
+        // Its soft shadow on the page, then the line, then ink on maps drawn with it.
+        line.color = ColorMath.withAlpha(BLACK, 34)
+        line.strokeWidth = Arena.BORDER * 0.6f
+        canvas.drawCircle(x, y, r - Arena.BORDER * 1.3f, line)
+        line.color = palette.border
+        line.strokeWidth = Arena.BORDER
+        canvas.drawCircle(x, y, r - Arena.BORDER / 2, line)
+        map.inkLine?.let {
+            line.color = it
+            line.strokeWidth = INK_WIDTH * 0.6f
+            canvas.drawCircle(x, y, r - Arena.BORDER, line)
+        }
     }
 
     /**
@@ -291,8 +330,8 @@ internal class MapPainter {
     }
 
     /**
-     * Leaves or petals drifting over [view], above the land and trails. They belong to the board (the
-     * camera moves past them) and repeat every [PERIOD] cells, so wherever it looks some are falling.
+     * Leaves or petals drifting over [view], above the land and under every trail, so they never hide
+     * one. They belong to the board (the camera moves past them) and repeat every [PERIOD] cells, so wherever it looks some are falling.
      */
     fun drawDrift(canvas: Canvas, view: RectF) {
         val d = drift ?: return
@@ -393,7 +432,7 @@ internal class MapPainter {
         canvas.restore()
     }
 
-    /** The map's decorations for the ground (empty on the classic page). */
+    /** The map's decorations for the ground. */
     var groundSprites: List<MapSprite> = emptyList()
         private set
 

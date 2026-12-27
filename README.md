@@ -221,7 +221,8 @@ server/    Ktor server: RoomManager, Room (one actor coroutine per room), Client
 app/       the Android game
   game/      GameLoop + WorldDriver (LocalDriver for solo, NetworkDriver for online),
              GameSurfaceView, GameSession, InputState, HudState, KnockoutNotice, FeedbackDispatcher
-    render/    GameRenderer, LandPainter, HeadPainter + Moods (characters trotting, leaning, smiling,
+    render/    GameRenderer, LandPainter, LandPattern, MapPainter + MapArt + MapScenes (the maps'
+               ground, decorations and border), HeadPainter + Moods (characters trotting, leaning, smiling,
                scared, crowned), KnockoutPainter (paint splashes, breaking trails), Impact
                (screen shake, slow motion), Particles (reused confetti, drops and pieces),
                PlayerPalette, ColorMath
@@ -260,7 +261,9 @@ app/       the Android game
 | Snapshot rate, rejoin grace period, room limits | constants in `server/.../Room.kt` and `ClientConnection.kt` |
 | Online smoothing delay | constants in `app/.../game/NetworkDriver.kt` |
 | Match effects: capture fill and glow, confetti, "+x%", score bounce, pop, vibration, paint splashes, breaking trails, screen shake, slow motion, "You got ...!", when the results show, how large the characters are and how they move, smile and get scared, the leader's crown | `app/.../effects/EffectsConfig.kt` (every size and timing, with what it does) |
-| Look of the page: thickness, borders, mini-map | constants in `app/.../game/render/LandPainter.kt` and `GameRenderer.kt` |
+| Look of the page: paper grain, doodles, border, land pattern, line and thickness | `Arena` in `EffectsConfig.kt` |
+| Page thickness, mini-map | constants in `app/.../game/render/MapPainter.kt` and `GameRenderer.kt` |
+| Camera: how gently it follows and looks ahead | `Camera` in `EffectsConfig.kt` |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing one; list new ones in `SOUNDS.md`) |
 | Joystick dead zone, how far a swipe must go to steer | `core/.../input/JoystickMath.kt`, `app/.../ui/game/SwipeArea.kt` (`STEP`) |
@@ -290,7 +293,7 @@ under 16.6 ms. (The numbers above only show the format.)
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (147 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (151 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),

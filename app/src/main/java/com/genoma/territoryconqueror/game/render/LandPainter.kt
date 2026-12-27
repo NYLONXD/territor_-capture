@@ -9,6 +9,7 @@ import com.genoma.territoryconqueror.core.geometry.TerritoryOutline
 import com.genoma.territoryconqueror.core.model.Grid
 import com.genoma.territoryconqueror.core.model.PlayerIds
 import com.genoma.territoryconqueror.effects.EffectsConfig
+import com.genoma.territoryconqueror.effects.EffectsConfig.Arena
 import com.genoma.territoryconqueror.effects.EffectsConfig.Capture
 import com.genoma.territoryconqueror.effects.EffectsConfig.Confetti
 import kotlin.math.hypot
@@ -23,7 +24,8 @@ import kotlin.math.sqrt
  * state is drawn, outside it the old one. A real capture has a bright edge that rides the front of
  * the circle, glows on for a moment and throws up scraps of paper (sizes: [EffectsConfig]).
  *
- * The page itself (its ground and edge) comes from the map ([MapPainter]).
+ * The page itself (its ground, edge and border) comes from the map ([MapPainter]), the pattern
+ * printed on everyone's land from [LandPattern].
  *
  * Works in board coordinates: the caller has already moved and scaled the canvas.
  */
@@ -79,6 +81,11 @@ internal class LandPainter {
     private var slowestUpdate = 0L
 
     fun takeSlowestUpdate(): Long = slowestUpdate.also { slowestUpdate = 0L }
+
+    /** The patterns for [patternFor], painted again only when the colours change (a new match). */
+    private var pattern: LandPattern? = null
+    private var patternFor: PlayerPalette? = null
+    private val landPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private val page = Path()
     private val ink = Path()
@@ -267,6 +274,7 @@ internal class LandPainter {
         }
         if (shines) drawShine(canvas, palette, now, front, filling = t < 1f)
         canvas.restore()
+        scenery.drawBorder(canvas, g.center, g.center, g.radius, palette)
     }
 
     /** New land shines, brightest along its edge and along the front of the circle still filling it. */
@@ -289,9 +297,18 @@ internal class LandPainter {
     }
 
     private fun drawShapes(canvas: Canvas, shapes: Shapes, palette: PlayerPalette) {
-        // First every cut edge, then every surface: an edge only shows where nothing lies below it.
+        if (palette !== patternFor) {
+            pattern = LandPattern(palette)
+            patternFor = palette
+        }
+        val fill = pattern!!.fill
+        // First every shadow, then every cut edge, then every surface: a shadow or an edge only shows
+        // where nothing lies below it.
         canvas.save()
-        canvas.translate(0f, THICKNESS)
+        canvas.translate(0f, Arena.LAND_THICKNESS + Arena.LAND_SHADOW)
+        paint.color = ColorMath.withAlpha(BLACK, (Arena.LAND_SHADOW_OPACITY * 255).toInt())
+        for (id in shapes.paths.indices) if (shapes.visible[id]) canvas.drawPath(shapes.paths[id], paint)
+        canvas.translate(0f, -Arena.LAND_SHADOW)
         for (id in shapes.paths.indices) {
             if (!shapes.visible[id]) continue
             paint.color = palette.edge[id]
@@ -300,11 +317,11 @@ internal class LandPainter {
         canvas.restore()
         for (id in shapes.paths.indices) {
             if (!shapes.visible[id]) continue
-            paint.color = palette.territory[id]
-            canvas.drawPath(shapes.paths[id], paint)
+            landPaint.shader = fill[id]
+            canvas.drawPath(shapes.paths[id], landPaint)
             // A border in the player's colour, or a cartoon ink line on maps that have one.
             edgePaint.color = if (palette.inkLine != 0) palette.inkLine else palette.player[id]
-            edgePaint.strokeWidth = if (palette.inkLine != 0) INK_BORDER else BORDER
+            edgePaint.strokeWidth = if (palette.inkLine != 0) Arena.LAND_LINE_INK else Arena.LAND_LINE
             canvas.drawPath(shapes.paths[id], edgePaint)
         }
     }
@@ -325,10 +342,8 @@ internal class LandPainter {
     }
 
     private companion object {
-        /** In board cells. */
-        const val THICKNESS = 1.3f
-        const val BORDER = 0.55f
-        const val INK_BORDER = 0.9f
+        /** How far the filling circle goes past the last new cell, in board cells. */
         const val EDGE = 4f
+        const val BLACK = 0xFF000000.toInt()
     }
 }

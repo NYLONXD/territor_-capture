@@ -69,6 +69,51 @@ object EffectsConfig {
         const val CLEAR_LEAD_PERCENT = 0.3f
     }
 
+    /** The page and the land on it. Lengths in cells. */
+    object Arena {
+        /** The classic page: how strongly the grain of the paper and the pencil doodles show. */
+        const val GRAIN_OPACITY = 0.16f
+        const val DOODLE_OPACITY = 0.15f
+
+        /** One place for a doodle every this many cells each way, and the share of places that get one. */
+        const val DOODLE_SPACING = 27f
+        const val DOODLE_DENSITY = 0.6f
+
+        /** The line around the page. */
+        const val BORDER = 1.5f
+
+        /** Land: how clearly its pattern shows, in any theme (0 = plain, 2 = barely, 6 = soft, 12 = bold). */
+        const val PATTERN_CONTRAST = 6f
+
+        /** Its line, and how thick the paper looks. */
+        const val LAND_LINE = 0.75f
+        const val LAND_LINE_INK = 0.95f
+        const val LAND_THICKNESS = 1.9f
+
+        /** The shadow of land on the page: how far down it reaches past the edge, and how dark it is. */
+        const val LAND_SHADOW = 0.9f
+        const val LAND_SHADOW_OPACITY = 0.16f
+    }
+
+    /**
+     * Following you across the page. How far out it goes as your land grows is in `ArenaCamera`.
+     * The higher a quickness, the faster it catches up.
+     */
+    object Camera {
+        const val FOLLOW_QUICKNESS = 5.5f
+
+        /** It looks this many cells ahead of you, and swings round gently when you turn. */
+        const val LOOK_AHEAD = 8f
+        const val LOOK_QUICKNESS = 3f
+
+        /** It zooms out slowly, so a big capture does not make the picture jump. */
+        const val ZOOM_QUICKNESS = 1.6f
+
+        /** The swoop down to you during the countdown, and back up to the whole page. */
+        const val SWOOP_QUICKNESS = 3f
+        const val OVERVIEW_QUICKNESS = 2.5f
+    }
+
     /** New land filling in. */
     object Capture {
         /** How long new land takes to fill outward from where the loop closed. */

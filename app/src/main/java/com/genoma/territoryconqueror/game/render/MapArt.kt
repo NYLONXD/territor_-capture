@@ -26,8 +26,8 @@ import kotlin.math.sin
 internal class MapArt private constructor(
     /** Seamless, [TILE_CELLS] board cells across. */
     val ground: Bitmap,
-    /** Seamless, [TILE_CELLS] board cells across. */
-    val surroundings: Bitmap,
+    /** Seamless, [TILE_CELLS] board cells across. Null for a plain colour. */
+    val surroundings: Bitmap?,
     /** A see-through tile of light glints that drifts over the ground (water), or null. */
     val shimmer: Bitmap?,
     val atlas: Bitmap,
@@ -46,17 +46,14 @@ internal class MapArt private constructor(
 
         private val cache = HashMap<String, MapArt>()
 
-        /** The art of [map], painted on first use; null for the classic page, which has none. */
-        fun of(map: GameMap): MapArt? {
-            val scene = MapScenes.of(map.kind) ?: return null
-            return synchronized(cache) { cache.getOrPut(map.id) { paint(scene) } }
-        }
+        /** The art of [map], painted on first use. */
+        fun of(map: GameMap): MapArt = synchronized(cache) { cache.getOrPut(map.id) { paint(MapScenes.of(map.kind)) } }
 
         private fun paint(scene: MapScene): MapArt {
             val seed = scene.seed
             return MapArt(
                 ground = tile(scene.groundBase, Random(seed)) { scene.ground(this, it) },
-                surroundings = tile(scene.aroundBase, Random(seed + 1)) { scene.around(this, it) },
+                surroundings = scene.around?.let { painter -> tile(scene.aroundBase, Random(seed + 1)) { painter(this, it) } },
                 shimmer = scene.shimmer?.let { painter -> tile(0, Random(seed + 2)) { painter(this, it) } },
                 atlas = atlas(scene.allSprites),
                 scene = scene,
@@ -150,7 +147,7 @@ internal enum class DriftStyle {
 }
 
 /**
- * Things that move over the whole board, above the land and trails but below the players: falling
+ * Things that move over the whole board, above the land but below every trail and player: falling
  * leaves, butterflies, blowing sand. The board is seen from above, so "falling" is a slow drift down
  * the screen, with a shadow on the ground below.
  */
@@ -194,8 +191,9 @@ internal class MapScene(
     val seed: Long,
     val groundBase: Int,
     val ground: Brush.(Random) -> Unit,
-    val aroundBase: Int,
-    val around: Brush.(Random) -> Unit,
+    val aroundBase: Int = 0,
+    /** Null leaves the screen's plain colour around the page. */
+    val around: (Brush.(Random) -> Unit)? = null,
     val shimmer: (Brush.(Random) -> Unit)? = null,
     /** Scattered over the page. */
     val groundSprites: List<MapSprite>,
@@ -205,6 +203,13 @@ internal class MapScene(
     val density: Float,
     /** Opacity of the decorations on the ground (under water they look a little faded). */
     val groundAlpha: Int = 255,
+    /**
+     * True if the ground and its decorations are only shapes, in white on nothing: they are drawn in
+     * the theme's own pencil colour over the plain page (Classic).
+     */
+    val pencil: Boolean = false,
+    /** Opacity of the ground's texture. */
+    val textureAlpha: Int = 255,
     val rings: List<RimRing>,
     /** Leaves or petals drifting over the board, or null. */
     val drift: Drift? = null,

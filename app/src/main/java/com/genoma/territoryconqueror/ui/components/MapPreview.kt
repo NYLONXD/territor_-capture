@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
+import com.genoma.territoryconqueror.effects.EffectsConfig.Arena
 import com.genoma.territoryconqueror.game.render.DriftStyle
 import com.genoma.territoryconqueror.game.render.MapPainter
 import com.genoma.territoryconqueror.game.render.PlayerPalette
@@ -70,6 +71,7 @@ fun MapPreview(map: GameMap, theme: GameTheme, modifier: Modifier = Modifier) {
             }
             scenery.drawPageBase(canvas, PAGE_CENTER.x, PAGE_CENTER.y, PAGE_RADIUS, palette)
             scenery.drawGround(canvas, PAGE_CENTER.x, PAGE_CENTER.y, PAGE_RADIUS, palette, view)
+            scenery.drawBorder(canvas, PAGE_CENTER.x, PAGE_CENTER.y, PAGE_RADIUS, palette)
             scenery.groundSprites.forEachIndexed { i, sprite ->
                 if (i >= GROUND_SPOTS.size) return@forEachIndexed
                 val (x, y) = GROUND_SPOTS[i]
@@ -82,9 +84,9 @@ fun MapPreview(map: GameMap, theme: GameTheme, modifier: Modifier = Modifier) {
                 val ink = palette.inkLine
                 for ((player, outline) in LAND) {
                     val path = smoothPath(outline, closed = true)
-                    translate(0f, 1.3f) { drawPath(path, Color(palette.edge[player])) }
+                    translate(0f, Arena.LAND_THICKNESS) { drawPath(path, Color(palette.edge[player])) }
                     drawPath(path, Color(palette.territory[player]))
-                    drawPath(path, Color(if (ink != 0) ink else palette.player[player]), style = Stroke(if (ink != 0) 0.9f else 0.55f))
+                    drawPath(path, Color(if (ink != 0) ink else palette.player[player]), style = Stroke(if (ink != 0) Arena.LAND_LINE_INK else Arena.LAND_LINE))
                 }
                 val trail = smoothPath(TRAIL, closed = false)
                 val line = { width: Float -> Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round) }

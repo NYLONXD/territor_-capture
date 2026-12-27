@@ -1,5 +1,7 @@
 package com.genoma.territoryconqueror.game.render
 
+import androidx.core.graphics.PathParser
+import com.genoma.territoryconqueror.effects.EffectsConfig.Arena
 import com.genoma.territoryconqueror.map.MapKind
 import java.util.Random
 import kotlin.math.PI
@@ -22,8 +24,8 @@ internal object MapScenes {
     private const val BLACK = 0xFF000000.toInt()
     private const val TAU = (2 * PI).toFloat()
 
-    fun of(kind: MapKind): MapScene? = when (kind) {
-        MapKind.CLASSIC -> null
+    fun of(kind: MapKind): MapScene = when (kind) {
+        MapKind.CLASSIC -> classic()
         MapKind.MEADOW -> meadow()
         MapKind.FOREST -> forest()
         MapKind.DESERT -> desert()
@@ -34,6 +36,50 @@ internal object MapScenes {
 
     private fun a(color: Int, alpha: Int) = ColorMath.withAlpha(color, alpha)
     private fun Long.c() = toInt()
+
+    // ---------------------------------------------------------------------------------------------
+    // Classic: a sheet of paper with a little grain, and a few pencil doodles.
+    // ---------------------------------------------------------------------------------------------
+
+    private fun classic() = MapScene(
+        seed = 7,
+        groundBase = 0,
+        ground = { r ->
+            repeat(9) { blotch(r, 3f, 6f, a(WHITE, 26)) } // paper is never quite even
+            repeat(620) { speck(r, 0.05f + r.nextFloat() * 0.08f, a(WHITE, 90 + r.nextInt(120))) }
+            repeat(70) {
+                // Fibres.
+                val x = r.nextFloat() * W
+                val y = r.nextFloat() * W
+                val angle = r.nextFloat() * TAU
+                val length = 0.5f + r.nextFloat() * 1.1f
+                wrapped(x, y, 2f) { px, py -> line(px, py, px + cos(angle) * length, py + sin(angle) * length, 0.09f, a(WHITE, 130)) }
+            }
+        },
+        groundSprites = DOODLES.map { path ->
+            MapSprite(5f) { shapeLine(WHITE, 5.5f) { addPath(PathParser.createPathFromPathData(path)) } }
+        },
+        spacing = Arena.DOODLE_SPACING,
+        density = Arena.DOODLE_DENSITY,
+        groundAlpha = (Arena.DOODLE_OPACITY * 255).toInt(),
+        pencil = true,
+        textureAlpha = (Arena.GRAIN_OPACITY * 255).toInt(),
+        rings = emptyList(),
+    )
+
+    /** What a bored pencil draws in the margin: one line each, in SVG path syntax on a 100 x 100 square. */
+    private val DOODLES = listOf(
+        "M50 14 L61 40 L88 42 L67 60 L74 87 L50 72 L26 87 L33 60 L12 42 L39 40 Z", // star
+        "M52 50 C58 44 66 52 60 60 C52 70 36 62 38 48 C40 32 62 26 74 40 C86 56 76 82 52 84 C28 84 14 64 20 42", // spiral
+        "M26 70 C10 70 10 50 26 50 C26 32 50 28 56 42 C70 34 84 44 78 56 C92 58 90 70 78 70 Z", // cloud
+        "M12 48 L88 16 L62 84 L46 58 Z M88 16 L46 58 L44 80 L55 67", // paper plane
+        "M50 82 C20 60 12 44 18 30 C26 14 44 18 50 34 C56 18 74 14 82 30 C88 44 80 60 50 82 Z", // heart
+        "M50 34 A16 16 0 1 1 49.9 34 M50 12 V22 M50 78 V88 M12 50 H22 M78 50 H88 M23 23 L30 30 M70 70 L77 77 M77 23 L70 30 M30 70 L23 77", // sun
+        "M50 14 A36 36 0 1 1 49.9 14 M38 40 V47 M62 40 V47 M34 60 C42 72 58 72 66 60", // smile
+        "M12 66 C30 30 56 30 52 52 C48 68 34 58 44 44 C56 30 74 34 86 44 M72 32 L88 45 L70 54", // looping arrow
+        "M38 14 V86 M62 14 V86 M14 38 H86 M14 62 H86 M18 18 L31 31 M31 18 L18 31 M75 67 A7 7 0 1 1 74.9 67", // noughts and crosses
+        "M50 41 C36 14 64 14 50 41 M58 47 C82 28 92 56 58 51 M55 58 C82 74 62 94 52 59 M45 58 C36 94 16 74 43 56 M42 50 C8 56 18 28 42 46", // flower
+    )
 
     // ---------------------------------------------------------------------------------------------
     // Meadow: fresh grass in mowed stripes, daisies, clover, hedges all round.

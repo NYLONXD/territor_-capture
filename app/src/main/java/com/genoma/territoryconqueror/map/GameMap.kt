@@ -49,7 +49,7 @@ object GameMaps {
 
     private const val WHITE = 0xFFFFFFFF.toInt()
 
-    /** The plain round page, in the theme's colours: the game as it always looked. */
+    /** The round page in the theme's own colours: a sheet of paper with a few pencil doodles. */
     val Classic = GameMap(id = "classic", name = "Classic", kind = MapKind.CLASSIC)
 
     /** Fresh grass in mowed stripes, daisies and clover, a raised turf with a soil edge. */
