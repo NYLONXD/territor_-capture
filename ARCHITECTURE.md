@@ -86,7 +86,7 @@ app/src/main/java/com/genoma/territoryconqueror/
 │
 ├── game/                        Android runtime glue for a match
 │   ├── GameLoop.kt              Vsync loop on a HandlerThread + Choreographer
-│   ├── WorldDriver.kt           LocalDriver: fixed-timestep simulation (solo)
+│   ├── WorldDriver.kt           LocalDriver: fixed-timestep simulation (solo), FixedSteps
 │   ├── NetworkDriver.kt         Shows the server's world from snapshots (online)
 │   ├── GameSession.kt           Owns loop + renderer; starts solo or online matches
 │   ├── GameSurfaceView.kt       SurfaceView that hands its Surface to the loop
@@ -106,6 +106,10 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                motion), Danger (the warning on your line), Particles (fixed pools: confetti, drops, pieces),
 │                                PlayerPalette, ColorMath
 ├── effects/                     EffectsConfig: every size and timing of the match effects
+├── tutorial/                    TutorialMatch: the first match's six steps, a WorldDriver on a
+│                                PracticeArena (a small real World whose rival follows a script,
+│                                placed by RivalPlanner). It never reports a finished match, so
+│                                nothing is recorded. TutorialConfig: timings and the reward
 │
 ├── online/                      OnlineRepository (OkHttp WebSocket, auto-reconnect),
 │                                NetworkMatch, ServerAddress, InternetMonitor (is the phone online?)
@@ -118,7 +122,8 @@ app/src/main/java/com/genoma/territoryconqueror/
 │                                SaveCodec (the Firestore format). Rules: firestore.rules at the root
 ├── data/                        GameSettings + SettingsRepository, PlayerStats + StatsRepository,
 │                                PlayerProfile + ProfileRepository (coins, items, levels), CoinRewards,
-│                                DailyReward and Missions (both pure functions of the day)
+│                                DailyReward and Missions (both pure functions of the day),
+│                                TutorialRecord (who still needs the tutorial; its coins, once)
 ├── character/                   CharacterArt (reads the SVG files in assets/characters),
 │                                CharacterSprite (draws one in any player's colours),
 │                                CharacterLibrary, GameCharacters (the list)

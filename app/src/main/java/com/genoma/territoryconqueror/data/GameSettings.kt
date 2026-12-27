@@ -49,6 +49,10 @@ data class GameSettings(
     val signInPromptShown: Boolean = false,
     /** The first match's lesson was finished or skipped, or this player already knew the game. */
     val lessonDone: Boolean = false,
+    /** The tutorial was finished or skipped on this phone, or the app was used here before there was one. */
+    val tutorialDone: Boolean = false,
+    /** The tutorial's coins were paid on this phone (see [TutorialRecord]). */
+    val tutorialPaid: Boolean = false,
     /** Id of the chosen look (see GameThemes). Applied to menus at once, to the board from the next match. */
     val themeId: String = GameThemes.DEFAULT_ID,
     /** Id of the character you play as (see GameCharacters). */

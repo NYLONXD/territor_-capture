@@ -4,6 +4,7 @@ import com.genoma.territoryconqueror.data.MissionTally
 import com.genoma.territoryconqueror.data.PlayerLook
 import com.genoma.territoryconqueror.data.PlayerProfile
 import com.genoma.territoryconqueror.data.PlayerStats
+import com.genoma.territoryconqueror.tutorial.TutorialConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -91,6 +92,24 @@ class SaveMergeTest {
         val base = save(coins = 500, earned = 400, games = 10)
         val phone = save(coins = 720, earned = 620, games = 14, best = 50f)
         assertEquals(phone, SaveMerge.merge(base, phone, base))
+    }
+
+    @Test
+    fun `the tutorial done on either side is done, and its coins count once`() {
+        val coins = TutorialConfig.REWARD_COINS
+        val finished = SaveGame(PlayerProfile(coins = 100 + coins, lifetimeCoins = coins, tutorialDone = true, tutorialPaid = true))
+        val account = SaveGame(PlayerProfile(coins = 700, lifetimeCoins = 900, tutorialDone = true, tutorialPaid = true))
+
+        val both = SaveMerge.merge(fresh, finished, account).profile
+        assertEquals("paid as a guest and in the account", 700, both.coins)
+        assertEquals(900, both.lifetimeCoins)
+
+        val first = SaveMerge.merge(fresh, finished, save(coins = 700, earned = 900)).profile
+        assertEquals("paid as a guest only", 700 + coins, first.coins)
+        assertEquals(true, first.tutorialDone && first.tutorialPaid)
+
+        val later = account.copy(profile = account.profile.copy(coins = 650))
+        assertEquals("paid long ago", 650, SaveMerge.merge(account, account, later).profile.coins)
     }
 
     @Test

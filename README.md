@@ -228,6 +228,7 @@ app/       the Android game
                (screen shake, slow motion), Danger (the heartbeat when a rival nears your line), Particles (reused confetti, drops and pieces),
                PlayerPalette, ColorMath
   effects/   EffectsConfig (sizes and timings of the match effects)
+  tutorial/  TutorialMatch (the six steps), PracticeArena, RivalPlanner, TutorialConfig
   online/    OnlineRepository (WebSocket client, reconnects), NetworkMatch, ServerAddress,
              InternetMonitor (is the phone online?)
   audio/     SoundSynth (procedural sounds and music), SoundEngine (SoundPool),
@@ -236,7 +237,7 @@ app/       the Android game
   auth/      AccountRepository (Google sign-in through Firebase Auth), PlayerId (the short public ID)
   cloud/     CloudSave (the signed-in player's Firestore document, users/{uid})
   data/      SettingsRepository, StatsRepository, ProfileRepository (DataStore), GameSettings,
-             PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards
+             PlayerStats, PlayerProfile (coins, owned items, levels), CoinRewards, TutorialRecord
   store/     StoreCatalog (what the store sells: prices and rarity)
   theme/     GameTheme (every colour the game uses), GameThemes (the themes and lookup by id)
   ui/        Compose: theme, components, home, game (HUD, joystick, overlays), online
@@ -267,6 +268,7 @@ app/       the Android game
 | Scoreboard slides, 3-2-1-GO, the red ticking clock, the danger heartbeat (how near, how quick), joystick fade | `Ranking`, `Countdown`, `LastSeconds`, `Danger` and `Joystick` in `EffectsConfig.kt` |
 | Buttons squashing, popups and screens appearing, the home character's reactions, the first match's lesson | `Buttons`, `Popup`, `HomeCharacter` and `Lesson` in `EffectsConfig.kt` |
 | Camera: how gently it follows and looks ahead | `Camera` in `EffectsConfig.kt` |
+| Tutorial: step timings, when a hint repeats, the practice page, the rival's speed, the coins | `app/.../tutorial/TutorialConfig.kt` |
 | Camera zoom | `core/.../layout/ArenaCamera.kt` |
 | Sounds and music | `app/.../audio/SoundSynth.kt` (bump `CACHE_DIR` in `SoundEngine` after changing one; list new ones in `SOUNDS.md`) |
 | Joystick dead zone, how far a swipe must go to steer | `core/.../input/JoystickMath.kt`, `app/.../ui/game/SwipeArea.kt` (`STEP`) |
@@ -285,7 +287,7 @@ under 16.6 ms. (The numbers above only show the format.)
 
 ## Testing
 
-- **core (97 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
+- **core (98 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
   turning, gliding along the rim, trails, every collision case, solo and room end conditions, 2- and
   4-player spawns, input (joystick and swipe steering), every character perk, the camera, smooth outlines (a disc of
   cells comes out round) and AI
@@ -296,7 +298,9 @@ under 16.6 ms. (The numbers above only show the format.)
 - **server (6 tests):** real WebSocket clients against the server: bad joins, full rooms, host-only
   actions, a complete two-player match played at high speed, rejoining a running match, and the
   host keeping the room through a short connection drop.
-- **app (167 tests):** every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
+- **app (191 tests):** the whole tutorial on the real engine (every step, misses, being cut, 60 random
+  players), who sees it and that its coins are paid once (skip, replay, signing out, two phones),
+  every character's SVG file, daily gifts (streaks, missed days, wrong clocks) and
   missions, the themes (Midnight keeps the original colours exactly; in every theme the
   text passes WCAG contrast and, Midnight aside, players differ in both hue and brightness), coin
   rewards, purchases and levels (including two purchases, or five taps on Collect, at the same moment),

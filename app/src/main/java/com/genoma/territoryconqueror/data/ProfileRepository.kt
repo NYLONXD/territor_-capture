@@ -139,6 +139,8 @@ class ProfileRepository(
                 seen = this[UNLOCKS_SEEN] ?: emptySet(),
             ),
             chestOpenedAt = this[CHEST_OPENED_AT] ?: defaults.chestOpenedAt,
+            tutorialDone = this[TUTORIAL_DONE] ?: defaults.tutorialDone,
+            tutorialPaid = this[TUTORIAL_PAID] ?: defaults.tutorialPaid,
         )
     }
 
@@ -168,6 +170,8 @@ class ProfileRepository(
         this[UNLOCKS_FINISHED] = profile.unlocks.finished
         this[UNLOCKS_SEEN] = profile.unlocks.seen
         this[CHEST_OPENED_AT] = profile.chestOpenedAt
+        this[TUTORIAL_DONE] = profile.tutorialDone
+        this[TUTORIAL_PAID] = profile.tutorialPaid
     }
 
     private companion object {
@@ -196,5 +200,7 @@ class ProfileRepository(
         val UNLOCKS_FINISHED = stringSetPreferencesKey("unlocks_finished")
         val UNLOCKS_SEEN = stringSetPreferencesKey("unlocks_seen")
         val CHEST_OPENED_AT = longPreferencesKey("chest_opened_at")
+        val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
+        val TUTORIAL_PAID = booleanPreferencesKey("tutorial_paid")
     }
 }

@@ -7,6 +7,7 @@ import com.genoma.territoryconqueror.data.PlayerStats
 import com.genoma.territoryconqueror.data.UnlockMissions
 import com.genoma.territoryconqueror.data.UnlockProgress
 import com.genoma.territoryconqueror.store.StoreCatalog
+import com.genoma.territoryconqueror.tutorial.TutorialConfig
 import kotlin.math.max
 
 /**
@@ -32,6 +33,7 @@ data class SaveGame(
  * - counters (coins, coins earned, matches, wins...) get what each side added or spent;
  * - bests take the higher value, and bought items are those bought on either side;
  * - the daily gift and the missions follow the later day;
+ * - the tutorial is done if either side did it, and its coins count once;
  * - the theme, character and name are this phone's if it changed them, else the account's.
  *
  * A guest who signs in merges with `base = FRESH`: their progress is added to the account's, and
@@ -58,9 +60,11 @@ object SaveMerge {
             cloud.lastDailyClaim > local.lastDailyClaim -> cloud.lastDailyClaim to cloud.dailyStreak
             else -> local.lastDailyClaim to max(local.dailyStreak, cloud.dailyStreak)
         }
+        // Finished the tutorial as a guest here and in the account as well: one reward is enough.
+        val paidTwice = if (local.tutorialPaid && cloud.tutorialPaid && !base.tutorialPaid) TutorialConfig.REWARD_COINS else 0
         return PlayerProfile(
-            coins = balance(base.coins, local.coins, cloud.coins),
-            lifetimeCoins = added(base.lifetimeCoins, local.lifetimeCoins, cloud.lifetimeCoins),
+            coins = balance(base.coins + paidTwice, local.coins, cloud.coins),
+            lifetimeCoins = added(base.lifetimeCoins + paidTwice, local.lifetimeCoins, cloud.lifetimeCoins),
             ownedItemIds = local.ownedItemIds + cloud.ownedItemIds,
             lastDailyClaim = lastDailyClaim,
             dailyStreak = dailyStreak,
@@ -71,6 +75,8 @@ object SaveMerge {
                 seen = local.unlocks.seen + cloud.unlocks.seen,
             ),
             chestOpenedAt = max(local.chestOpenedAt, cloud.chestOpenedAt),
+            tutorialDone = local.tutorialDone || cloud.tutorialDone,
+            tutorialPaid = local.tutorialPaid || cloud.tutorialPaid,
         ) // a mission that only the sum completes is settled when the phone saves it (ProfileRepository.change)
     }
 
@@ -125,7 +131,7 @@ object SaveMerge {
 }
 
 /**
- * The save as Firestore stores it: plain maps, lists, numbers and strings. Readable in the Firebase
+ * The save as Firestore stores it: plain maps, lists, numbers, strings and yes/no values. Readable in the Firebase
  * console, and tolerant when reading: a missing or malformed field takes its default, so older and
  * newer versions of the app can share one account.
  */
@@ -146,6 +152,8 @@ object SaveCodec {
             "dailyClaimDay" to p.lastDailyClaim,
             "dailyStreak" to p.dailyStreak,
             "chestOpenedAt" to p.chestOpenedAt,
+            "tutorialDone" to p.tutorialDone,
+            "tutorialPaid" to p.tutorialPaid,
             "missions" to mapOf(
                 "day" to m.day,
                 "matches" to m.matches,
@@ -209,6 +217,8 @@ object SaveCodec {
                     collected = missions.strings("collected"),
                 ),
                 chestOpenedAt = map.long("chestOpenedAt") ?: profileDefaults.chestOpenedAt,
+                tutorialDone = map["tutorialDone"] == true,
+                tutorialPaid = map["tutorialPaid"] == true,
                 unlocks = if (unlocks == null) UnlockProgress() else UnlockProgress(
                     career = MissionTally(
                         matches = unlocks.int("matches") ?: 0,

@@ -8,6 +8,7 @@ import com.genoma.territoryconqueror.cloud.CloudSave
 import com.genoma.territoryconqueror.data.ProfileRepository
 import com.genoma.territoryconqueror.data.SettingsRepository
 import com.genoma.territoryconqueror.data.StatsRepository
+import com.genoma.territoryconqueror.data.TutorialRecord
 import com.genoma.territoryconqueror.data.TrustedClock
 import com.genoma.territoryconqueror.data.cloudDataStore
 import com.genoma.territoryconqueror.data.profileDataStore
@@ -35,6 +36,7 @@ class AppContainer(context: Context) {
     val statsRepository = StatsRepository(appContext.statsDataStore)
     /** Coins and bought store items. */
     val profileRepository = ProfileRepository(appContext.profileDataStore, appScope)
+    val tutorialRecord = TutorialRecord(settingsRepository, profileRepository, statsRepository)
     val soundEngine = SoundEngine(appContext, appScope)
     val haptics = Haptics(appContext)
     val characters = CharacterLibrary(appContext.assets)
@@ -59,7 +61,10 @@ class AppContainer(context: Context) {
 
     init {
         appScope.launch { clock.keepTrying(internet.online) }
-        appScope.launch { profileRepository.startUnlocks(playedBefore = settingsRepository.hasSavedAnything()) }
+        appScope.launch {
+            profileRepository.startUnlocks(playedBefore = settingsRepository.hasSavedAnything())
+            settingsRepository.startTutorial() // saves something, so only after that question
+        }
         // Keep audio and haptics in sync with the user's settings.
         appScope.launch {
             settingsRepository.settings.collect { settings ->

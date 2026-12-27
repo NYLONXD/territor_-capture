@@ -2,6 +2,7 @@ package com.genoma.territoryconqueror.data
 
 import com.genoma.territoryconqueror.core.model.MatchResult
 import com.genoma.territoryconqueror.store.StoreItem
+import com.genoma.territoryconqueror.tutorial.TutorialConfig
 
 /**
  * The player's wallet and collection, saved on this device by [ProfileRepository].
@@ -24,6 +25,10 @@ data class PlayerProfile(
     val unlocks: UnlockProgress = UnlockProgress(),
     /** When the chest was last opened, in real time ([TrustedClock], never the phone's clock), or [ChestStatus.NEVER]. */
     val chestOpenedAt: Long = ChestStatus.NEVER,
+    /** The tutorial was finished or skipped. */
+    val tutorialDone: Boolean = false,
+    /** The tutorial's coins were paid: never again, however often it is replayed. */
+    val tutorialPaid: Boolean = false,
 ) {
     fun owns(item: StoreItem): Boolean = item.isFree || item.id in ownedItemIds
 
@@ -34,6 +39,10 @@ data class PlayerProfile(
         if (amount <= 0) return this
         return copy(coins = coins + amount, lifetimeCoins = lifetimeCoins + amount)
     }
+
+    /** After finishing the tutorial. Unchanged if it was paid before. */
+    fun withTutorialReward(): PlayerProfile =
+        if (tutorialPaid) this else withReward(TutorialConfig.REWARD_COINS).copy(tutorialPaid = true)
 
     fun daily(today: Long): DailyStatus = DailyReward.status(lastDailyClaim, dailyStreak, today)
 
