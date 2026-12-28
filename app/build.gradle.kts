@@ -22,8 +22,8 @@ android {
         applicationId = "com.genoma.territoryconqueror"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "4.0.0"
+        versionCode = 5
+        versionName = "4.1.1.1"
 
         // Default online server. Override without code changes by adding to local.properties or
         // gradle.properties:  tc.serverUrl=wss://your-server.example.com/ws
