@@ -20,6 +20,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * The complete simulation of one match. Pure Kotlin, single-threaded, deterministic.
@@ -103,15 +104,20 @@ class World(
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Starting positions spread evenly on a ring, everyone facing the middle. Player 0 starts on the
-     * left; with four players, 0 and 1 start opposite each other.
+     * Starting positions, different from match to match but always fair: everyone is spread evenly on
+     * one ring, facing the middle. [GameConfig.seed] decides how far the ring is turned, which way
+     * round the players go and how far from the middle they all are, so the same seed always gives
+     * the same start. With four players, 0 and 1 start opposite each other.
      */
     private fun spawnDefaultLayout() {
         val n = config.playerCount
-        val ring = grid.radius * SPAWN_RING
+        val random = Random(config.seed)
+        val turned = random.nextDouble(2 * PI)
+        val direction = if (random.nextBoolean()) 1 else -1
+        val ring = grid.radius * (SPAWN_RING_MIN + random.nextFloat() * (SPAWN_RING_MAX - SPAWN_RING_MIN))
         for (id in 0 until n) {
             val slot = if (n == 4) FOUR_PLAYER_SLOTS[id] else id
-            val angle = (PI + slot * 2 * PI / n).toFloat()
+            val angle = (turned + direction * slot * 2 * PI / n).toFloat()
             val x = grid.center + cos(angle) * ring
             val y = grid.center + sin(angle) * ring
             spawn(id, x, y, Heading.of(-cos(angle), -sin(angle)))
@@ -495,7 +501,11 @@ class World(
         const val MIN_TERRITORY_CELLS = 12
 
         private const val EDGE_MARGIN = 1.6f
-        private const val SPAWN_RING = 0.58f
+
+        /** The starting ring's distance from the middle, as a share of the page's radius. */
+        private const val SPAWN_RING_MIN = 0.50f
+        private const val SPAWN_RING_MAX = 0.66f
+
         private const val ANNOUNCED_TRAIL_POINTS = 6
         private const val FORGIVEN_TRAIL_POINTS = 8
         private val FOUR_PLAYER_SLOTS = intArrayOf(0, 2, 1, 3)

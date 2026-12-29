@@ -165,7 +165,8 @@ PORT=8080 server/build/install/server/bin/server
 
 ## Rules
 
-- Each player starts with a small home territory. Outside your territory you leave a trail.
+- Each player starts with a small home territory, somewhere else in every match but always equally far from
+  the middle and from the nearest rival. Outside your territory you leave a trail.
 - **Capture:** come back to your own territory and the line you drew, with everything it circled,
   becomes yours. The edge of the page counts as a wall; the largest open area is never captured.
   - *Capture enemy territory on* (default): rival land under your line and inside your loop is
@@ -292,9 +293,9 @@ under 16.6 ms. (The numbers above only show the format.)
 
 ## Testing
 
-- **core (98 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
+- **core (103 tests):** captures (loops, pockets, the rim, rival land on and off), free movement and
   turning, gliding along the rim, trails, every collision case, solo and room end conditions, 2- and
-  4-player spawns, input (joystick and swipe steering), every character perk, the camera, smooth outlines (a disc of
+  4-player spawns, random but fair starting places, input (joystick and swipe steering), every character perk, the camera, smooth outlines (a disc of
   cells comes out round) and AI
   behaviour. This includes full simulated
   AI-only matches that check invariants, and 4-bot matches with enemy capture. The protocol tests

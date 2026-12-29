@@ -49,7 +49,10 @@ data class GameConfig(
     val releaseTerritoryOnElimination: Boolean = true,
     /** Solo rules: eliminating every AI opponent ends the match early with a victory. */
     val earlyVictory: Boolean = true,
-    /** Seed for the AI's random choices: the same seed and inputs give the same match. */
+    /**
+     * Seed for everything random in a match, the starting positions and the AI's choices: the same
+     * seed and inputs give the same match.
+     */
     val seed: Long = 1L,
     /** Number of competitors, 2..[PlayerIds.MAX]. */
     val playerCount: Int = PlayerIds.COUNT,
